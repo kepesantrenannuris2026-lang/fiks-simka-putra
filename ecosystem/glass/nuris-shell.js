@@ -340,6 +340,8 @@
      Saringan asli (Semua/Belum/Sedang/Selesai) disembunyikan dan dikunci di "Semua"; baris disaring di sini. KKM 75. */
   const KKM_UJ = 75;
   let ujfMode = (() => { try { return sessionStorage.getItem('nuris_ujian_saring') || 'semua'; } catch { return 'semua'; } })();
+  let ujfUnit = (() => { try { return sessionStorage.getItem('nuris_ujian_unit') || ''; } catch { return ''; } })();
+  const URUT_UNIT = (u) => { const [j = '', l = ''] = u.split(' '); return (['SMP', 'SMA', 'MA'].indexOf(j) + 1 || 9) * 10 + (l === 'Ikhwan' ? 0 : l === 'Akhwat' ? 1 : 5); };
   function ujianSaring() {
     if (APP !== 'mutabaah') return;
     const asli = [...document.querySelectorAll('[role="tablist"]')].find((t) => {
@@ -353,36 +355,55 @@
     let bar = asli.nextElementSibling?.classList.contains('nuris-ujf') ? asli.nextElementSibling : null;
     if (!bar) {
       bar = document.createElement('div'); bar.className = 'nuris-ujf';
-      bar.innerHTML = `<div class="nuris-ujf-tabs" role="tablist" aria-label="Saring hasil ujian">${[['semua', 'Semua'], ['selesai', 'Selesai'], ['lulus', 'Lulus'], ['tidak', 'Tidak lulus']]
+      bar.innerHTML = `<select class="nuris-ujf-unit" aria-label="Saring unit"></select><div class="nuris-ujf-tabs" role="tablist" aria-label="Saring hasil ujian">${[['semua', 'Semua'], ['belum', 'Belum'], ['selesai', 'Selesai'], ['lulus', 'Lulus'], ['tidak', 'Tidak lulus']]
         .map(([v, l]) => `<button type="button" role="tab" data-ujf="${v}"><span>${l}</span><b></b></button>`).join('')}</div><p class="nuris-ujf-ket"></p>`;
       bar.addEventListener('click', (e) => {
         const t = e.target.closest('[data-ujf]'); if (!t) return;
         ujfMode = t.dataset.ujf; try { sessionStorage.setItem('nuris_ujian_saring', ujfMode); } catch {}
         ujianSaring();
       });
+      bar.addEventListener('change', (e) => {
+        if (!e.target.matches('.nuris-ujf-unit')) return;
+        ujfUnit = e.target.value; try { sessionStorage.setItem('nuris_ujian_unit', ujfUnit); } catch {}
+        ujianSaring();
+      });
       asli.after(bar);
     }
-    // Baris santri: grup kanan berisi badge status pada anak pertama.
+    // Baris santri: grup kanan berisi badge status; baris kedua kiri "Unit · Kelas · Halaqah".
     const kartu = asli.nextElementSibling?.nextElementSibling;
     const rows = kartu ? [...kartu.children].filter((r) => r.querySelector(':scope > div.shrink-0')) : [];
-    let selesai = 0, lulus = 0, tidak = 0;
-    for (const r of rows) {
+    const data = rows.map((r) => {
       const grup = r.querySelector(':scope > div.shrink-0');
-      const fin = [...grup.children].some((x) => x.textContent.trim() === 'Selesai');
+      const status = [...grup.children].map((x) => x.textContent.trim()).find((t) => t === 'Selesai' || t === 'Belum diuji' || t === 'Sedang ujian') || '';
+      const fin = status === 'Selesai';
       const nEl = fin ? [...grup.children].find((x) => x.tagName === 'SPAN' && /^[\d,]+$/.test(x.textContent.trim())) : null;
       const n = nEl ? Number(nEl.textContent.trim().replace(',', '.')) : null;
       const ok = fin && (nEl && /\bbg-leaf\b/.test(nEl.className) ? true : nEl && /\bbg-rose\b/.test(nEl.className) ? false : n != null && n >= KKM_UJ);
-      if (fin) { selesai++; if (ok) lulus++; else tidak++; }
-      const tampil = ujfMode === 'semua' || (ujfMode === 'selesai' && fin) || (ujfMode === 'lulus' && ok) || (ujfMode === 'tidak' && fin && !ok);
-      r.classList.toggle('nuris-km-sembunyi', !tampil);
+      const info = r.querySelector(':scope > div.min-w-0 > p:nth-of-type(2)')?.textContent || '';
+      return { r, fin, ok, belum: status === 'Belum diuji', sedang: status === 'Sedang ujian', unit: info.split(' · ')[0].trim() };
+    });
+    // Pilihan unit (jumlah santri per unit mengikuti halaqah & pencarian Mutabaah).
+    const perUnit = new Map(); for (const d of data) if (d.unit) perUnit.set(d.unit, (perUnit.get(d.unit) || 0) + 1);
+    if (ujfUnit && !perUnit.has(ujfUnit)) perUnit.set(ujfUnit, 0);
+    const units = [...perUnit.keys()].sort((a, b) => URUT_UNIT(a) - URUT_UNIT(b) || a.localeCompare(b));
+    const sel = bar.querySelector('.nuris-ujf-unit');
+    const opsi = `<option value="">Semua unit (${data.length})</option>` + units.map((u) => `<option value="${u.replace(/"/g, '&quot;')}">${u.replace(/</g, '&lt;')} (${perUnit.get(u)})</option>`).join('');
+    if (sel.dataset.opsi !== opsi) { sel.innerHTML = opsi; sel.dataset.opsi = opsi; }
+    if (sel.value !== ujfUnit) sel.value = ujfUnit;
+    let semua = 0, belum = 0, sedang = 0, selesai = 0, lulus = 0, tidak = 0;
+    for (const d of data) {
+      const diUnit = !ujfUnit || d.unit === ujfUnit;
+      if (diUnit) { semua++; if (d.belum) belum++; if (d.sedang) sedang++; if (d.fin) { selesai++; if (d.ok) lulus++; else tidak++; } }
+      const tampil = diUnit && (ujfMode === 'semua' || (ujfMode === 'belum' && d.belum) || (ujfMode === 'selesai' && d.fin) || (ujfMode === 'lulus' && d.ok) || (ujfMode === 'tidak' && d.fin && !d.ok));
+      d.r.classList.toggle('nuris-km-sembunyi', !tampil);
     }
-    const jml = { semua: rows.length, selesai, lulus, tidak };
+    const jml = { semua, belum, selesai, lulus, tidak };
     for (const b of bar.querySelectorAll('[data-ujf]')) {
       const on = b.dataset.ujf === ujfMode; if (b.getAttribute('aria-selected') !== String(on)) b.setAttribute('aria-selected', String(on));
       const t = String(jml[b.dataset.ujf]); const el = b.querySelector('b'); if (el.textContent !== t) el.textContent = t;
     }
     const pct = (x) => (selesai ? Math.round((x / selesai) * 100) : 0);
-    const ket = `${selesai} dari ${rows.length} santri selesai diuji \u00b7 ${lulus} lulus (${pct(lulus)}%) \u00b7 ${tidak} tidak lulus (${pct(tidak)}%) \u00b7 KKM ${KKM_UJ}`;
+    const ket = `${ujfUnit ? ujfUnit + ': ' : ''}${selesai} dari ${semua} santri selesai diuji · ${belum} belum diuji${sedang ? ` · ${sedang} sedang ujian` : ''} · ${lulus} lulus (${pct(lulus)}%) · ${tidak} tidak lulus (${pct(tidak)}%) · KKM ${KKM_UJ}`;
     const p = bar.querySelector('.nuris-ujf-ket'); if (p.textContent !== ket) p.textContent = ket;
   }
 

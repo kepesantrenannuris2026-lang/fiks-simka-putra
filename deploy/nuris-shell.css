@@ -173,10 +173,11 @@ html[data-nuris-app^="simka"] .nuris-sidebar nav { scrollbar-color: #ffffff40 tr
 .nuris-ujf-asli{display:none!important}
 .nuris-ujf{display:flex;flex-direction:column;gap:6px}
 .nuris-ujf-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:#eef3f0}
-.nuris-ujf-tabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 8px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#5b6b63;cursor:pointer;white-space:nowrap}
+.nuris-ujf-tabs button{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 8px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#5b6b63;cursor:pointer;white-space:nowrap}
 .nuris-ujf-tabs button b{min-width:22px;padding:1px 6px;border-radius:999px;background:#fff;font-size:11.5px;font-weight:800;color:#0a4f2e}
 .nuris-ujf-tabs button[aria-selected="true"]{background:#0b3d24;color:#fff}
 .nuris-ujf-tabs button[aria-selected="true"] b{background:rgba(255,255,255,.18);color:#fff}
 .nuris-ujf-tabs button[data-ujf="tidak"]:not([aria-selected="true"]) b{color:#b3343a}
+.nuris-ujf-unit{height:42px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;padding:0 12px;font:inherit;font-size:14px;color:#14261c}
 .nuris-ujf-ket{margin:0 2px;font-size:12.5px;color:#5b6b63}
-@media (max-width:420px){.nuris-ujf-tabs button{flex-direction:column;gap:2px;font-size:12px}}
+@media (max-width:520px){.nuris-ujf-tabs{gap:2px;padding:3px}.nuris-ujf-tabs button{flex-direction:column;gap:2px;padding:4px 2px;font-size:11.5px;white-space:normal;line-height:1.15}.nuris-ujf-tabs button b{min-width:0;padding:1px 5px;font-size:11px}}
