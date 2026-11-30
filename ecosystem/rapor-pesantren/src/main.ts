@@ -82,16 +82,22 @@ function homeView() {
   }
   const milik = pisah ? st.kamars.filter((k: any) => k.ampu) : st.kamars;
   const total = milik.reduce((n: number, k: any) => n + k.jumlah, 0), isi = milik.reduce((n: number, k: any) => n + k.terisi, 0);
-  const cards = [...groups].map(([g, ks]) => `<section class="rp-group"><h3>${esc(g)}</h3><div class="rp-cards">${ks.map((k) => {
+  const grupPct = (ks: any[]) => { if (!st.lengkap) return ''; const o = { isi: 0, total: 0 }; for (const k of ks) { const L = st.lengkap.kamar[k.id]; if (L) { o.isi += L.isi; o.total += L.total; } } return o.total ? ` <span class="rp-gpct">· ${pctOf(o)}% terisi</span>` : ''; };
+  const cards = [...groups].map(([g, ks]) => `<section class="rp-group"><h3>${esc(g)}${grupPct(ks)}</h3><div class="rp-cards">${ks.map((k) => {
     const pct = k.jumlah ? Math.round((k.terisi / k.jumlah) * 100) : 0;
     if (k.penuh === false) return `<button class="rp-card lain" data-act="open" data-id="${esc(k.id)}"><span class="rp-card-ic">${icon(I.book)}</span><span class="rp-card-body"><b>${esc(k.nama)}</b><small>${esc(k.wali_nama || 'Wali belum ditetapkan')}</small>
       <span class="rp-meter" aria-label="${k.kitab_terisi} dari ${k.jumlah} santri sudah ada nilai kitab"><i style="width:${k.jumlah ? Math.round((k.kitab_terisi / k.jumlah) * 100) : 0}%"></i></span><small>Kitab ${k.kitab_terisi}/${k.jumlah} · Pidato ${k.pidato_terisi ?? 0}/${k.jumlah}</small></span></button>`;
+    const L = st.lengkap?.kamar?.[k.id];
+    if (L) { const p2 = pctOf(L); return `<button class="rp-card${pisah ? ' ampu' : ''}" data-act="open" data-id="${esc(k.id)}"><span class="rp-card-ic">${icon(I.bed)}</span><span class="rp-card-body"><b>${esc(k.nama)}</b><small>${esc(k.wali_nama || 'Wali belum ditetapkan')}</small>
+      <span class="rp-meter${p2 === 100 ? ' penuh' : ''}" aria-label="Kelengkapan isian rapor ${p2} persen"><i style="width:${p2}%"></i></span><small title="${p2}% isian rapor terisi · ${L.lengkap} dari ${L.n} rapor lengkap"><b class="rp-pct">${p2}%</b> terisi · ${L.lengkap}/${L.n} lengkap</small></span></button>`; }
     return `<button class="rp-card${pisah ? ' ampu' : ''}" data-act="open" data-id="${esc(k.id)}"><span class="rp-card-ic">${icon(I.bed)}</span><span class="rp-card-body"><b>${esc(k.nama)}</b><small>${esc(k.wali_nama || 'Wali belum ditetapkan')}</small>
       <span class="rp-meter" aria-label="${k.terisi} dari ${k.jumlah} santri sudah dinilai"><i style="width:${pct}%"></i></span><small>${k.terisi}/${k.jumlah} santri dinilai</small></span></button>`;
   }).join('')}</div></section>`).join('');
   return `<section class="rp-hero"><div><p class="rp-eyebrow">${st.sem === 1 ? 'Semester ganjil' : 'Semester genap'} ${esc(st.ta)}</p><h1>Assalamu’alaikum, ${esc(u.nama.replace(/^Ust(h)?\.\s*/, ''))}</h1>
   <p>${u.admin ? 'Semua kamar dapat dibuka. Rekap nilai, periksa rapor, lalu cetak per kamar.' : u.koordinator?.length ? `Koordinator ${esc(u.koordinator.join(', '))}: seluruh kamar unit ini dapat dibuka dan dinilai.` : pisah ? 'Kamar ampuan Anda ada di bagian paling atas. Kamar lain di unit yang sama dapat dibuka untuk mengisi nilai Kajian Kitab.' : 'Pilih kamar binaan untuk merekap nilai dan mencetak rapor.'}</p></div>
-  <div class="rp-stat"><strong>${total ? Math.round((isi / total) * 100) : 0}%</strong><span>${isi} dari ${total} santri<br>sudah dinilai</span></div></section>
+  ${st.lengkap ? `<div class="rp-stat"><strong>${pctOf(st.lengkap.semua)}%</strong><span>kelengkapan isian rapor<br>${st.lengkap.semua.lengkap} dari ${st.lengkap.semua.n} rapor lengkap</span></div>`
+    : `<div class="rp-stat"><strong>${total ? Math.round((isi / total) * 100) : 0}%</strong><span>${isi} dari ${total} santri<br>sudah dinilai${st.lengkapMuat ? '<br><em>menghitung kelengkapan…</em>' : ''}</span></div>`}</section>
+  ${st.lengkap && Object.keys(st.lengkap.unit).length ? `<section class="rp-unitpct" aria-label="Kelengkapan isian rapor per unit">${Object.entries(st.lengkap.unit).map(([n, o]: [string, any]) => `<div><b>${esc(n)}</b><span class="rp-meter${pctOf(o) === 100 ? ' penuh' : ''}"><i style="width:${pctOf(o)}%"></i></span><small><b class="rp-pct">${pctOf(o)}%</b> · ${o.lengkap}/${o.n} rapor lengkap</small></div>`).join('')}</section>` : ''}
   ${u.admin || u.koordinator?.length || pisah ? `<div class="rp-toolbar"><label class="rp-search"><span class="sr">Cari kamar</span><input type="search" placeholder="Cari kamar, wali, unit…" value="${esc(st.filter)}" data-act="filter"></label>
     ${u.admin ? `<button class="rp-btn ghost" data-act="kelola">${icon(I.users)}Kelola kamar</button><button class="rp-btn ghost" data-act="atur">${icon(I.gear)}Pengaturan rapor</button>` : ''}</div>` : ''}
   ${cards || `<div class="rp-empty"><b>Belum ada kamar binaan.</b><p>Akun ini belum ditetapkan sebagai wali kamar. Hubungi Kasi Kepesantrenan untuk penugasan kamar.</p></div>`}`;
@@ -435,6 +441,7 @@ async function boot() {
     fetch('/nuris-mark.svg').then((r) => r.blob()).then((b) => new Promise<string>((ok) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.readAsDataURL(b); })).then((u) => { st.logo = u; if (st.mode === 'rapor') drawPreview(); }).catch(() => {});
     const r = await api('boot', { ta: st.ta, sem: st.sem });
     Object.assign(st, { user: r.user, kamars: r.kamars, settings: r.settings, akun: r.akun || [], tanpaKamar: r.tanpaKamar || [], tidakCocok: r.tidakCocok || [] });
+    void muatLengkap();
     const hash = decodeURIComponent(location.hash.slice(1));
     if (hash.startsWith('kamar=')) return openKamar(hash.slice(6));
     if (!st.user.admin && st.kamars.length === 1) return openKamar(st.kamars[0].id);
@@ -456,7 +463,28 @@ async function openKamar(id: string) {
     render(); ($('#main') as HTMLElement)?.focus();
   } catch (e: any) { toast(e.message, 'err'); st.view = 'home'; render(); }
 }
-async function reloadBoot() { const r = await api('boot', { ta: st.ta, sem: st.sem }); Object.assign(st, { kamars: r.kamars, settings: r.settings, akun: r.akun || [], tanpaKamar: r.tanpaKamar || [], tidakCocok: r.tidakCocok || [] }); }
+async function reloadBoot() { const r = await api('boot', { ta: st.ta, sem: st.sem }); Object.assign(st, { kamars: r.kamars, settings: r.settings, akun: r.akun || [], tanpaKamar: r.tanpaKamar || [], tidakCocok: r.tidakCocok || [] }); void muatLengkap(); }
+// Kelengkapan isian rapor (pimpinan & koordinator): persen butir terisi per kamar, unit, dan keseluruhan (30 Nov 2026).
+let lengkapSeq = 0;
+async function muatLengkap() {
+  const u = st.user || {}; if (!u.admin && !u.koordinator?.length) { st.lengkap = null; return; }
+  const seq = ++lengkapSeq; st.lengkapMuat = true;
+  try {
+    const r = await api('kelengkapan', { ta: st.ta, sem: st.sem }); if (seq !== lengkapSeq) return;
+    const kamar: Record<string, any> = {}, unit: Record<string, any> = {}; const semua = { isi: 0, total: 0, n: 0, lengkap: 0 };
+    const unitOf = (k: any) => `${k.unit} ${k.lingkungan === 'PUTRA' ? 'Putra' : 'Putri'}`;
+    const km = new Map(st.kamars.map((k: any) => [k.id, k]));
+    for (const x of r.santri) {
+      const kl = kelengkapan({ id: x.id, nama: '', unit: x.unit, tingkat: x.tingkat } as any, x.data, x.auto, kurikulum());
+      const k: any = km.get(x.kamar_id); const keys = [kamar[x.kamar_id] ??= { isi: 0, total: 0, n: 0, lengkap: 0 }, semua];
+      if (k) keys.push(unit[unitOf(k)] ??= { isi: 0, total: 0, n: 0, lengkap: 0 });
+      for (const o of keys) { o.isi += kl.isi; o.total += kl.total; o.n++; if (kl.pct === 100) o.lengkap++; }
+    }
+    st.lengkap = { kamar, unit, semua };
+  } catch { if (seq === lengkapSeq) st.lengkap = null; }
+  finally { if (seq === lengkapSeq) { st.lengkapMuat = false; if (st.view === 'home') render(); } }
+}
+const pctOf = (o: any) => (o?.total ? Math.round((o.isi / o.total) * 100) : 0);
 
 /* ---------- Peristiwa ---------- */
 document.addEventListener('click', async (e) => {

@@ -259,6 +259,19 @@ async function handle(path: string, a: Actor, body: any) {
     }
     return { user: a, kamars, settings: await settings(), ...extra };
   }
+  // Kelengkapan isian rapor seluruh kamar (pimpinan: semua; koordinator: unitnya). Dihitung di klien dengan logika rapor yang sama (30 Nov 2026).
+  if (path === 'kelengkapan') {
+    if (!a.admin && !a.koordinator.length) throw fail('Hanya pimpinan dan koordinator unit.', 403);
+    const { ta, sem } = periodOf(body);
+    const rows = (await q(`SELECT s.id,s.unit,s.tingkat,g.kamar_id,n.data FROM rapor_pesantren.anggota g
+        JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id AND k.aktif JOIN public.santri s ON s.id=g.santri_id AND s.aktif
+        LEFT JOIN rapor_pesantren.nilai n ON n.santri_id=s.id AND n.tahun_ajaran=$1 AND n.semester=$2
+        WHERE $3 OR ${KAMAR_UNIT}=ANY($4::text[])`, [ta, sem, a.admin, a.koordinator])).rows;
+    const auto = await autoSources(rows.map((r: any) => r.id), ta, sem);
+    // Kirim hanya penanda keberadaan nilai otomatis agar ringan.
+    const ringkas = (x: any) => ({ ...(x.yaumiyyah ? { yaumiyyah: { skor: x.yaumiyyah.skor } } : {}), ...(x.praktik ? { praktik: { nilai: x.praktik.nilai } } : {}), ...(x.hadis ? { hadis: { hafal: x.hadis.hafal } } : {}) });
+    return { santri: rows.map((r: any) => ({ id: r.id, unit: r.unit, tingkat: r.tingkat, kamar_id: r.kamar_id, data: r.data || {}, auto: ringkas(auto[r.id] || {}) })) };
+  }
   if (path === 'kamar') {
     const { ta, sem } = periodOf(body);
     if (typeof body.kamar !== 'string' || body.kamar.length > 120) throw fail('Pilih kamar.');
