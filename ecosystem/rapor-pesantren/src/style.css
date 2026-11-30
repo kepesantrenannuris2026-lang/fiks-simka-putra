@@ -156,19 +156,11 @@ html[data-nuris-theme=dark] .rp-toast{background:#183f26}.rp-toast.err{backgroun
 .rp-autosave.busy .rp-dot{background:var(--leaf,#0f7a3d);animation:rp-pulse 1s infinite}
 .rp-avg.kurang{color:#b45309}
 
-/* Akhlak: indikator terbuka di setiap kolom aspek (30 Nov 2026) */
-.rp-grid td.rp-akcell{min-width:250px;max-width:300px;text-align:left;vertical-align:top;padding:8px 10px}
-.rp-akres{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
-.rp-akh{display:inline-grid;place-items:center;min-width:40px;height:30px;padding:0 8px;border-radius:9px;background:var(--soft-2);border:1px solid var(--line);font-size:15px;color:var(--muted)}
-.rp-akh.ok{background:var(--leaf);border-color:var(--leaf);color:#fff}
-.rp-akh.lama{color:var(--ink)}
-.rp-akres small{font-size:11.5px;color:var(--muted)}
-.rp-aki{padding:6px 0;border-top:1px dashed var(--line)}
-.rp-aki p{margin:0 0 5px;font-size:12px;line-height:1.4;color:var(--ink);font-weight:500}
-.rp-aki p b{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:6px;border-radius:50%;background:var(--soft);color:var(--leaf-deep);font-size:10.5px;vertical-align:1px}
-.rp-akskor{display:flex;gap:4px}
-.rp-akskor button{flex:1;height:32px;min-width:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:800;font-size:14px;color:var(--leaf-deep);cursor:pointer}
-.rp-akskor button:hover:not(:disabled):not([aria-pressed="true"]){background:var(--soft)}
-.rp-grid tr:has(.rp-akcell) > th{vertical-align:top;padding-top:14px}
-.rp-akskor button[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:#fff}
-.rp-akskor button:disabled{cursor:default;opacity:.6}
+/* Akhlak: sel aspek membuka dialog indikator (30 Nov 2026) */
+.rp-akbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-width:96px;min-height:52px;padding:4px 6px;border-radius:12px;border:1px dashed var(--line);background:var(--soft-2);font:inherit;color:var(--muted);cursor:pointer}
+.rp-akbtn b{font-size:17px;font-weight:800;color:var(--ink)}
+.rp-akbtn small{font-size:10.5px;line-height:1.2}
+.rp-akbtn:hover:not(:disabled){border-color:var(--leaf);background:var(--soft)}
+.rp-akbtn.ok{border-style:solid;background:var(--soft);border-color:#b9d8c3}.rp-akbtn.ok b{color:var(--leaf-deep)}
+.rp-akbtn.kurang{border-color:var(--saffron)}.rp-akbtn.kurang small{color:#9a5a12}
+.rp-akbtn:disabled{cursor:default}

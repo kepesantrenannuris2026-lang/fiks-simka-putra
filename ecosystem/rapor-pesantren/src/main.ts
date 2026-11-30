@@ -63,7 +63,9 @@ function periodPicker() {
 }
 function render() {
   const html = st.view === 'home' ? homeView() : st.view === 'kamar' ? kamarView() : st.view === 'kelola' ? kelolaView() : st.view === 'atur' ? aturView() : '';
+  const gw = document.querySelector('.rp-gridwrap'); const gs = gw ? [gw.scrollLeft, gw.scrollTop] : null;
   app.innerHTML = shell(html);
+  const gw2 = document.querySelector('.rp-gridwrap'); if (gs && gw2) { gw2.scrollLeft = gs[0]; gw2.scrollTop = gs[1]; }
   if (st.view === 'kamar' && st.mode === 'rapor') drawPreview();
   saveBar();
 }
@@ -142,7 +144,7 @@ function inputView() {
   }).join('');
   const lain = st.kamar?.penuh === false ? `<div class="rp-lain">${icon(I.book)}<span><b>Kamar ${esc(st.kamar.nama)} bukan kamar ampuan Anda.</b> Anda dapat mengisi <b>Kajian Kitab</b> (nilai ujian semester kitab) dan <b>Pidato</b> untuk kamar ini; kelompok nilai lain hanya dapat dilihat dan diisi oleh wali kamarnya (${esc(st.kamar.wali_nama || '–')}).</span></div>` : '';
   return `${lain}<div class="rp-tabs" role="tablist" aria-label="Kelompok nilai" data-nuris-glass>${tabs.map(([k, t]) => `<button role="tab" aria-selected="${st.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</div>
-  <div class="rp-gridbar"><p>${b ? `${esc(b.judul)} <span lang="ar" dir="rtl">${b.ar}</span> · skala ${b.skala}${st.tab === 'akhlak' ? ' — beri skor 4 · 3 · 2 · 1 pada keempat indikator tiap aspek; predikat dihitung otomatis' : huruf ? ' — ketik A, B+, B, atau C' : b.jenis === 'hadis' ? ' — jumlah hadis yang sudah disetorkan hafal' : st.tab === 'praktik' ? ' — tiap subujian dinilai terpisah (A 90–100, B+ 80–89, B 70–79, C &lt;70)' : ''}` : 'Catatan singkat wali kamar untuk setiap santri.'}</p>
+  <div class="rp-gridbar"><p>${b ? `${esc(b.judul)} <span lang="ar" dir="rtl">${b.ar}</span> · skala ${b.skala}${st.tab === 'akhlak' ? ' — ketuk kotak nilai untuk membuka indikator; predikat dihitung dari skor keempat indikator' : huruf ? ' — ketik A, B+, B, atau C' : b.jenis === 'hadis' ? ' — jumlah hadis yang sudah disetorkan hafal' : st.tab === 'praktik' ? ' — tiap subujian dinilai terpisah (A 90–100, B+ 80–89, B 70–79, C &lt;70)' : ''}` : 'Catatan singkat wali kamar untuk setiap santri.'}</p>
   <div>${helper}${fill}<button class="rp-btn ghost" data-act="csv">${icon(I.down)}Leger CSV</button></div></div>
   <div class="rp-gridwrap"><table class="rp-grid"><thead><tr><th>Santri</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
   ${st.tab === 'akhlak' ? akhlakLegend() : ''}
@@ -229,49 +231,32 @@ function akhlakLegend() {
   return `<details class="rp-legend" open><summary>Rubrik penilaian akhlak (Panduan Penilaian Akhlak Santri)</summary>
   <table><thead><tr><th>Skor</th><th>Pedoman pemberian skor (per indikator)</th><th>Nilai aspek</th><th>Jumlah skor 4 indikator</th></tr></thead><tbody>
   ${RUBRIK_AKHLAK.map((r) => `<tr><td>${r.skor}</td><td>${r.pedoman}</td><td><b>${r.huruf}</b> ${r.label}</td><td>${r.jumlah}</td></tr>`).join('')}</tbody></table>
-  <p>Cara menghitung nilai aspek: beri skor 1–4 pada <b>keempat</b> indikator (semua wajib teramati; bila ada yang belum, lengkapi dulu pengamatannya), jumlahkan, lalu cocokkan dengan tabel konversi di atas. Contoh: 4 + 3 + 3 + 2 = 12 → <b>B+</b>. Kondisi sakit atau udzur syar'i dimaklumi. Skor diberikan langsung pada indikator di setiap kolom aspek; ketuk skor yang sama sekali lagi untuk menghapusnya.</p></details>`;
+  <p>Cara menghitung nilai aspek: beri skor 1–4 pada <b>keempat</b> indikator (semua wajib teramati; bila ada yang belum, lengkapi dulu pengamatannya), jumlahkan, lalu cocokkan dengan tabel konversi di atas. Contoh: 4 + 3 + 3 + 2 = 12 → <b>B+</b>. Kondisi sakit atau udzur syar'i dimaklumi. Ketuk kotak nilai pada kolom aspek untuk membuka keempat indikatornya, beri skor, lalu <b>Terapkan</b>.</p></details>`;
 }
 function rowMeta(s: Student) {
   const kl = kelengkapan(s, s.data, st.auto[s.id] || {}, kurikulum());
   return `${kl.isi}/${kl.total} butir${st.dirty.has(s.id) ? ' · <b>belum disimpan</b>' : ''}`;
 }
-// Penilaian akhlak di tabel: setiap aspek menampilkan keempat indikatornya; predikat hanya dari jumlah skor indikator (30 Nov 2026).
+// Penilaian akhlak di tabel: setiap sel aspek membuka dialog indikator aspek itu; predikat hanya dari jumlah skor indikator (30 Nov 2026).
 function akhlakCell(s: Student, k: string, ro: boolean) {
-  const d = s.data || {}; const skor = d.akhlak_skor || {};
-  const j = jumlahAkhlak(d, k); const isi = d.akhlak?.[k];
-  const hasil = j.jumlah != null ? `<b class="rp-akh ok">${hurufAkhlakJumlah(j.jumlah)}</b><small>jumlah ${j.jumlah}</small>`
-    : j.terisi ? `<b class="rp-akh">–</b><small>${j.terisi}/${j.total} indikator${isi ? ` · tersimpan ${esc(isi)}` : ''}</small>`
-    : isi ? `<b class="rp-akh lama">${esc(isi)}</b><small>diisi tanpa indikator</small>` : `<b class="rp-akh">–</b><small>belum dinilai</small>`;
-  const ind = (INDIKATOR_AKHLAK[k] || []).map((t, i) => {
-    const key = `${k}_${i + 1}`;
-    return `<div class="rp-aki"><p><b>${i + 1}</b>${esc(t)}</p><span class="rp-akskor" role="group" aria-label="Skor indikator ${i + 1}">${[4, 3, 2, 1].map((n) => `<button type="button" data-act="skor" data-s="${esc(s.id)}" data-k="${key}" data-n="${n}" aria-pressed="${skor[key] === n}"${ro ? ' disabled' : ''}>${n}</button>`).join('')}</span></div>`;
-  }).join('');
-  return `<div class="rp-akres">${hasil}</div>${ind}`;
+  const d = s.data || {}; const j = jumlahAkhlak(d, k); const isi = d.akhlak?.[k];
+  const [v, ket, cls] = j.jumlah != null ? [hurufAkhlakJumlah(j.jumlah), `jumlah ${j.jumlah}`, 'ok']
+    : j.terisi ? [isi || '–', `${j.terisi}/${j.total} indikator`, 'kurang']
+    : isi ? [isi, 'tanpa indikator', 'lama'] : ['–', 'isi indikator', ''];
+  return `<button type="button" class="rp-akbtn ${cls}" data-act="akdlg" data-s="${esc(s.id)}" data-k="${k}"${ro ? ' disabled' : ''} aria-label="Indikator ${esc(k)} ${esc(s.nama)}"><b>${esc(v)}</b><small>${ket}</small></button>`;
 }
-function skorIndikator(t: HTMLElement) {
-  const s = studentById(t.dataset.s!); if (!s) return;
-  if (!bolehUbah(s, 'akhlak.x')) { toast(PESAN_KITAB, 'err'); return; }
-  const d = dataOf(s); const key = t.dataset.k!; const asp = key.replace(/_\d+$/, ''); const n = Number(t.dataset.n);
-  const sebelum = jumlahAkhlak(d, asp).jumlah;
-  d.akhlak_skor ??= {};
-  if (d.akhlak_skor[key] === n) delete d.akhlak_skor[key]; else d.akhlak_skor[key] = n;
-  if (!Object.keys(d.akhlak_skor).length) delete d.akhlak_skor;
-  const j = jumlahAkhlak(d, asp); d.akhlak ??= {};
-  if (j.jumlah != null) d.akhlak[asp] = hurufAkhlakJumlah(j.jumlah); else if (sebelum != null) delete d.akhlak[asp];
-  markDirty(s.id);
-  const td = t.closest('td'); if (td) { td.innerHTML = akhlakCell(s, asp, false); td.querySelector<HTMLElement>(`[data-k="${key}"][data-n="${n}"]`)?.focus(); }
-  const meta = document.querySelector(`.rp-rowmeta[data-s="${CSS.escape(s.id)}"]`); if (meta) meta.innerHTML = rowMeta(s);
-}
-function indikatorDialog(s: Student) {
+function indikatorDialog(s: Student, hanya?: string) {
   $('.rp-modal')?.remove();
   const d = dataOf(s); const skor = { ...(d.akhlak_skor || {}) };
   const m = document.createElement('div'); m.className = 'rp-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Skor indikator akhlak');
-  const body = () => AKHLAK.map((a, ai) => {
+  const daftar = AKHLAK.map((a, ai) => ({ a, ai })).filter((x) => !hanya || x.a.k === hanya);
+  const awal: Record<string, number | null> = Object.fromEntries(AKHLAK.map((a) => [a.k, jumlahAkhlak(d, a.k).jumlah]));
+  const body = () => daftar.map(({ a, ai }) => {
     const j = jumlahAkhlak({ akhlak_skor: skor }, a.k);
     return `<fieldset><legend>Aspek ${ai + 1}. ${esc(a.id)} <span lang="ar" dir="rtl">${a.ar}</span><b class="rp-avg${j.jumlah == null && j.terisi ? ' kurang' : ''}">${j.jumlah != null ? `Jumlah ${j.jumlah} → ${hurufAkhlakJumlah(j.jumlah)}` : j.terisi ? `${j.terisi}/${j.total} indikator · lengkapi dulu` : 'belum teramati'}</b></legend>
     ${INDIKATOR_AKHLAK[a.k].map((t, i) => { const key = `${a.k}_${i + 1}`; return `<div class="rp-ind"><span><small>${ai + 1}.${i + 1}</small> ${esc(t)}</span><span class="rp-choice">${[4, 3, 2, 1].map((n) => `<button type="button" data-k="${key}" data-n="${n}" class="${skor[key] === n ? 'on' : ''}" aria-label="Skor ${n}">${n}</button>`).join('')}<button type="button" data-k="${key}" data-n="0" class="${skor[key] == null ? 'on soft' : 'soft'}" title="Belum cukup teramati">–</button></span></div>`; }).join('')}</fieldset>`;
   }).join('');
-  const draw = () => { m.innerHTML = `<div class="rp-modal-box"><header><div><small>Akhlak · skor 1–4 per indikator</small><h2>${esc(s.nama)}</h2></div><button class="rp-iconbtn" data-x="tutup" aria-label="Tutup">✕</button></header>
+  const draw = () => { m.innerHTML = `<div class="rp-modal-box"><header><div><small>Akhlak · ${hanya ? esc(AKHLAK.find((x) => x.k === hanya)?.id || '') + ' · ' : ''}skor 1–4 per indikator</small><h2>${esc(s.nama)}</h2></div><button class="rp-iconbtn" data-x="tutup" aria-label="Tutup">✕</button></header>
     <div class="rp-modal-body">${body()}</div><footer><small>Skor 4 · 3 · 2 · 1 per indikator · jumlah 14–16 A · 11–13 B+ · 8–10 B · 4–7 C · keempat indikator wajib diisi</small><span class="rp-grow"></span><button class="rp-btn ghost" data-x="tutup">Batal</button><button class="rp-btn primary" data-x="ok">Terapkan ke rapor</button></footer></div>`; };
   draw(); document.body.append(m); (m.querySelector('[data-n]') as HTMLElement)?.focus();
   m.addEventListener('click', (e) => {
@@ -282,7 +267,7 @@ function indikatorDialog(s: Student) {
       d.akhlak_skor = Object.keys(skor).length ? skor : undefined; if (!d.akhlak_skor) delete d.akhlak_skor;
       d.akhlak ??= {};
       const kurang: string[] = [];
-      for (const a of AKHLAK) { const j = jumlahAkhlak(d, a.k); if (j.jumlah != null) d.akhlak[a.k] = hurufAkhlakJumlah(j.jumlah); else if (j.terisi) kurang.push(a.id); }
+      for (const a of AKHLAK) { const j = jumlahAkhlak(d, a.k); if (j.jumlah != null) d.akhlak[a.k] = hurufAkhlakJumlah(j.jumlah); else { if (awal[a.k] != null) delete d.akhlak[a.k]; if (j.terisi) kurang.push(a.id); } }
       markDirty(s.id); m.remove(); render();
       toast(kurang.length ? `Tersimpan. Aspek ${kurang.join(', ')} belum diberi predikat: lengkapi keempat indikatornya.` : 'Skor indikator diterapkan ke predikat akhlak.', kurang.length ? 'err' : undefined);
     }
@@ -497,7 +482,7 @@ document.addEventListener('click', async (e) => {
   else if (a === 'atur') { st.view = 'atur'; render(); }
   else if (a === 'reload') location.reload();
   else if (a === 'apps') appsMenu(t);
-  else if (a === 'skor') skorIndikator(t);
+  else if (a === 'akdlg') { const sx = studentById(t.dataset.s!); if (sx && bolehUbah(sx, 'akhlak.x')) indikatorDialog(sx, t.dataset.k); else toast(PESAN_KITAB, 'err'); }
   else if (a === 'indikator') { const s = studentById(t.dataset.id!); if (bolehUbah(s, 'akhlak.x')) indikatorDialog(s); else toast(PESAN_KITAB, 'err'); }
 });
 document.addEventListener('keydown', (e) => {
