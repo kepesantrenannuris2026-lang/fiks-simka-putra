@@ -171,6 +171,20 @@
     el.innerHTML = boleh.map((v) => `<button type="button" data-simka-varian="${v.id}" aria-pressed="${v.id === APP}">SIMKA ${v.nama}</button>`).join('');
     if (box) box.replaceWith(el); else head.after(el);
   }
+  // Pilihan Putra | Putri juga di atas konten SIMKA (terlihat di HP tanpa membuka menu) — 30 Nov 2026.
+  function varianAtas() {
+    if (APP !== 'simka' && APP !== 'simka-putri') return;
+    const main = document.querySelector('main.nuris-content'); if (!main) return;
+    const boleh = VARIAN.filter((v) => v.id === APP || !akses || akses.anon || akses.admin || akses.apps[v.id]);
+    const sig = boleh.map((v) => v.id).join(',');
+    let box = main.firstElementChild?.matches?.('.nps-varian-atas') ? main.firstElementChild : null;
+    if (box && box.dataset.sig === sig) return;
+    box?.remove(); main.querySelectorAll(':scope > .nps-varian-atas').forEach((x) => x.remove());
+    if (boleh.length < 2) return;
+    const el = document.createElement('div'); el.className = 'nps-varian-atas'; el.dataset.sig = sig; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Pilih lingkungan SIMKA');
+    el.innerHTML = `<span>Lingkungan</span><div>${boleh.map((v) => `<button type="button" data-simka-varian="${v.id}" aria-pressed="${v.id === APP}">${v.nama}</button>`).join('')}</div>`;
+    main.prepend(el);
+  }
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-simka-varian]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
@@ -184,6 +198,7 @@
   const PUTRI = APP === 'simka-putri';
   function simka() {
     if (APP !== 'simka' && !PUTRI) return;
+    varianAtas();
     for (const b of document.querySelectorAll('.nuris-sidebar nav button')) {
       const label = b.querySelector('span.truncate'), t = label?.textContent || '';
       if (t === 'Mutabaah Tahfidz' && /Coming Soon/.test(b.textContent)) { if (b.style.display !== 'none') { b.style.display = 'none'; b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1; } }
