@@ -121,7 +121,7 @@ function inputView() {
   const helper = ro ? '' : st.tab === 'ibadah' ? `<button class="rp-btn soft" data-act="auto">${icon(I.spark)}Isi kosong dari Mutabaah Yaumiyyah</button>`
     : st.tab === 'praktik' ? `<button class="rp-btn soft" data-act="auto">${icon(I.spark)}Isi kosong dari Ujian Praktik Ibadah</button>`
     : st.tab === 'hadis' ? `<button class="rp-btn soft" data-act="auto">${icon(I.spark)}Isi dari setoran Hadis Arbain</button>` : '';
-  const fill = st.tab === 'catatan' || ro ? '' : `<label class="rp-fill"><span>Isi semua yang kosong</span><select data-act="fill"><option value="">pilih…</option>${huruf ? HURUF.map((x) => `<option>${x}</option>`).join('') : [95, 90, 85, 80, 75].map((x) => `<option>${x}</option>`).join('')}</select></label>`;
+  const fill = st.tab === 'catatan' || st.tab === 'akhlak' || ro ? '' : `<label class="rp-fill"><span>Isi semua yang kosong</span><select data-act="fill"><option value="">pilih…</option>${huruf ? HURUF.map((x) => `<option>${x}</option>`).join('') : [95, 90, 85, 80, 75].map((x) => `<option>${x}</option>`).join('')}</select></label>`;
   const head = st.tab === 'catatan' ? '<th>Catatan wali kamar (tampil di rapor)</th>' : cols.map((c) => `<th><span>${esc(c.id)}</span>${c.ar ? `<small lang="ar" dir="rtl">${esc(c.ar)}</small>` : ''}</th>`).join('');
   const rows = st.students.map((s: Student, r: number) => {
     const auto = st.auto[s.id] || {};
@@ -130,6 +130,7 @@ function inputView() {
       : cols.map((c, ci) => {
         const ok = st.tab === 'hadis' || itemsFor(st.tab, s, kurikulum()).some((x) => x.k === c.k);
         if (!ok) return '<td class="na" title="Tidak diujikan untuk kelas ini">—</td>';
+        if (st.tab === 'akhlak') return `<td class="rp-akcell">${akhlakCell(s, c.k, ro)}</td>`;
         const isi = s.data?.[st.tab]?.[c.k];
         const saran = nilaiButir(st.tab, c.k, {}, auto).v;
         const hint = saran != null && (isi == null || isi === '') ? `<em title="Saran otomatis">${esc(saran)}</em>` : '';
@@ -137,12 +138,11 @@ function inputView() {
         return `<td${extra}><input class="${huruf ? 'huruf' : 'angka'}" data-cell="${st.tab}.${c.k}" data-s="${esc(s.id)}" data-r="${r}" data-c="${ci}" value="${esc(isi ?? '')}" ${huruf ? 'maxlength="2" inputmode="text" autocapitalize="characters"' : 'inputmode="decimal"'} aria-label="${esc(c.id)} ${esc(s.nama)}" autocomplete="off"${ro ? ' readonly' : ''}>${hint}</td>`;
       }).join('');
     const kl = kelengkapan(s, s.data, auto, kurikulum());
-    const ind = st.tab === 'akhlak' && !ro ? `<button class="rp-mini" data-act="indikator" data-id="${esc(s.id)}" title="Isi skor 20 indikator akhlak (1–4)">Indikator${s.data?.akhlak_skor ? ' ✓' : ''}</button>` : '';
-    return `<tr><th scope="row"><span class="rp-nm">${esc(s.nama)}</span><small>${kl.isi}/${kl.total} butir${st.dirty.has(s.id) ? ' · <b>belum disimpan</b>' : ''}</small>${ind}</th>${cells}</tr>`;
+    return `<tr><th scope="row"><span class="rp-nm">${esc(s.nama)}</span><small class="rp-rowmeta" data-s="${esc(s.id)}">${rowMeta(s)}</small></th>${cells}</tr>`;
   }).join('');
   const lain = st.kamar?.penuh === false ? `<div class="rp-lain">${icon(I.book)}<span><b>Kamar ${esc(st.kamar.nama)} bukan kamar ampuan Anda.</b> Anda dapat mengisi <b>Kajian Kitab</b> (nilai ujian semester kitab) dan <b>Pidato</b> untuk kamar ini; kelompok nilai lain hanya dapat dilihat dan diisi oleh wali kamarnya (${esc(st.kamar.wali_nama || '–')}).</span></div>` : '';
   return `${lain}<div class="rp-tabs" role="tablist" aria-label="Kelompok nilai" data-nuris-glass>${tabs.map(([k, t]) => `<button role="tab" aria-selected="${st.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</div>
-  <div class="rp-gridbar"><p>${b ? `${esc(b.judul)} <span lang="ar" dir="rtl">${b.ar}</span> · skala ${b.skala}${huruf ? ' — ketik A, B+, B, atau C' : b.jenis === 'hadis' ? ' — jumlah hadis yang sudah disetorkan hafal' : st.tab === 'praktik' ? ' — tiap subujian dinilai terpisah (A 90–100, B+ 80–89, B 70–79, C &lt;70)' : ''}` : 'Catatan singkat wali kamar untuk setiap santri.'}</p>
+  <div class="rp-gridbar"><p>${b ? `${esc(b.judul)} <span lang="ar" dir="rtl">${b.ar}</span> · skala ${b.skala}${st.tab === 'akhlak' ? ' — beri skor 4 · 3 · 2 · 1 pada keempat indikator tiap aspek; predikat dihitung otomatis' : huruf ? ' — ketik A, B+, B, atau C' : b.jenis === 'hadis' ? ' — jumlah hadis yang sudah disetorkan hafal' : st.tab === 'praktik' ? ' — tiap subujian dinilai terpisah (A 90–100, B+ 80–89, B 70–79, C &lt;70)' : ''}` : 'Catatan singkat wali kamar untuk setiap santri.'}</p>
   <div>${helper}${fill}<button class="rp-btn ghost" data-act="csv">${icon(I.down)}Leger CSV</button></div></div>
   <div class="rp-gridwrap"><table class="rp-grid"><thead><tr><th>Santri</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
   ${st.tab === 'akhlak' ? akhlakLegend() : ''}
@@ -189,6 +189,7 @@ function fitPreview() {
 function editPopover(target: HTMLElement) {
   const key = target.dataset.edit!; const s = studentById(st.current);
   if (!bolehUbah(s, key)) { toast(PESAN_KITAB, 'err'); return; }
+  if (key.startsWith('akhlak.')) { indikatorDialog(s); return; } // predikat akhlak hanya dari skor indikator
   $('.rp-pop')?.remove();
   const pop = document.createElement('div'); pop.className = 'rp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Ubah nilai');
   if (key === 'catatan') {
@@ -228,7 +229,38 @@ function akhlakLegend() {
   return `<details class="rp-legend" open><summary>Rubrik penilaian akhlak (Panduan Penilaian Akhlak Santri)</summary>
   <table><thead><tr><th>Skor</th><th>Pedoman pemberian skor (per indikator)</th><th>Nilai aspek</th><th>Jumlah skor 4 indikator</th></tr></thead><tbody>
   ${RUBRIK_AKHLAK.map((r) => `<tr><td>${r.skor}</td><td>${r.pedoman}</td><td><b>${r.huruf}</b> ${r.label}</td><td>${r.jumlah}</td></tr>`).join('')}</tbody></table>
-  <p>Cara menghitung nilai aspek: beri skor 1–4 pada <b>keempat</b> indikator (semua wajib teramati; bila ada yang belum, lengkapi dulu pengamatannya), jumlahkan, lalu cocokkan dengan tabel konversi di atas. Contoh: 4 + 3 + 3 + 2 = 12 → <b>B+</b>. Kondisi sakit atau udzur syar'i dimaklumi. Gunakan tombol <b>Indikator</b> pada nama santri, atau ketik langsung huruf A, B+, B, C.</p></details>`;
+  <p>Cara menghitung nilai aspek: beri skor 1–4 pada <b>keempat</b> indikator (semua wajib teramati; bila ada yang belum, lengkapi dulu pengamatannya), jumlahkan, lalu cocokkan dengan tabel konversi di atas. Contoh: 4 + 3 + 3 + 2 = 12 → <b>B+</b>. Kondisi sakit atau udzur syar'i dimaklumi. Skor diberikan langsung pada indikator di setiap kolom aspek; ketuk skor yang sama sekali lagi untuk menghapusnya.</p></details>`;
+}
+function rowMeta(s: Student) {
+  const kl = kelengkapan(s, s.data, st.auto[s.id] || {}, kurikulum());
+  return `${kl.isi}/${kl.total} butir${st.dirty.has(s.id) ? ' · <b>belum disimpan</b>' : ''}`;
+}
+// Penilaian akhlak di tabel: setiap aspek menampilkan keempat indikatornya; predikat hanya dari jumlah skor indikator (30 Nov 2026).
+function akhlakCell(s: Student, k: string, ro: boolean) {
+  const d = s.data || {}; const skor = d.akhlak_skor || {};
+  const j = jumlahAkhlak(d, k); const isi = d.akhlak?.[k];
+  const hasil = j.jumlah != null ? `<b class="rp-akh ok">${hurufAkhlakJumlah(j.jumlah)}</b><small>jumlah ${j.jumlah}</small>`
+    : j.terisi ? `<b class="rp-akh">–</b><small>${j.terisi}/${j.total} indikator${isi ? ` · tersimpan ${esc(isi)}` : ''}</small>`
+    : isi ? `<b class="rp-akh lama">${esc(isi)}</b><small>diisi tanpa indikator</small>` : `<b class="rp-akh">–</b><small>belum dinilai</small>`;
+  const ind = (INDIKATOR_AKHLAK[k] || []).map((t, i) => {
+    const key = `${k}_${i + 1}`;
+    return `<div class="rp-aki"><p><b>${i + 1}</b>${esc(t)}</p><span class="rp-akskor" role="group" aria-label="Skor indikator ${i + 1}">${[4, 3, 2, 1].map((n) => `<button type="button" data-act="skor" data-s="${esc(s.id)}" data-k="${key}" data-n="${n}" aria-pressed="${skor[key] === n}"${ro ? ' disabled' : ''}>${n}</button>`).join('')}</span></div>`;
+  }).join('');
+  return `<div class="rp-akres">${hasil}</div>${ind}`;
+}
+function skorIndikator(t: HTMLElement) {
+  const s = studentById(t.dataset.s!); if (!s) return;
+  if (!bolehUbah(s, 'akhlak.x')) { toast(PESAN_KITAB, 'err'); return; }
+  const d = dataOf(s); const key = t.dataset.k!; const asp = key.replace(/_\d+$/, ''); const n = Number(t.dataset.n);
+  const sebelum = jumlahAkhlak(d, asp).jumlah;
+  d.akhlak_skor ??= {};
+  if (d.akhlak_skor[key] === n) delete d.akhlak_skor[key]; else d.akhlak_skor[key] = n;
+  if (!Object.keys(d.akhlak_skor).length) delete d.akhlak_skor;
+  const j = jumlahAkhlak(d, asp); d.akhlak ??= {};
+  if (j.jumlah != null) d.akhlak[asp] = hurufAkhlakJumlah(j.jumlah); else if (sebelum != null) delete d.akhlak[asp];
+  markDirty(s.id);
+  const td = t.closest('td'); if (td) { td.innerHTML = akhlakCell(s, asp, false); td.querySelector<HTMLElement>(`[data-k="${key}"][data-n="${n}"]`)?.focus(); }
+  const meta = document.querySelector(`.rp-rowmeta[data-s="${CSS.escape(s.id)}"]`); if (meta) meta.innerHTML = rowMeta(s);
 }
 function indikatorDialog(s: Student) {
   $('.rp-modal')?.remove();
@@ -298,6 +330,7 @@ function saveBar() {
   if (st.view !== 'kamar') { bar?.remove(); return; }
   if (!bar) { bar = document.createElement('div'); bar.id = 'rp-save'; bar.setAttribute('aria-live', 'polite'); document.body.append(bar); }
   bar.className = st.saving ? 'busy' : st.dirty.size ? 'dirty' : 'clean';
+  if (!st.saving) for (const m of document.querySelectorAll<HTMLElement>('.rp-rowmeta')) { const sx = studentById(m.dataset.s!); if (sx) { const h = rowMeta(sx); if (m.innerHTML !== h) m.innerHTML = h; } }
   bar.innerHTML = st.saving ? '<span class="rp-dot"></span>Menyimpan…' : st.dirty.size ? `<span class="rp-dot"></span>${st.dirty.size} santri belum disimpan <button data-act="save">Simpan sekarang</button>` : `${icon(I.check)}Semua nilai tersimpan`;
   const inl = $('#rp-autosave');
   if (inl) { inl.className = 'rp-autosave ' + bar.className; inl.innerHTML = st.saving ? '<span class="rp-dot"></span>Menyimpan otomatis…' : st.dirty.size ? '<span class="rp-dot"></span>Perubahan menunggu disimpan…' : `${icon(I.check)}Tersimpan otomatis`; }
@@ -464,6 +497,7 @@ document.addEventListener('click', async (e) => {
   else if (a === 'atur') { st.view = 'atur'; render(); }
   else if (a === 'reload') location.reload();
   else if (a === 'apps') appsMenu(t);
+  else if (a === 'skor') skorIndikator(t);
   else if (a === 'indikator') { const s = studentById(t.dataset.id!); if (bolehUbah(s, 'akhlak.x')) indikatorDialog(s); else toast(PESAN_KITAB, 'err'); }
 });
 document.addEventListener('keydown', (e) => {
