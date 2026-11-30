@@ -427,7 +427,50 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng();
+  }
+  /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
+     Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
+  const NAMA_APP = { beranda: 'Portal', mutabaah: 'Mutabaah Tahfidz', yaumiyyah: 'Mutabaah Yaumiyyah', 'rapor-pesantren': 'Rapor Pesantren', simka: 'SIMKA', infrastruktur: 'Infrastructure Manager' };
+  let info = null, infoMuat = 0;
+  const tglInfo = (t) => new Date(t).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' });
+  function infoBelum() { if (!info) return 0; const t = info.terakhir_baca ? Date.parse(info.terakhir_baca) : 0; return info.items.filter((x) => Date.parse(x.dibuat_pada) > t).length; }
+  function infoMuatUlang() {
+    if (!ujToken() || Date.now() - infoMuat < 60000) return; infoMuat = Date.now();
+    ujPanggil('info-list', {}).then((r) => { info = r; loncengSegar(); }).catch(() => {});
+  }
+  function loncengSegar() {
+    const btn = document.querySelector('.nuris-bell'); if (!btn) return;
+    const n = infoBelum(); const b = btn.querySelector('b'); const t = n ? String(n > 9 ? '9+' : n) : '';
+    if (b.textContent !== t) b.textContent = t; b.hidden = !n;
+    btn.setAttribute('aria-label', n ? `Pemberitahuan, ${n} belum dibaca` : 'Pemberitahuan');
+    const panel = document.querySelector('.nuris-bell-panel'); if (panel && !panel.hidden) panel.innerHTML = infoIsi();
+  }
+  function infoIsi() {
+    if (!info) return '<p class="nuris-bell-kosong">Memuat…</p>';
+    const t = info.terakhir_baca ? Date.parse(info.terakhir_baca) : 0;
+    const daftar = info.items.map((x) => `<article class="${Date.parse(x.dibuat_pada) > t ? 'baru' : ''}"><small>${esc(NAMA_APP[x.aplikasi] || 'Portal')} · ${tglInfo(x.dibuat_pada)}</small><h4>${esc(x.judul)}</h4>${x.isi ? `<p>${esc(x.isi).replace(/\n/g, '<br>')}</p>` : ''}${x.aplikasi && x.aplikasi !== 'beranda' ? `<a href="#${esc(x.aplikasi)}" data-bell-tutup>Buka ${esc(NAMA_APP[x.aplikasi] || '')} →</a>` : ''}</article>`).join('');
+    return `<header><b>Pemberitahuan</b>${info.admin ? '<a href="#infrastruktur" data-bell-tutup>Kelola</a>' : ''}</header>${daftar || '<p class="nuris-bell-kosong">Belum ada pemberitahuan.</p>'}`;
+  }
+  function lonceng() {
+    if (APP !== 'beranda' || framed) return;
+    const prof = document.querySelector('#workspace:not([hidden]) .topbar .profile'); if (!prof || prof.querySelector('.nuris-bell')) { if (prof) infoMuatUlang(); return; }
+    const wrap = document.createElement('div'); wrap.className = 'nuris-bell-wrap';
+    wrap.innerHTML = '<button type="button" class="nuris-bell" aria-haspopup="true" aria-expanded="false" aria-label="Pemberitahuan"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><b hidden></b></button><div class="nuris-bell-panel" role="dialog" aria-label="Pemberitahuan" hidden></div>';
+    prof.prepend(wrap);
+    const btn = wrap.querySelector('.nuris-bell'), panel = wrap.querySelector('.nuris-bell-panel');
+    const tutup = () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!panel.hidden) return tutup();
+      panel.innerHTML = infoIsi(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      if (infoBelum()) ujPanggil('info-baca', {}).then(() => { if (info) info.terakhir_baca = new Date().toISOString(); setTimeout(loncengSegar, 4000); }).catch(() => {});
+      infoMuat = 0; infoMuatUlang();
+    });
+    panel.addEventListener('click', (e) => { if (e.target.closest('[data-bell-tutup]')) tutup(); e.stopPropagation(); });
+    document.addEventListener('click', () => { if (!panel.hidden) tutup(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { tutup(); btn.focus(); } });
+    infoMuatUlang(); loncengSegar();
   }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   function mulai() {

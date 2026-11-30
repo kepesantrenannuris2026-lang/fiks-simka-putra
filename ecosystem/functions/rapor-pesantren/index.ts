@@ -247,6 +247,33 @@ async function tahfidzUjian(path: string, a: Actor, body: any) {
 
 async function handle(path: string, a: Actor, body: any) {
   if (path.startsWith('tahfidz-')) return tahfidzUjian(path, a, body);
+  // Pemberitahuan pembaruan aplikasi di beranda portal; dibuat pimpinan lewat Infrastructure Manager (30 Nov 2026).
+  if (path === 'info-list') {
+    const items = (await q(`SELECT id,judul,isi,aplikasi,aktif,dibuat_oleh,dibuat_pada FROM portal.pemberitahuan
+        WHERE aktif OR $1 ORDER BY dibuat_pada DESC LIMIT 40`, [a.admin && body.semua === true])).rows;
+    const baca = (await q('SELECT terakhir_baca FROM portal.pemberitahuan_baca WHERE username=$1', [a.username])).rows[0]?.terakhir_baca || null;
+    return { items, terakhir_baca: baca, admin: a.admin };
+  }
+  if (path === 'info-baca') {
+    await q(`INSERT INTO portal.pemberitahuan_baca(username,terakhir_baca) VALUES($1,now()) ON CONFLICT(username) DO UPDATE SET terakhir_baca=now()`, [a.username]);
+    return { ok: true };
+  }
+  if (path === 'info-simpan' || path === 'info-hapus') {
+    if (!a.admin) throw fail('Hanya pimpinan yang dapat mengelola pemberitahuan.', 403);
+    const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
+    if (path === 'info-hapus') { if (!id) throw fail('Pilih pemberitahuan.'); await q('DELETE FROM portal.pemberitahuan WHERE id=$1', [id]); return { ok: true }; }
+    const judul = typeof body.judul === 'string' ? body.judul.trim() : '';
+    const isi = typeof body.isi === 'string' ? body.isi.trim() : '';
+    const aplikasi = ['beranda', 'mutabaah', 'yaumiyyah', 'rapor-pesantren', 'simka', 'infrastruktur'].includes(body.aplikasi) ? body.aplikasi : 'beranda';
+    if (!judul || judul.length > 140) throw fail('Judul wajib diisi (maksimal 140 karakter).');
+    if (isi.length > 2000) throw fail('Isi maksimal 2.000 karakter.');
+    const aktif = body.aktif !== false;
+    const row = id
+      ? (await q(`UPDATE portal.pemberitahuan SET judul=$2,isi=$3,aplikasi=$4,aktif=$5,diubah_pada=now() WHERE id=$1 RETURNING *`, [id, judul, isi, aplikasi, aktif])).rows[0]
+      : (await q(`INSERT INTO portal.pemberitahuan(judul,isi,aplikasi,aktif,dibuat_oleh) VALUES($1,$2,$3,$4,$5) RETURNING *`, [judul, isi, aplikasi, aktif, a.nama])).rows[0];
+    if (!row) throw fail('Pemberitahuan tidak ditemukan.', 404);
+    return { item: row };
+  }
   if (path === 'boot') {
     let ta = '', sem = 0;
     try { ({ ta, sem } = periodOf(body)); } catch { /* tanpa periode: jumlah terisi tidak dihitung */ }
