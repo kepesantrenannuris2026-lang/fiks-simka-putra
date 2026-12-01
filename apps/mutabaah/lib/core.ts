@@ -233,7 +233,8 @@ export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan:
     const r = map[x.id];
     return {
       santri_id: x.id, nama: x.nama, program: x.program, keterangan: x.keterangan, unit: x.unit, tingkat: x.tingkat, halaqah: x.halaqah,
-      ada: !!r, hadir: r ? r.hadir : "", sakit: r ? r.sakit : "", izin: r ? r.izin : "", alfa: r ? r.alfa : "",
+      // Santri yang belum punya catatan pekan ini: hadir terisi otomatis sesuai jumlah pertemuan (reguler 10, tahfidz SMP 18).
+      ada: !!r, pertemuan: T.pertemuanPekan(x), hadir: r ? r.hadir : T.pertemuanPekan(x), sakit: r ? r.sakit : "", izin: r ? r.izin : "", alfa: r ? r.alfa : "",
       tahsin: barisToHal(r ? r.tahsin_baris : 0), ziyadah: barisToHal(r ? r.ziyadah_baris : 0), murajaah: barisToHal(r ? r.murajaah_baris : 0),
       nilai_tahsin: r && r.nilai_tahsin != null ? r.nilai_tahsin : "", nilai_ziyadah: r && r.nilai_ziyadah != null ? r.nilai_ziyadah : "",
       nilai_murajaah: r && r.nilai_murajaah != null ? r.nilai_murajaah : "",
@@ -241,7 +242,10 @@ export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan:
       terakhir: r ? r.dicatat_pada_str : "", hafalan: hafalan[x.id]?.total?.teks || "0", lulus_target: !!hafalan[x.id]?.lulus_target, target_lulusan_juz: hafalan[x.id]?.target_juz,
     };
   });
-  return { rows, pekan: status, total_santri: total, jumlah_pekan: JP, hari_pekan: U.daysInWeek(tahun, bulan, pekan), maks_kehadiran: U.MAKS_KEHADIRAN, pekan_berjalan: berjalan,
+  // hari_pekan dipakai tombol "isi hadir semua" → jumlah pertemuan terbanyak di halaqah ini.
+  const frek: Record<number, number> = {}; santri.forEach((x) => { const n = T.pertemuanPekan(x); frek[n] = (frek[n] || 0) + 1; });
+  const pertemuan = Number(Object.keys(frek).sort((a, b) => frek[+b] - frek[+a])[0]) || T.PERTEMUAN_REGULER;
+  return { rows, pekan: status, total_santri: total, jumlah_pekan: JP, hari_pekan: pertemuan, hari_kalender: U.daysInWeek(tahun, bulan, pekan), maks_kehadiran: U.MAKS_KEHADIRAN, pekan_berjalan: berjalan,
     pekan_dipakai: pekan, rentang: U.labelPekan(tahun, bulan, pekan), periode_sekarang: U.periodeNow() };
 }
 
@@ -278,7 +282,7 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
     seen[id] = true;
     const L = x.nama + ": ";
     return {
-      x, f: {
+      x, kosongAbsen: ["hadir", "sakit", "izin", "alfa"].every((k) => d[k] === "" || d[k] == null), f: {
         hadir: U.optionalInt(d.hadir, L + "hadir", 0, U.MAKS_KEHADIRAN), sakit: U.optionalInt(d.sakit, L + "sakit", 0, U.MAKS_KEHADIRAN),
         izin: U.optionalInt(d.izin, L + "izin", 0, U.MAKS_KEHADIRAN), alfa: U.optionalInt(d.alfa, L + "alfa", 0, U.MAKS_KEHADIRAN),
         tahsin_baris: validateAmount(d, "tahsin", L + "tahsin"), ziyadah_baris: validateAmount(d, "ziyadah", L + "ziyadah"), murajaah_baris: validateAmount(d, "murajaah", L + "murajaah"),
@@ -295,6 +299,8 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
     const now = new Date().toISOString();
     for (const v of valid) {
       const x = v.x, old = om[x.id];
+      // Kehadiran tidak diisi sama sekali pada catatan baru → semua hadir sesuai jumlah pertemuan pekanan.
+      if (!old && v.kosongAbsen) v.f.hadir = T.pertemuanPekan(x);
       // Huruf yang tidak berubah dari nilai lama (mis. 88 = B+) tetap memakai angka lamanya.
       (["nilai_tahsin", "nilai_ziyadah", "nilai_murajaah"] as const).forEach((k) => {
         const f: any = v.f;

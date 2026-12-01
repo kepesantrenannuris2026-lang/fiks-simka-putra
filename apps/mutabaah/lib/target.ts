@@ -13,6 +13,9 @@ export const unitLabel = (unit: any) => `${jenjangOf(unit)} ${genderOf(unit)}`.t
 export const UNIT_ORDER = ["SMP Ikhwan", "SMP Akhwat", "SMA Ikhwan", "SMA Akhwat", "MA Ikhwan", "MA Akhwat"];
 export const isTahfidz = (s: any) => String(s?.program || "").trim().toUpperCase() === "PK" || /tahfi[dz]/i.test(`${s?.program || ""} ${s?.halaqah || ""}`);
 export const TARGET_LULUSAN = { reguler: 5, tahfidz: 10 };
+/** Jumlah pertemuan halaqah dalam sepekan (isian hadir otomatis): kelas tahfidz SMP 18 kali, selain itu (reguler) 10 kali. */
+export const PERTEMUAN_REGULER = 10, PERTEMUAN_TAHFIDZ_SMP = 18;
+export const pertemuanPekan = (s: any) => (isTahfidz(s) && /^SMP\b/i.test(String(s?.unit || "").trim()) ? PERTEMUAN_TAHFIDZ_SMP : PERTEMUAN_REGULER);
 export const defaultTargetJuz = (s: any) => (isTahfidz(s) ? TARGET_LULUSAN.tahfidz : TARGET_LULUSAN.reguler);
 /** 0/kosong/30 (nilai lama) = pakai default sesuai jenis kelas. */
 export const targetLulusanJuz = (s: any, stored: any) => {
