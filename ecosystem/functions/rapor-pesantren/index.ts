@@ -251,8 +251,10 @@ async function handle(path: string, a: Actor, body: any) {
   if (path.startsWith('tahfidz-')) return tahfidzUjian(path, a, body);
   // Pemberitahuan pembaruan aplikasi di beranda portal; dibuat pimpinan lewat Infrastructure Manager (30 Nov 2026).
   if (path === 'info-list') {
-    const items = (await q(`SELECT id,judul,isi,aplikasi,aktif,dibuat_oleh,dibuat_pada FROM portal.pemberitahuan
-        WHERE aktif OR $1 ORDER BY dibuat_pada DESC LIMIT 40`, [a.admin && body.semua === true])).rows;
+    const semua = a.admin && body.semua === true; // Infrastructure Manager: semua, termasuk yang disembunyikan/dibuang
+    const items = (await q(`SELECT id,judul,isi,aplikasi,aktif,dibuat_oleh,dibuat_pada FROM portal.pemberitahuan p
+        WHERE ($1 OR aktif) AND ($1 OR NOT EXISTS (SELECT 1 FROM portal.pemberitahuan_buang b WHERE b.username=$2 AND b.pemberitahuan_id=p.id))
+        ORDER BY dibuat_pada DESC LIMIT 40`, [semua, a.username])).rows;
     const baca = (await q('SELECT terakhir_baca FROM portal.pemberitahuan_baca WHERE username=$1', [a.username])).rows[0]?.terakhir_baca || null;
     return { items, terakhir_baca: baca, admin: a.admin };
   }
@@ -276,6 +278,12 @@ async function handle(path: string, a: Actor, body: any) {
     return { push: await kirimPush(q, subs, { title: 'Notifikasi Kepesantrenan aktif', body: 'Pemberitahuan pembaruan aplikasi akan muncul di sini.', url: '/', tag: 'uji' }) };
   }
   if (path === 'info-push-jumlah') { if (!a.admin) throw fail('Hanya pimpinan.', 403); return { perangkat: Number((await q('SELECT count(*) FROM portal.push_langganan')).rows[0].count) }; }
+  // Buang pemberitahuan yang sudah dibaca dari lonceng akun ini (geser untuk membuang).
+  if (path === 'info-buang') {
+    const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null; if (!id) throw fail('Pilih pemberitahuan.');
+    await q(`INSERT INTO portal.pemberitahuan_buang(username,pemberitahuan_id) SELECT $1,id FROM portal.pemberitahuan WHERE id=$2 ON CONFLICT DO NOTHING`, [a.username, id]);
+    return { ok: true };
+  }
   if (path === 'info-baca') {
     await q(`INSERT INTO portal.pemberitahuan_baca(username,terakhir_baca) VALUES($1,now()) ON CONFLICT(username) DO UPDATE SET terakhir_baca=now()`, [a.username]);
     return { ok: true };

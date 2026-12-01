@@ -281,3 +281,12 @@ html.nsp-kunci,html.nsp-kunci body{overflow:hidden}
 .nsp-jilid{display:flex;gap:4px}.nsp-jilid button{width:34px;height:34px;border:1px solid #dfe7e2;border-radius:10px;background:#fff;font:inherit;font-weight:800;color:#5b6b63;cursor:pointer}
 .nsp-jilid button[aria-pressed="true"]{background:#c26a1e;border-color:#c26a1e;color:#fff}
 .nsp-sum small{color:#93a39a}
+
+/* Lonceng: geser untuk membuang pemberitahuan yang sudah dibaca */
+.nuris-bell-panel article{position:relative;transition:transform .2s ease,opacity .2s ease,max-height .22s ease;touch-action:pan-y;background:#fff}
+.nuris-bell-panel article.dibaca{cursor:grab;padding-right:40px}
+.nuris-bell-panel article.pergi{opacity:0!important}
+.nuris-info-x{position:absolute;top:8px;right:8px;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#93a39a;font-size:20px;line-height:1;cursor:pointer}
+.nuris-info-x:hover,.nuris-info-x:focus-visible{background:#f1f4f2;color:#b3343a}
+.nuris-bell-tip{margin:0;padding:10px 16px;font-size:11.5px;color:#93a39a}
+html.dark .nuris-bell-panel article{background:#0c1a2e}

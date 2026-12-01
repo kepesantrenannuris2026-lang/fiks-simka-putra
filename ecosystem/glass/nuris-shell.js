@@ -449,8 +449,9 @@
   function infoIsi() {
     if (!info) return '<p class="nuris-bell-kosong">Memuat…</p>';
     const t = info.terakhir_baca ? Date.parse(info.terakhir_baca) : 0;
-    const daftar = info.items.map((x) => `<article class="${Date.parse(x.dibuat_pada) > t ? 'baru' : ''}"><small>${esc(NAMA_APP[x.aplikasi] || 'Portal')} · ${tglInfo(x.dibuat_pada)}</small><h4>${esc(x.judul)}</h4>${x.isi ? `<p>${esc(x.isi).replace(/\n/g, '<br>')}</p>` : ''}${x.aplikasi && x.aplikasi !== 'beranda' ? `<a href="#${esc(x.aplikasi)}" data-bell-tutup>Buka ${esc(NAMA_APP[x.aplikasi] || '')} →</a>` : ''}</article>`).join('');
-    return `<header><b>Pemberitahuan</b>${info.admin ? '<a href="#infrastruktur" data-bell-tutup>Kelola</a>' : ''}</header>${pushHtml()}${daftar || '<p class="nuris-bell-kosong">Belum ada pemberitahuan.</p>'}`;
+    const daftar = info.items.map((x) => `<article data-info="${esc(x.id)}" class="${Date.parse(x.dibuat_pada) > t ? 'baru' : 'dibaca'}">${Date.parse(x.dibuat_pada) > t ? '' : `<button type="button" class="nuris-info-x" data-buang="${esc(x.id)}" aria-label="Buang pemberitahuan ${esc(x.judul)}">×</button>`}<small>${esc(NAMA_APP[x.aplikasi] || 'Portal')} · ${tglInfo(x.dibuat_pada)}</small><h4>${esc(x.judul)}</h4>${x.isi ? `<p>${esc(x.isi).replace(/\n/g, '<br>')}</p>` : ''}${x.aplikasi && x.aplikasi !== 'beranda' ? `<a href="#${esc(x.aplikasi)}" data-bell-tutup>Buka ${esc(NAMA_APP[x.aplikasi] || '')} →</a>` : ''}</article>`).join('');
+    const adaDibaca = info.items.some((x) => Date.parse(x.dibuat_pada) <= t);
+    return `<header><b>Pemberitahuan</b>${info.admin ? '<a href="#infrastruktur" data-bell-tutup>Kelola</a>' : ''}</header>${pushHtml()}${daftar || '<p class="nuris-bell-kosong">Belum ada pemberitahuan.</p>'}${adaDibaca ? '<p class="nuris-bell-tip">Geser pemberitahuan yang sudah dibaca ke kiri/kanan untuk membuangnya.</p>' : ''}`;
   }
   // Notifikasi HP (Web Push). Di iPhone/iPad hanya tersedia bila portal dibuka dari ikon Layar Utama (iOS 16.4+).
   let pushSt = null, pushSinkron = false, pushPesan = '';
@@ -535,6 +536,27 @@
       if (e.target.closest('[data-bell-tutup]')) tutup(); e.stopPropagation();
     });
     pushCek().then(() => { if (!panel.hidden) panel.innerHTML = infoIsi(); pushOtomatis(); }).catch(() => {});
+    // Geser untuk membuang (hanya yang sudah dibaca); tombol × untuk mouse/keyboard.
+    const buang = (art) => {
+      const id = art.dataset.info; art.classList.add('pergi');
+      setTimeout(() => { if (info) info.items = info.items.filter((x) => x.id !== id); if (!panel.hidden) panel.innerHTML = infoIsi(); }, 220);
+      ujPanggil('info-buang', { id }).catch(() => { infoMuat = 0; infoMuatUlang(); });
+    };
+    panel.addEventListener('click', (e) => { const b = e.target.closest('[data-buang]'); if (b) { e.stopPropagation(); buang(b.closest('article')); } }, true);
+    let geser = null;
+    panel.addEventListener('pointerdown', (e) => { const art = e.target.closest('article.dibaca'); if (!art || e.target.closest('a,button')) return; geser = { art, x: e.clientX, y: e.clientY, dx: 0, aktif: false, id: e.pointerId }; });
+    panel.addEventListener('pointermove', (e) => {
+      if (!geser || e.pointerId !== geser.id) return;
+      const dx = e.clientX - geser.x, dy = e.clientY - geser.y;
+      if (!geser.aktif) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { geser.aktif = true; try { geser.art.setPointerCapture(e.pointerId); } catch {} } else if (Math.abs(dy) > 10) { geser = null; return; } else return; }
+      geser.dx = dx; geser.art.style.transform = `translateX(${dx}px)`; geser.art.style.opacity = String(Math.max(0.25, 1 - Math.abs(dx) / 220));
+    });
+    const lepas = () => {
+      if (!geser) return; const { art, dx, aktif } = geser; geser = null; if (!aktif) return;
+      if (Math.abs(dx) > 90) { art.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`; buang(art); }
+      else { art.style.transform = ''; art.style.opacity = ''; }
+    };
+    panel.addEventListener('pointerup', lepas); panel.addEventListener('pointercancel', lepas);
     document.addEventListener('click', () => { if (!panel.hidden) tutup(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { tutup(); btn.focus(); } });
     infoMuatUlang(); loncengSegar();
