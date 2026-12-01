@@ -1,6 +1,7 @@
 export const BARIS_PER_HAL = 15;
 export const HAL_PER_JUZ = 20;
-export const JUMLAH_PEKAN = 4;
+/** Batas atas nomor pekan setoran (validasi & kolom). Jumlah pekan sebenarnya per bulan: jumlahPekan(t, b). */
+export const JUMLAH_PEKAN = 5;
 export const MAKS_KEHADIRAN = 20;
 export const TARGET_ZIYADAH_BARIS = BARIS_PER_HAL;
 export const TARGET_MURAJAAH_BARIS = 5 * BARIS_PER_HAL;
@@ -66,19 +67,72 @@ export function todayWib() {
   return n.ym + "-" + String(n.hari).padStart(2, "0");
 }
 export const daysInMonth = (t: number, b: number) => new Date(t, b, 0).getDate();
-export const pekanForDay = (h: number) => (h <= 7 ? 1 : h <= 14 ? 2 : h <= 21 ? 3 : JUMLAH_PEKAN);
-export function daysInWeek(t: number, b: number, p: number) {
-  return p < JUMLAH_PEKAN ? 7 : daysInMonth(t, b) - 21;
+/** Pembagian pekan lama (tgl 1–7, 8–14, 15–21, 22–akhir bulan). Tetap dipakai Halaqah Musyrif & bulan sebelum November 2026. */
+export const pekanForDay = (h: number) => (h <= 7 ? 1 : h <= 14 ? 2 : h <= 21 ? 3 : 4);
+
+/* ---- Pekan setoran ----
+ * Mulai Desember 2026: pekan = Senin–Ahad dan menjadi milik bulan tempat hari Seninnya jatuh, sehingga awal bulan
+ * (sebelum Senin pertama) masuk pekan terakhir bulan sebelumnya dan sebuah bulan bisa punya 4 atau 5 pekan.
+ * November 2026 (transisi): pekan 1–4 lama (1–7, 8–14, 15–21, 22–30) + pekan 5 = 1–6 Desember 2026.
+ * Sebelum November 2026: 4 pekan lama — data lama tidak berubah. */
+const PEKAN_TRANSISI_YM = "2026-11";
+export const PEKAN_SENIN_MULAI = "2026-12-01";
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const tglUtc = (t: number, b: number, h: number) => new Date(Date.UTC(t, b - 1, h));
+const isoTgl = (d: Date) => d.toISOString().slice(0, 10);
+/** Tanggal Senin pertama di bulan itu. */
+const seninPertama = (t: number, b: number) => 1 + ((8 - tglUtc(t, b, 1).getUTCDay()) % 7);
+export function jumlahPekan(t: number, b: number) {
+  const ym = ymKey(t, b);
+  if (ym < PEKAN_TRANSISI_YM) return 4;
+  if (ym === PEKAN_TRANSISI_YM) return 5;
+  return Math.floor((daysInMonth(t, b) - seninPertama(t, b)) / 7) + 1;
 }
+/** Rentang tanggal sebuah pekan setoran (yyyy-mm-dd, inklusif) dan jumlah harinya. */
+export function rentangPekan(t: number, b: number, p: number) {
+  const ym = ymKey(t, b);
+  let dari: Date, sampai: Date;
+  if (ym < PEKAN_TRANSISI_YM || (ym === PEKAN_TRANSISI_YM && p <= 4)) {
+    dari = tglUtc(t, b, (p - 1) * 7 + 1); sampai = tglUtc(t, b, p < 4 ? p * 7 : daysInMonth(t, b));
+  } else if (ym === PEKAN_TRANSISI_YM) { dari = tglUtc(2026, 12, 1); sampai = tglUtc(2026, 12, 6); }
+  else { dari = tglUtc(t, b, seninPertama(t, b) + (p - 1) * 7); sampai = new Date(dari.getTime() + 6 * 864e5); }
+  return { dari: isoTgl(dari), sampai: isoTgl(sampai), hari: Math.round((sampai.getTime() - dari.getTime()) / 864e5) + 1 };
+}
+const BLN_SG = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+/** "7–13 Des", "30 Nov–6 Des 2026" (tahun hanya bila beda tahun). */
+export function labelPekan(t: number, b: number, p: number) {
+  const r = rentangPekan(t, b, p), a = r.dari.split("-").map(Number), z = r.sampai.split("-").map(Number);
+  if (a[1] === z[1]) return `${a[2]}–${z[2]} ${BLN_SG[z[1] - 1]}`;
+  return `${a[2]} ${BLN_SG[a[1] - 1]}${a[0] !== z[0] ? " " + a[0] : ""}–${z[2]} ${BLN_SG[z[1] - 1]}${a[0] !== z[0] ? " " + z[0] : ""}`;
+}
+/** Periode setoran (bulan + pekan) untuk sebuah tanggal. */
+export function periodeTanggal(t: number, b: number, h: number) {
+  if (`${ymKey(t, b)}-${pad2(h)}` < PEKAN_SENIN_MULAI) return { tahun: t, bulan: b, ym: ymKey(t, b), pekan: pekanForDay(h) };
+  const d = tglUtc(t, b, h), senin = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5);
+  if (isoTgl(senin) < PEKAN_SENIN_MULAI) return { tahun: 2026, bulan: 11, ym: PEKAN_TRANSISI_YM, pekan: 5 };
+  const st = senin.getUTCFullYear(), sb = senin.getUTCMonth() + 1;
+  return { tahun: st, bulan: sb, ym: ymKey(st, sb), pekan: Math.ceil(senin.getUTCDate() / 7) };
+}
+/** Periode setoran yang sedang berjalan (WIB). */
+export function periodeNow() { const n = nowWib(); return periodeTanggal(n.tahun, n.bulan, n.hari); }
+/** Pekan berjalan pada bulan itu: pekan sekarang bila bulan itu bulan periode berjalan, semua pekan bila sudah lewat, 0 bila belum. */
+export function pekanBerjalanBulan(t: number, b: number) {
+  const pn = periodeNow(), ym = ymKey(t, b);
+  return ym === pn.ym ? pn.pekan : ym < pn.ym ? jumlahPekan(t, b) : 0;
+}
+export function daysInWeek(t: number, b: number, p: number) {
+  return rentangPekan(t, b, p).hari;
+}
+/** Jumlah pekan bulan itu yang sudah berakhir (pekan 1..n berurutan). */
 export function completedWeeks(t: number, b: number) {
-  const n = nowWib(), ym = ymKey(t, b);
-  if (ym < n.ym) return JUMLAH_PEKAN;
-  if (ym > n.ym) return 0;
-  return Math.max(0, pekanForDay(n.hari) - 1);
+  const hariIni = todayWib(), jp = jumlahPekan(t, b);
+  let n = 0;
+  for (let p = 1; p <= jp; p++) if (rentangPekan(t, b, p).sampai < hariIni) n = p;
+  return n;
 }
 export function isRunningWeek(ym: string, pekan: number) {
-  const n = nowWib();
-  return ym === n.ym && Number(pekan) === pekanForDay(n.hari);
+  const pn = periodeNow();
+  return ym === pn.ym && Number(pekan) === pn.pekan;
 }
 export const academicYear = (t: number, b: number) => (b >= 7 ? t : t - 1);
 export const academicYearLabel = (t: number, b: number) => { const y = academicYear(t, b); return y + "/" + (y + 1); };

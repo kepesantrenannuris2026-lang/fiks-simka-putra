@@ -6,7 +6,7 @@ import { ARBAIN } from "./arbain";
 import { hurufNilai, hurufKeNilai } from "./target";
 // Sinkronisasi Netlify Database  <->  Google Spreadsheet (via Apps Script Web App)
 import { q, tx, bulk } from "./db";
-import { norm, num, ymKey, halaqahKey, normalizeYm, uid, membershipSort, nowWib, DEFAULT_PASSWORD, stripGuard } from "./util";
+import { norm, num, ymKey, halaqahKey, normalizeYm, uid, membershipSort, nowWib, DEFAULT_PASSWORD, stripGuard, jumlahPekan } from "./util";
 
 type Run = (text: string, params?: any[]) => Promise<any[]>;
 
@@ -295,11 +295,11 @@ export async function importAll() {
     const data = await gas("export", {}, 240000);
     const master = mapMaster(data.master);
 
-    // Setoran: dedupe + gabungkan pekan > 4 ke pekan 4 (sama seperti logika Apps Script lama)
+    // Setoran: dedupe + gabungkan pekan di atas jumlah pekan bulan itu ke pekan terakhir (bulan lama: 4; mulai Nov 2026 bisa 5)
     const raw = (data.setoran || []).map((r: any, i: number) => {
       const tahun = num(r.tahun), bulan = num(r.bulan), pekanAsli = num(r.pekan);
       return {
-        __i: i, id: String(r.id || "") || uid(), tahun, bulan, pekan_asli: pekanAsli, pekan: Math.min(4, pekanAsli),
+        __i: i, id: String(r.id || "") || uid(), tahun, bulan, pekan_asli: pekanAsli, pekan: Math.min(tahun && bulan >= 1 && bulan <= 12 ? jumlahPekan(tahun, bulan) : 4, pekanAsli),
         ym: tahun ? ymKey(tahun, bulan) : "", santri_id: String(r.santri_id || "").trim(),
         santri_nama: stripGuard(r.santri_nama), unit: stripGuard(r.unit), tingkat: stripGuard(r.tingkat), halaqah: stripGuard(r.halaqah),
         musyrif: stripGuard(r.musyrif), dicatat_oleh: stripGuard(r.dicatat_oleh),
@@ -319,7 +319,7 @@ export async function importAll() {
     const merged: Record<string, any> = {}, legacyDeletes: string[] = [], legacyUpserts: any[] = [];
     Object.values(dedup).sort((a: any, b: any) => a.pekan_asli - b.pekan_asli).forEach((r: any) => {
       const k = r.ym + "-P" + r.pekan + "-" + r.santri_id;
-      if (!merged[k]) { merged[k] = r; if (r.pekan_asli > 4) r.__legacy = true; return; }
+      if (!merged[k]) { merged[k] = r; if (r.pekan_asli > r.pekan) r.__legacy = true; return; }
       const a = merged[k];
       ["hadir", "sakit", "izin", "alfa", "tahsin_baris", "ziyadah_baris", "murajaah_baris"].forEach((f) => (a[f] += r[f]));
       ["nilai_tahsin", "nilai_ziyadah", "nilai_murajaah"].forEach((f) => {

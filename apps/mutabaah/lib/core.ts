@@ -210,20 +210,22 @@ async function memberMapByMonth(u: User, months: string[], hk: string | undefine
 export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan: any, hk?: string) {
   tahun = U.requiredInt(tahun, "Tahun", 2000, 2100);
   bulan = U.requiredInt(bulan, "Bulan", 1, 12);
-  pekan = U.requiredInt(pekan, "Pekan", 1, JUMLAH_PEKAN);
+  const JP = U.jumlahPekan(tahun, bulan);
+  // Pekan di atas jumlah pekan bulan itu (mis. pindah dari bulan 5 pekan ke bulan 4 pekan) → pekan terakhir bulan itu.
+  pekan = Math.min(U.requiredInt(pekan, "Pekan", 1, JUMLAH_PEKAN), JP);
   let santri = await santriForUser(u);
   if (hk) santri = santri.filter((s) => s.halaqah_key === hk);
   const monthRows = await loadRows(u, { tahun, bulan, halaqah_key: hk });
   const hafalan = await totalHafalanMap(santri);
   const total = santri.length, hit: Record<number, Record<string, boolean>> = {}, last: Record<number, string> = {};
-  for (let p = 1; p <= JUMLAH_PEKAN; p++) { hit[p] = {}; last[p] = ""; }
+  for (let p = 1; p <= JP; p++) { hit[p] = {}; last[p] = ""; }
   monthRows.forEach((r) => { if (!hit[r.pekan]) return; hit[r.pekan][r.santri_id] = true; if (r.dicatat_pada_str > last[r.pekan]) last[r.pekan] = r.dicatat_pada_str; });
-  const now = U.nowWib(), ym = ymKey(tahun, bulan), due = U.completedWeeks(tahun, bulan);
-  const berjalan = ym === now.ym ? U.pekanForDay(now.hari) : ym < now.ym ? JUMLAH_PEKAN : 0;
+  const due = U.completedWeeks(tahun, bulan), berjalan = U.pekanBerjalanBulan(tahun, bulan);
   const status: Record<number, any> = {};
-  for (let p = 1; p <= JUMLAH_PEKAN; p++) {
+  for (let p = 1; p <= JP; p++) {
     const terisi = Object.keys(hit[p]).length;
-    status[p] = { terisi, total, terakhir: last[p], lengkap: total > 0 && terisi >= total, sebagian: terisi > 0 && terisi < total, wajib: p <= due, dapat_diisi: p <= berjalan };
+    status[p] = { terisi, total, terakhir: last[p], lengkap: total > 0 && terisi >= total, sebagian: terisi > 0 && terisi < total, wajib: p <= due, dapat_diisi: p <= berjalan,
+      rentang: U.labelPekan(tahun, bulan, p), ...U.rentangPekan(tahun, bulan, p) };
   }
   const map: Record<string, any> = {};
   monthRows.filter((r) => r.pekan === pekan).forEach((r) => (map[r.santri_id] = r));
@@ -239,7 +241,8 @@ export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan:
       terakhir: r ? r.dicatat_pada_str : "", hafalan: hafalan[x.id]?.total?.teks || "0", lulus_target: !!hafalan[x.id]?.lulus_target, target_lulusan_juz: hafalan[x.id]?.target_juz,
     };
   });
-  return { rows, pekan: status, total_santri: total, jumlah_pekan: JUMLAH_PEKAN, hari_pekan: U.daysInWeek(tahun, bulan, pekan), maks_kehadiran: U.MAKS_KEHADIRAN, pekan_berjalan: berjalan };
+  return { rows, pekan: status, total_santri: total, jumlah_pekan: JP, hari_pekan: U.daysInWeek(tahun, bulan, pekan), maks_kehadiran: U.MAKS_KEHADIRAN, pekan_berjalan: berjalan,
+    pekan_dipakai: pekan, rentang: U.labelPekan(tahun, bulan, pekan), periode_sekarang: U.periodeNow() };
 }
 
 function validateAmount(d: any, prefix: string, label: string) {
@@ -261,9 +264,9 @@ function nilaiSetoran(v: any, label: string): any {
 export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx: Ctx) {
   periode = periode || {};
   const tahun = U.requiredInt(periode.tahun, "Tahun", 2000, 2100), bulan = U.requiredInt(periode.bulan, "Bulan", 1, 12);
-  const pekan = U.requiredInt(periode.pekan, "Pekan", 1, JUMLAH_PEKAN);
-  const n = U.nowWib(), ym = ymKey(tahun, bulan);
-  if (ym > n.ym || (ym === n.ym && pekan > U.pekanForDay(n.hari))) throw new Error("Setoran untuk pekan yang belum dimulai tidak dapat disimpan.");
+  const pekan = U.requiredInt(periode.pekan, "Pekan", 1, U.jumlahPekan(tahun, bulan));
+  const pn = U.periodeNow(), ym = ymKey(tahun, bulan);
+  if (ym > pn.ym || (ym === pn.ym && pekan > pn.pekan)) throw new Error("Setoran untuk pekan yang belum dimulai tidak dapat disimpan.");
   if (!Array.isArray(items) || !items.length || items.length > 500) throw new Error("Jumlah data yang disimpan tidak valid.");
   const sm: Record<string, any> = {};
   (await santriForUser(u)).forEach((x) => (sm[x.id] = x));
@@ -463,7 +466,7 @@ export async function saveJuzHafalan(u: User, santri_id: any, juzList: any, diuj
 /* ============ dashboard ============ */
 /** Berapa santri (dalam cakupan pengguna) yang sudah disetor pada pekan yang sedang berjalan. */
 async function pekanIniStatus(u: User, hk?: string) {
-  const n = U.nowWib(), pekan = U.pekanForDay(n.hari);
+  const n = U.periodeNow(), pekan = n.pekan;
   const mem = (await memberMapByMonth(u, [n.ym], hk, []))[n.ym] || {};
   const ids = Object.keys(mem);
   const rows = ids.length ? await q("SELECT santri_id, ziyadah_baris, murajaah_baris FROM setoran WHERE ym=$1 AND pekan=$2 AND santri_id = ANY($3)", [n.ym, pekan, ids]) : [];
@@ -489,7 +492,7 @@ function whereSetoranCakupan(dari: string, sampai: string, hk?: string) {
 async function agregatPimpinan(hk: string | undefined, dari: string, sampai: string, months: string[], mode: string,
   agg: Record<string, any>, total: any, nilai: any, members: Record<string, Record<string, any>>, listMap: Record<string, any>) {
   const { W, p } = whereSetoranCakupan(dari, sampai, hk);
-  const now = U.nowWib(), pk = U.pekanForDay(now.hari);
+  const now = U.periodeNow(), pk = now.pekan;
   // 1) Grafik, total, rata-rata nilai — per (bulan, pekan)
   let jumlah = 0;
   (await q(`SELECT ym, pekan, count(*)::int AS n, sum(tahsin_baris)::bigint AS t, sum(ziyadah_baris)::bigint AS z, sum(murajaah_baris)::bigint AS m,
@@ -553,7 +556,7 @@ export async function getDashboard(u: User, filter: any, hk?: string) {
   const BS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   months.forEach((ym) => {
     const ml = BS[Number(ym.slice(5, 7)) - 1] + " " + ym.slice(2, 4);
-    if (mode === "pekan") for (let p = 1; p <= JUMLAH_PEKAN; p++) { keys.push(ym + "-P" + p); labels.push(ml + " P" + p); }
+    if (mode === "pekan") for (let p = 1, jp = U.jumlahPekan(Number(ym.slice(0, 4)), Number(ym.slice(5, 7))); p <= jp; p++) { keys.push(ym + "-P" + p); labels.push(ml + " P" + p); }
     else { keys.push(ym); labels.push(ml); }
   });
   const agg: Record<string, any> = {};
@@ -659,7 +662,7 @@ export async function getRekap(u: User, mode: string, filter: any) {
   const periode: string[] = [], seenP: Record<string, boolean> = {};
   months.forEach((ym) => {
     const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
-    if (mode === "pekan") for (let p = 1; p <= JUMLAH_PEKAN; p++) periode.push(ym + "-P" + p);
+    if (mode === "pekan") for (let p = 1, jp = U.jumlahPekan(y, m); p <= jp; p++) periode.push(ym + "-P" + p);
     else if (mode === "bulan") periode.push(ym);
     else { const k = U.academicYearLabel(y, m); if (!seenP[k]) { seenP[k] = true; periode.push(k); } }
   });
@@ -675,7 +678,7 @@ export async function getRekap(u: User, mode: string, filter: any) {
     const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), due = U.completedWeeks(y, m), mm = members[ym] || {};
     Object.keys(mm).forEach((id) => {
       const b = ens(mm[id]); if (!b) return;
-      if (mode === "pekan") for (let p = 1; p <= JUMLAH_PEKAN; p++) { const k = ym + "-P" + p; b.per[k] = b.per[k] || emptyAgg(); if (p <= due) { b.per[k].expected++; b.total.expected++; } }
+      if (mode === "pekan") for (let p = 1, jp = U.jumlahPekan(y, m); p <= jp; p++) { const k = ym + "-P" + p; b.per[k] = b.per[k] || emptyAgg(); if (p <= due) { b.per[k].expected++; b.total.expected++; } }
       else { const k = mode === "bulan" ? ym : U.academicYearLabel(y, m); b.per[k] = b.per[k] || emptyAgg(); b.per[k].expected += due; b.total.expected += due; }
     });
   });
@@ -742,8 +745,8 @@ export async function getMonitoringPekan(u: User, tahun: any, bulan: any) {
   if (!direktoriWaTerisi()) setDirektoriWa((await q("SELECT value FROM meta WHERE key='wa_direktori'"))[0]?.value || []);
   if (!isPimpinan(u)) throw new Error("Hanya pimpinan.");
   tahun = U.requiredInt(tahun, "Tahun", 2000, 2100); bulan = U.requiredInt(bulan, "Bulan", 1, 12);
-  const now = U.nowWib(), ym = ymKey(tahun, bulan);
-  const selesai = U.completedWeeks(tahun, bulan), berjalan = ym === now.ym ? U.pekanForDay(now.hari) : ym < now.ym ? JUMLAH_PEKAN : 0;
+  const now = U.periodeNow(), ym = ymKey(tahun, bulan), JP = U.jumlahPekan(tahun, bulan);
+  const selesai = U.completedWeeks(tahun, bulan), berjalan = U.pekanBerjalanBulan(tahun, bulan);
   const rows = await loadRows(u, { tahun, bulan });
   const mm = (await memberMapByMonth(u, [ym], undefined, rows))[ym] || {}, hq: Record<string, any> = {};
   const ens = (s: any) => {
@@ -753,11 +756,11 @@ export async function getMonitoringPekan(u: User, tahun: any, bulan: any) {
   };
   Object.values(mm).forEach(ens);
   rows.forEach((r) => ens(snapshot(r)));
-  Object.values(hq).forEach((h: any) => { for (let p = 1; p <= JUMLAH_PEKAN; p++) h.pekan[p] = { ids: {}, terisi: 0, terakhir: "" }; });
+  Object.values(hq).forEach((h: any) => { for (let p = 1; p <= JP; p++) h.pekan[p] = { ids: {}, terisi: 0, terakhir: "" }; });
   rows.forEach((r) => { const h = hq[r.halaqah_key]; if (!h || !h.pekan[r.pekan]) return; h.pekan[r.pekan].ids[r.santri_id] = true; if (r.dicatat_pada_str > h.pekan[r.pekan].terakhir) h.pekan[r.pekan].terakhir = r.dicatat_pada_str; });
   const out = Object.values(hq).map((h: any) => {
     const jumlah = Object.keys(h.members).length, belum: number[] = [], sebagian: number[] = [], lengkap: number[] = [];
-    for (let i = 1; i <= JUMLAH_PEKAN; i++) {
+    for (let i = 1; i <= JP; i++) {
       h.pekan[i].terisi = Object.keys(h.pekan[i].ids).length; delete h.pekan[i].ids;
       h.pekan[i].wajib = i <= selesai; h.pekan[i].berjalan = i === berjalan && ym === now.ym;
       if (i > selesai) continue;
@@ -768,7 +771,7 @@ export async function getMonitoringPekan(u: User, tahun: any, bulan: any) {
     return { key: h.key, unit: h.unit, tingkat: h.tingkat, halaqah: h.halaqah, musyrif: h.musyrif, wa: waFor(h.musyrif), jumlah, pekan: h.pekan, belum: belum.concat(sebagian).sort((a, b) => a - b), kosong: belum, sebagian, lengkap, status };
   }).sort((a, b) => (a.unit + a.tingkat + a.halaqah).localeCompare(b.unit + b.tingkat + b.halaqah, "id", { numeric: true }));
   const c = (s: string) => out.filter((x) => x.status === s).length;
-  return { tahun, bulan, pekan_selesai: selesai, pekan_berjalan: berjalan, pekan_total: JUMLAH_PEKAN, periode_masa_depan: ym > now.ym, halaqah: out,
+  return { tahun, bulan, pekan_selesai: selesai, pekan_berjalan: berjalan, pekan_total: JP, rentang: Array.from({ length: JP }, (_, i) => U.labelPekan(tahun, bulan, i + 1)), periode_masa_depan: ym > now.ym, halaqah: out,
     ringkasan: { total_halaqah: out.length, lengkap: c("lengkap"), sebagian: c("sebagian"), kosong: c("kosong"), berjalan: c("berjalan") } };
 }
 
@@ -923,8 +926,8 @@ function makhrajTajwidRekap(list: any[], uj: Record<string, any>) {
 }
 
 export async function semesterStatus(u: User, hk?: string) {
-  const n = U.nowWib(), sem = T.semesterOf(n.ym);
-  const pb = T.pekanBerjalan(sem, n.ym, U.pekanForDay(n.hari)), frac = pb / T.PEKAN_PER_SEMESTER;
+  const n = U.periodeNow(), sem = T.semesterOf(n.ym);
+  const pb = T.pekanBerjalan(sem, n.ym, Math.min(4, n.pekan)), frac = pb / T.PEKAN_PER_SEMESTER;
   const list = await scopedSantri(u, hk), ids = list.map((s) => s.id);
   const [haf, prog, sert, uj] = [await totalHafalanMap(list), await semesterProgress(list, sem), await sertLulusMap(ids), await latestUjian(ids)];
   const pekanWajib = Math.max(0, pb - 1);
@@ -980,7 +983,7 @@ export async function getUjian(u: User, hk: string | undefined, tahunAjaran?: st
   const now = T.semesterOf(U.nowWib().ym);
   const sem = tahunAjaran && semester ? T.parseTa(String(tahunAjaran), Number(semester) === 2 ? 2 : 1) : now;
   const isNow = sem.tahun_ajaran === now.tahun_ajaran && sem.semester === now.semester;
-  const n = U.nowWib(), pb = isNow ? T.pekanBerjalan(sem, n.ym, U.pekanForDay(n.hari)) : T.PEKAN_PER_SEMESTER;
+  const n = U.periodeNow(), pb = isNow ? T.pekanBerjalan(sem, n.ym, Math.min(4, n.pekan)) : T.PEKAN_PER_SEMESTER;
   const list = await scopedSantri(u, hk), ids = list.map((s) => s.id);
   const [haf, prog, sert] = [await totalHafalanMap(list), await semesterProgress(list, sem), await sertLulusMap(ids)];
   const rows: Record<string, any> = {};
@@ -1143,22 +1146,22 @@ async function ringkasPengisian(u: User, hk: string | undefined, months: string[
 /** Notifikasi hanya menghitung pekan mulai Pekan 3 Juli 2026 (keputusan pimpinan). */
 const NOTIF_MULAI = { ym: "2026-07", pekan: 3 };
 export async function getNotifikasi(u: User, hk?: string) {
-  const n = U.nowWib(), sem = T.semesterOf(n.ym), pk = U.pekanForDay(n.hari);
-  const months = U.ymRange(sem.dari, n.ym);
+  const n = U.nowWib(), pn = U.periodeNow(), sem = T.semesterOf(pn.ym), pk = pn.pekan;
+  const months = U.ymRange(sem.dari, pn.ym);
   // Hemat egress: jumlah anggota & yang sudah disetor per (bulan, halaqah, pekan) dihitung di database.
   const ring = await ringkasPengisian(u, hk, months);
   const abaikan = new Set((await q("SELECT kunci FROM notif_abaikan WHERE username=$1", [u.username])).map((r: any) => r.kunci));
   let diabaikan = 0;
   const per: any[] = [], hq: Record<string, any> = {};
   months.forEach((ym) => {
-    const grp = ring[ym] || [], weeks = ym < n.ym ? U.JUMLAH_PEKAN : pk;
+    const grp = ring[ym] || [], weeks = ym < pn.ym ? U.jumlahPekan(Number(ym.slice(0, 4)), Number(ym.slice(5, 7))) : pk;
     for (let w = 1; w <= weeks; w++) {
       if (ym < NOTIF_MULAI.ym || (ym === NOTIF_MULAI.ym && w < NOTIF_MULAI.pekan)) continue; // pekan sebelum hitungan dimulai
       grp.forEach((g: any) => {
         const k = g.halaqah_key, belum = g.total - (Number(g["f" + w]) || 0);
         if (belum <= 0) return;
         if (abaikan.has(`${ym}|${w}|${k}`)) { diabaikan++; return; }
-        const it = { kunci: `${ym}|${w}|${k}`, ym, tahun: Number(ym.slice(0, 4)), bulan: Number(ym.slice(5, 7)), pekan: w, belum, total: g.total, berjalan: ym === n.ym && w === pk,
+        const it = { kunci: `${ym}|${w}|${k}`, ym, tahun: Number(ym.slice(0, 4)), bulan: Number(ym.slice(5, 7)), pekan: w, belum, total: g.total, berjalan: ym === pn.ym && w === pk, rentang: U.labelPekan(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), w),
           halaqah_key: k, halaqah: g.halaqah, unit: g.unit, tingkat: g.tingkat, musyrif: g.musyrif };
         per.push(it);
         const h = (hq[k] = hq[k] || { halaqah_key: k, halaqah: g.halaqah, unit: g.unit, tingkat: g.tingkat, musyrif: g.musyrif, pekan: [], belum: 0, lewat: 0 });
@@ -1181,7 +1184,7 @@ export async function getNotifikasi(u: User, hk?: string) {
   }
   const lewat = per.filter((x) => !x.berjalan);
   return {
-    periode: { ...sem, pekan: pk, ym: n.ym },
+    periode: { ...sem, pekan: pk, ym: pn.ym },
     setoran: { pekan_belum: per.length, pekan_lewat: lewat.length, santri_pekan_belum: per.reduce((t, x) => t + x.belum, 0), items: per.slice(0, 30) },
     halaqah: Object.values(hq).sort((a: any, b: any) => b.lewat - a.lewat || b.belum - a.belum || String(a.halaqah_key).localeCompare(String(b.halaqah_key))).slice(0, 40), halaqah_count: Object.keys(hq).length,
     ujian, diabaikan,
@@ -1191,12 +1194,12 @@ export async function getNotifikasi(u: User, hk?: string) {
 
 /* ============ riwayat pekan (kartu beranda yang bisa digeser) ============ */
 export async function getPekanRiwayat(u: User, hk?: string, n = 8) {
-  const now = U.nowWib(), pk = U.pekanForDay(now.hari);
+  const now = U.periodeNow(), pk = now.pekan;
   const weeks: { ym: string; pekan: number }[] = [];
   let ym = now.ym, w = pk;
   for (let i = 0; i < Math.min(Math.max(Number(n) || 8, 1), 16); i++) {
     weeks.push({ ym, pekan: w });
-    w--; if (w < 1) { w = U.JUMLAH_PEKAN; const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)); ym = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; }
+    w--; if (w < 1) { const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)); ym = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; w = U.jumlahPekan(Number(ym.slice(0, 4)), Number(ym.slice(5, 7))); }
   }
   const months = Array.from(new Set(weeks.map((x) => x.ym)));
   const members = await memberMapByMonth(u, months, hk, []);
@@ -1213,8 +1216,8 @@ export async function getPekanRiwayat(u: User, hk?: string, n = 8) {
     const sid = Object.keys(members[ym] || {}), c = cnt[ym + "|" + pekan];
     const terisi = c?.terisi || 0, tercapai = c?.tercapai || 0;
     const tahun = Number(ym.slice(0, 4)), bulan = Number(ym.slice(5, 7));
-    const akhir = pekan < U.JUMLAH_PEKAN ? pekan * 7 : new Date(tahun, bulan, 0).getDate();
-    return { ym, tahun, bulan, pekan, dari_tgl: (pekan - 1) * 7 + 1, sampai_tgl: akhir, berjalan: ym === now.ym && pekan === pk,
+    const rg = U.rentangPekan(tahun, bulan, pekan);
+    return { ym, tahun, bulan, pekan, dari_tgl: Number(rg.dari.slice(8)), sampai_tgl: Number(rg.sampai.slice(8)), rentang: U.labelPekan(tahun, bulan, pekan), berjalan: ym === now.ym && pekan === pk,
       total: sid.length, terisi, belum: Math.max(0, sid.length - terisi), tercapai, persen: sid.length ? Math.round((terisi / sid.length) * 100) : 0 };
   });
 }

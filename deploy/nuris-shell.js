@@ -427,7 +427,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -784,6 +784,148 @@
     }
     if (document.querySelector('[data-nsp-buka]')) muatMushaf();
   }
+
+  /* ---- Pekan setoran Senin–Ahad (Mutabaah) ----
+   * Mulai Desember 2026: pekan = Senin–Ahad, milik bulan tempat Seninnya jatuh (4 atau 5 pekan); November 2026: pekan 5 = 1–6 Des.
+   * Logika sama dengan backend (lib/util.ts). Tombol Pekan 5, label tanggal, dan periode awal Setor diatur di sini karena
+   * frontend Mutabaah sudah terbangun; state React dibaca/diubah lewat antrean hook (queue.lastRenderedState / dispatch). */
+  const BULAN_P = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const tglU = (t, b, h) => new Date(Date.UTC(t, b - 1, h));
+  const seninI = (t, b) => 1 + ((8 - tglU(t, b, 1).getUTCDay()) % 7);
+  function jpJs(t, b) { const k = t * 100 + b; if (k < 202611) return 4; if (k === 202611) return 5; return Math.floor((new Date(Date.UTC(t, b, 0)).getUTCDate() - seninI(t, b)) / 7) + 1; }
+  function rgJs(t, b, p) {
+    const k = t * 100 + b; let a, z;
+    if (k < 202611 || (k === 202611 && p <= 4)) { a = tglU(t, b, (p - 1) * 7 + 1); z = tglU(t, b, p < 4 ? p * 7 : new Date(Date.UTC(t, b, 0)).getUTCDate()); }
+    else if (k === 202611) { a = tglU(2026, 12, 1); z = tglU(2026, 12, 6); }
+    else { a = tglU(t, b, seninI(t, b) + (p - 1) * 7); z = new Date(a.getTime() + 6 * 864e5); }
+    return [a, z];
+  }
+  function lblJs(t, b, p) {
+    const [a, z] = rgJs(t, b, p), am = a.getUTCMonth(), zm = z.getUTCMonth(), ay = a.getUTCFullYear(), zy = z.getUTCFullYear();
+    if (am === zm) return `${a.getUTCDate()}–${z.getUTCDate()} ${BULAN_P[zm]}`;
+    return `${a.getUTCDate()} ${BULAN_P[am]}${ay !== zy ? ' ' + ay : ''}–${z.getUTCDate()} ${BULAN_P[zm]}${ay !== zy ? ' ' + zy : ''}`;
+  }
+  /** Label ringkas tombol: "7–13" atau "28 Des–3 Jan". */
+  function lblPendek(t, b, p) { const [a, z] = rgJs(t, b, p); return a.getUTCMonth() === z.getUTCMonth() ? `${a.getUTCDate()}–${z.getUTCDate()}` : `${a.getUTCDate()} ${BULAN_P[a.getUTCMonth()].slice(0, 3)}–${z.getUTCDate()} ${BULAN_P[z.getUTCMonth()].slice(0, 3)}`; }
+  function periodeJs(d = new Date()) {
+    const t = d.getFullYear(), b = d.getMonth() + 1, h = d.getDate();
+    if (t * 10000 + b * 100 + h < 20261201) return { tahun: t, bulan: b, pekan: h <= 7 ? 1 : h <= 14 ? 2 : h <= 21 ? 3 : 4 };
+    const u = tglU(t, b, h), sn = new Date(u.getTime() - ((u.getUTCDay() + 6) % 7) * 864e5);
+    if (sn < tglU(2026, 12, 1)) return { tahun: 2026, bulan: 11, pekan: 5 };
+    return { tahun: sn.getUTCFullYear(), bulan: sn.getUTCMonth() + 1, pekan: Math.ceil(sn.getUTCDate() / 7) };
+  }
+  const fiberDari = (el) => { const k = el && Object.keys(el).find((x) => x.startsWith('__reactFiber$')); return k ? el[k] : null; };
+  const st = (h) => h?.queue ? h.queue.lastRenderedState : undefined;
+  function hookSetor(el) {
+    for (let f = fiberDari(el); f; f = f.return) {
+      if (typeof f.type !== 'function') continue;
+      const h0 = f.memoizedState, h1 = h0?.next, h2 = h1?.next;
+      if (!h2?.queue?.dispatch || !h1.queue?.dispatch || !h0.queue?.dispatch) continue;
+      const t = st(h0), b = st(h1), p = st(h2);
+      if (!(typeof t === 'number' && t > 2000 && typeof b === 'number' && b >= 1 && b <= 12 && typeof p === 'number' && p >= 1 && p <= 5)) continue;
+      let data = null; for (let h = h2.next; h; h = h.next) { const v = st(h); if (v && typeof v === 'object' && Array.isArray(v.rows) && v.pekan && typeof v.pekan === 'object') { data = v; break; } }
+      return { h0, h1, h2, t, b, p, data };
+    }
+    return null;
+  }
+  const setorAwal = new WeakSet(), setorAmat = new WeakSet();
+  /** Tampilkan teks pengganti tanpa menyentuh node teks milik React: elemen asli disembunyikan, salinan di sebelahnya. */
+  function salinTeks(el, teks) {
+    let c = el.nextElementSibling?.dataset?.npSalin ? el.nextElementSibling : null;
+    if (teks == null || teks === el.textContent) { if (c) { c.remove(); el.style.display = ''; } return; }
+    if (!c) { c = document.createElement(el.tagName); c.className = el.className; c.dataset.npSalin = '1'; el.after(c); }
+    el.style.display = 'none';
+    if (c.textContent !== teks) c.textContent = teks;
+  }
+  const kelasAktif = ['border-pine', 'bg-pine', 'text-white'], kelasPasif = ['border-line', 'bg-white', 'hover:border-leaf'];
+  function setorPekan() {
+    const sel = document.querySelector('select[aria-label="Bulan"]'); if (!sel) return;
+    const wrap = sel.closest('.grid'); if (!wrap) return;
+    const grup = [...wrap.children].find((d) => d.tagName === 'DIV' && d.querySelector(':scope > button') && /^Pekan 1/.test(d.firstElementChild?.textContent || '')); if (!grup) return;
+    const asli = [...grup.querySelectorAll(':scope > button:not([data-np5])')]; if (asli.length !== 4) return;
+    const H = hookSetor(asli[0]); if (!H) return;
+    // Perubahan state React di kartu ini hanya mengubah atribut/teks (tanpa childList) → amati juga.
+    const card = wrap.parentElement;
+    if (card && !setorAmat.has(card)) { setorAmat.add(card); new MutationObserver(jadwal).observe(card, { subtree: true, attributes: true, characterData: true, childList: true }); }
+    const { t, b, p } = H, jp = jpJs(t, b);
+    // Periode awal: saat Setor baru dibuka dengan bawaan lama (bulan kalender + pekan tgl), pindah ke periode Senin–Ahad yang berjalan.
+    if (!setorAwal.has(H.h0.queue)) {
+      setorAwal.add(H.h0.queue);
+      const n = new Date(), awal = t === n.getFullYear() && b === n.getMonth() + 1 && p === Math.min(4, Math.ceil(n.getDate() / 7)), ps = periodeJs(n);
+      if (awal && (ps.tahun !== t || ps.bulan !== b || ps.pekan !== p)) { H.h0.queue.dispatch(ps.tahun); H.h1.queue.dispatch(ps.bulan); H.h2.queue.dispatch(ps.pekan); return; }
+    }
+    if (p > jp) { H.h2.queue.dispatch(jp); return; }
+    const d = H.data && H.data.pekan?.[1]?.dari?.startsWith(`${t}-${String(b).padStart(2, '0')}`) ? H.data : null;
+    // Label tanggal tombol 1–4 bila status belum termuat.
+    // (React hanya menulis label "a–b" lama bila status belum termuat; angka "terisi/total" dibiarkan.)
+    asli.forEach((btn, i) => { const sub = btn.children[1], l = lblPendek(t, b, i + 1); if (sub && /^\d+–\d+$/.test(sub.textContent) && sub.textContent !== l) sub.textContent = l; });
+    let b5 = grup.querySelector(':scope > [data-np5]');
+    if (jp < 5) { if (b5) { b5.remove(); grup.style.gridTemplateColumns = ''; } }
+    else {
+      if (!b5) {
+        b5 = document.createElement('button'); b5.type = 'button'; b5.dataset.np5 = '1'; grup.append(b5);
+        b5.addEventListener('click', () => {
+          if ([...document.querySelectorAll('b')].some((x) => /santri berubah, belum disimpan/.test(x.parentElement?.textContent || '')) && !confirm('Ada isian yang belum disimpan. Pindah periode dan buang perubahan?')) return;
+          const h = hookSetor(b5.parentElement?.querySelector(':scope > button:not([data-np5])')); if (h) h.h2.queue.dispatch(5);
+        });
+      }
+      grup.style.gridTemplateColumns = 'repeat(5,minmax(0,1fr))';
+      const s = d?.pekan?.[5], aktif = p === 5, dis = !!(s && s.dapat_diisi === false);
+      const sig = [aktif, dis, s ? `${s.terisi}/${s.total}/${s.lengkap}` : lblPendek(t, b, 5)].join('|');
+      if (b5.dataset.sig !== sig) {
+        b5.dataset.sig = sig;
+        const base = asli[3].className.split(/\s+/).filter((c) => c && !kelasAktif.includes(c) && !kelasPasif.includes(c));
+        b5.className = base.concat(aktif ? kelasAktif : kelasPasif).join(' '); b5.disabled = dis;
+        const belum = s && !s.lengkap && s.dapat_diisi !== false && s.total > 0 ? s.total - s.terisi : 0;
+        b5.innerHTML = `<span class="block text-[13px] font-bold">Pekan 5</span><span class="block text-[11px] tabular ${aktif ? 'text-white/70' : 'text-muted'}">${s ? `${s.terisi}/${s.total}` : esc(lblPendek(t, b, 5))}</span>`
+          + (s && s.lengkap ? '<span class="absolute right-2 top-2 size-2 rounded-full bg-leaf"></span>' : '')
+          + (belum ? `<span title="${belum} santri belum diisi" class="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose px-1 text-[10px] font-extrabold text-white ring-2 ring-mist">${belum}</span>` : '');
+      }
+    }
+    // Judul "Pekan n, tanggal …": span React disembunyikan (teksnya tetap dikelola React), salinan berlabel Senin–Ahad ditampilkan.
+    for (const sp of card ? card.querySelectorAll('span.font-semibold:not([data-np-salin])') : []) {
+      if (/^Pekan \d, tanggal /.test(sp.textContent || '')) salinTeks(sp, `Pekan ${p}, tanggal ${lblJs(t, b, p)}`);
+    }
+  }
+  /** Kartu pekan beranda: "Tanggal x–y Bulan Tahun" mengikuti rentang Senin–Ahad (bisa lintas bulan). */
+  function carouselPekan() {
+    for (const el of document.querySelectorAll('h2 + p:not([data-np-salin])')) {
+      const m = /^Tanggal \d+–\d+ (\S+) (\d{4})(.*)$/.exec(el.textContent || ''); if (!m) continue;
+      const h = /Pekan (\d) · (\S+)/.exec(el.previousElementSibling?.textContent || ''); if (!h) continue;
+      const b = BULAN_P.indexOf(h[2]) + 1, t = Number(m[2]); if (!b) continue;
+      const [, z] = rgJs(t, b, Number(h[1]));
+      salinTeks(el, `Tanggal ${lblJs(t, b, Number(h[1]))}${z.getUTCFullYear() === t ? ' ' + t : ''}${m[3]}`);
+    }
+  }
+  /** Monitor pekanan: kolom P5 untuk bulan yang punya 5 pekan. */
+  function monitorPekan() {
+    for (const th of document.querySelectorAll('thead th')) {
+      if (th.textContent !== 'P4' || th.dataset.np5) continue;
+      const tabel = th.closest('table'); let d = null;
+      for (let f = fiberDari(tabel); f && !d; f = f.return) if (typeof f.type === 'function') for (let h = f.memoizedState; h; h = h.next) { const v = st(h); if (v && typeof v === 'object' && Array.isArray(v.halaqah) && v.pekan_total) { d = v; break; } }
+      if (!d) continue;
+      const kartu = tabel.closest('.scroll-thin')?.parentElement;
+      if (kartu && !setorAmat.has(kartu)) { setorAmat.add(kartu); new MutationObserver(jadwal).observe(kartu, { subtree: true, characterData: true, childList: true }); }
+      let ket = tabel.closest('.scroll-thin')?.previousElementSibling; if (ket?.dataset.npSalin) ket = ket.previousElementSibling;
+      if (ket && /dari \d/.test(ket.textContent)) salinTeks(ket, ket.textContent.replace(/dari \d/, 'dari ' + d.pekan_total));
+      let th5 = th.nextElementSibling?.dataset.np5 ? th.nextElementSibling : null;
+      if (d.pekan_total < 5) { if (th5) { th5.remove(); tabel.querySelectorAll('td[data-np5]').forEach((x) => x.remove()); } continue; }
+      if (!th5) { th5 = th.cloneNode(false); th5.dataset.np5 = '1'; th5.textContent = 'P5'; th.after(th5); }
+      for (const tr of tabel.querySelectorAll('tbody tr')) {
+        if (tr.children.length < 6) continue;
+        const key = fiberDari(tr)?.key, x = d.halaqah.find((h) => h.key === key), pk = x?.pekan?.[5];
+        let td = tr.querySelector('td[data-np5]');
+        if (!pk) { td?.remove(); continue; }
+        let txt = '·', cls = 'text-[#c3cdc7]';
+        if (pk.wajib) { txt = `${pk.terisi}/${x.jumlah}`; cls = pk.terisi >= x.jumlah && x.jumlah ? 'bg-leaf-soft text-leaf-deep' : pk.terisi ? 'bg-amber-soft text-amber' : 'bg-rose-soft text-rose'; }
+        else if (pk.berjalan) { txt = `${pk.terisi}/${x.jumlah}`; cls = 'bg-sky-soft text-sky'; }
+        const html = `<div title="${pk.terakhir ? 'Terakhir: ' + esc(pk.terakhir) : ''}" class="rounded-lg py-2 text-center text-xs font-bold tabular ${cls}">${txt}</div>`;
+        if (!td) { td = document.createElement('td'); td.dataset.np5 = '1'; td.className = 'px-1.5 py-1.5'; tr.children[4].after(td); }
+        if (td.innerHTML !== html) td.innerHTML = html;
+      }
+    }
+  }
+  function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   function mulai() {
     muatApps(); if (APP !== 'beranda') muatAkses();
