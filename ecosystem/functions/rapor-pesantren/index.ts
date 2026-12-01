@@ -246,6 +246,7 @@ async function tahfidzUjian(path: string, a: Actor, body: any) {
   throw fail('Rute tidak dikenal.', 404);
 }
 
+let mushafCache: any = null;
 async function handle(path: string, a: Actor, body: any) {
   if (path.startsWith('tahfidz-')) return tahfidzUjian(path, a, body);
   // Pemberitahuan pembaruan aplikasi di beranda portal; dibuat pimpinan lewat Infrastructure Manager (30 Nov 2026).
@@ -254,6 +255,12 @@ async function handle(path: string, a: Actor, body: any) {
         WHERE aktif OR $1 ORDER BY dibuat_pada DESC LIMIT 40`, [a.admin && body.semua === true])).rows;
     const baca = (await q('SELECT terakhir_baca FROM portal.pemberitahuan_baca WHERE username=$1', [a.username])).rows[0]?.terakhir_baca || null;
     return { items, terakhir_baca: baca, admin: a.admin };
+  }
+  // Data Mushaf Madinah (baris awal & panjang tiap ayat) untuk hitung halaman/baris setoran di Mutabaah.
+  if (path === 'mushaf') {
+    mushafCache ??= (await q(`SELECT string_agg(((hal-1)*15+baris_awal-1)::text, ',' ORDER BY surat,ayat) AS mulai,
+        string_agg(to_hex(baris_akhir-baris_awal+1), '' ORDER BY surat,ayat) AS pjg FROM portal.mushaf_ayat`)).rows[0];
+    return mushafCache;
   }
   if (path === 'info-push-kunci') return { publicKey: (await vapid(q)).pub };
   if (path === 'info-push-daftar') {
