@@ -297,3 +297,12 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsp-rghint{margin:0 0 8px;font-size:12.5px;color:#5b6b63}
 .nsp-sr.mulai{background:#1d5fa8;border-color:#1d5fa8;color:#fff}.nsp-sr.mulai small{color:#dbe8f7}.nsp-sr.mulai i{background:rgba(255,255,255,.2);color:#fff}
 .nsp-rgnow{color:#1d5fa8;font-size:12.5px}
+/* Nilai di lembar pemilih Tahsin/Ziyadah/Murajaah */
+.nsp-nilai{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.nsp-nilai span{width:44px;font-size:12.5px;font-weight:700;color:#5b6b63}
+.nsp-nilai button{flex:1;height:38px;border:1px solid #dfe7e2;border-radius:11px;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#5b6b63;cursor:pointer}
+.nsp-nilai button[aria-pressed="true"].h-a,.nsp-nl.h-a{background:#2f8f5b;border-color:#2f8f5b;color:#fff}
+.nsp-nilai button[aria-pressed="true"].h-bp,.nsp-nl.h-bp{background:#1d5fa8;border-color:#1d5fa8;color:#fff}
+.nsp-nilai button[aria-pressed="true"].h-b,.nsp-nl.h-b{background:#f2b632;border-color:#f2b632;color:#0b3d2e}
+.nsp-nilai button[aria-pressed="true"].h-c,.nsp-nl.h-c{background:#c2414b;border-color:#c2414b;color:#fff}
+.nsp-nl{flex:none;min-width:30px;padding:3px 7px;border-radius:8px;font-size:12.5px;font-weight:800;text-align:center}

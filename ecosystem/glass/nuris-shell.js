@@ -718,7 +718,36 @@
     const hitung = h.L == null ? '<span class="nsp-ket">menghitung halaman…</span>' : sp.tab === 'iqro' ? `<b>${h.iq} hal</b> Iqro'` : `<b>${teksHB(h.L)}</b>`;
     root.querySelector('.nsp-sum').innerHTML = h.ada ? `<b>${esc(h.teks)}</b><br>= ${hitung}${sp.tab === 'iqro' ? '' : ' <small>(Mushaf Madinah)</small>'}${kepanjangan ? `<br><span class="nsp-warn">Teks ${h.teks.length} karakter, maksimal ${maksTeks}. Gabungkan bagian yang bersambung atau pilih per juz.</span>` : ''}` : 'Belum ada yang dipilih.';
     if (sp.rg && sp.rgMulai && sp.tab === 'surat') root.querySelector('.nsp-sum').insertAdjacentHTML('afterbegin', `<span class="nsp-rgnow">Rentang mulai <b>${esc(SURAT[sp.rgMulai - 1][0])}</b> — ketuk surat terakhir.</span><br>`);
-    root.querySelector('[data-ok]').disabled = !(h.ada && valid && h.L != null);
+    root.querySelectorAll('[data-nilai]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nilai === sp.nilai)));
+    const nilaiBerubah = sp.nilai !== sp.nilaiAwal;
+    root.querySelector('[data-ok]').disabled = !((h.ada && valid && h.L != null) || (!h.ada && nilaiBerubah));
+  }
+  // Nilai A/B+/B/C tiap aspek kini dipilih di lembar pemilih masing-masing (Tahsin/Ziyadah/Murajaah).
+  // Tombol nilai asli (React, di bagian yang dulu "Nilai, surat, dan catatan") disembunyikan dan diklik dari sini,
+  // sehingga catatan otomatis dari nilai tetap berjalan seperti biasa.
+  const NILAI_H = ['A', 'B+', 'B', 'C'];
+  const togelBagian = (kartu) => [...kartu.querySelectorAll('button[aria-expanded]')].find((x) => /Nilai, surat|^\s*Catatan/.test(x.textContent || ''));
+  function bukaBagian(kartu) {
+    const tg = togelBagian(kartu); if (!tg || tg.getAttribute('aria-expanded') === 'true') return;
+    if (kartu._nspBuka && Date.now() - kartu._nspBuka < 1500) return; // klik sebelumnya belum dirender
+    kartu._nspBuka = Date.now(); tg.click();
+  }
+  function nilaiKini(kartu, mode) {
+    const l = LABEL[mode], g = kartu.querySelector(`[role="group"][aria-label="Nilai ${l}"]`);
+    if (g) return g.querySelector('button[aria-pressed="true"]')?.textContent.trim() || '';
+    const b = togelBagian(kartu)?.querySelector(`span[title="${l}"]`);
+    return b ? b.textContent.trim().replace(/^\S+\s+/, '') : '';
+  }
+  function nilaiTulis(kartu, mode, h) {
+    let n = 0;
+    const coba = () => {
+      const g = kartu.querySelector(`[role="group"][aria-label="Nilai ${LABEL[mode]}"]`);
+      if (!g) { bukaBagian(kartu); if (++n < 25) setTimeout(coba, 60); return; }
+      const kini = g.querySelector('button[aria-pressed="true"]');
+      if ((kini?.textContent.trim() || '') === h) return;
+      (h ? [...g.querySelectorAll('button')].find((x) => x.textContent.trim() === h) : kini)?.click();
+    };
+    coba();
   }
   const kartuDari = (el) => el.closest('[class*="radius-card"]') || el.closest('.rounded-2xl, .rounded-3xl');
   const stepper = (kartu, mode, jenis) => kartu.querySelector(`input[aria-label="${LABEL[mode]} ${jenis}"]`);
@@ -729,6 +758,7 @@
     const inp = mode === 't' ? null : teksInput(kartu, mode);
     const v = inp ? inp.value : (kartu.dataset['nsp' + mode] || '');
     sp = { kartu, mode, q: '', jf: 30, pick: true, segs: [], juz: new Set(), iqro: [], tab: mode === 'm' ? 'juz' : 'surat', lama: '', rg: mode !== 't', rgMulai: 0 };
+    sp.nilai = sp.nilaiAwal = nilaiKini(kartu, mode);
     if (mode === 'z') { const g = parseSeg(v); if (g) sp.segs = g; else sp.lama = v; }
     else if (mode === 'm') { const j = parseJuz(v); if (j) sp.juz = new Set(j); else { const g = parseSeg(v); if (g) { sp.segs = g; sp.tab = 'surat'; } else sp.lama = v; } }
     else { const t = kartu.dataset.nspt || ''; const iq = [...t.matchAll(/Iqro' (\d) hal (\d+)(?:–(\d+))?/g)].map((m) => ({ j: +m[1], a: +m[2], b: +(m[3] || m[2]) })); if (iq.length) { sp.iqro = iq; sp.tab = 'iqro'; } else { const g = parseSeg(t); if (g && g.length) sp.segs = g; } }
@@ -738,7 +768,7 @@
     root.innerHTML = `<div class="nsp-scrim" data-tutup></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="${judul}">
       <header class="nsp-head"><div class="nsp-grip"></div><h2>${judul}</h2><p>${esc(nama)}${nama ? ' · ' : ''}halaman & baris dihitung otomatis (Mushaf Madinah 15 baris)</p></header>
       <div class="nsp-body"></div>
-      <footer class="nsp-foot"><div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
+      <footer class="nsp-foot"><div class="nsp-nilai" role="group" aria-label="Nilai ${judul}"><span>Nilai</span>${NILAI_H.map((h) => `<button type="button" data-nilai="${h}" class="h-${h === 'B+' ? 'bp' : h.toLowerCase()}">${h}</button>`).join('')}</div><div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
     document.body.append(root); document.documentElement.classList.add('nsp-kunci');
     spRender();
   }
@@ -750,8 +780,7 @@
     if (mode === 't') return;
     const tulisTeks = () => { const inp = teksInput(kartu, mode); if (inp) { setInput(inp, teks); return true; } return false; };
     if (!tulisTeks()) {
-      const tg = [...kartu.querySelectorAll('button[aria-expanded]')].find((x) => /Nilai, surat/.test(x.textContent || ''));
-      if (tg && tg.getAttribute('aria-expanded') !== 'true') tg.click();
+      bukaBagian(kartu);
       let n = 0; const coba = () => { if (!tulisTeks() && ++n < 20) setTimeout(coba, 60); }; setTimeout(coba, 60);
     }
   }
@@ -763,11 +792,17 @@
     if (e.target.closest('[data-tutup]')) return spTutup();
     if (!t) return;
     const d = t.dataset, i = +d.i;
+    if (d.nilai) { sp.nilai = sp.nilai === d.nilai ? '' : d.nilai; spRender(); return; }
     if (d.ok !== undefined) {
-      const h = spHitung(); if (h.L == null) return;
-      const tot = h.iq * 15 + h.L; // Iqro': 1 halaman buku = 1 halaman
-      const { hal, baris } = halBaris(tot);
-      spTulis(sp.kartu, sp.mode, h.teks, hal, baris); spTutup(); return;
+      const h = spHitung();
+      if (h.ada) {
+        if (h.L == null) return;
+        const tot = h.iq * 15 + h.L; // Iqro': 1 halaman buku = 1 halaman
+        const { hal, baris } = halBaris(tot);
+        spTulis(sp.kartu, sp.mode, h.teks, hal, baris);
+      }
+      if (sp.nilai !== sp.nilaiAwal) nilaiTulis(sp.kartu, sp.mode, sp.nilai);
+      spTutup(); return;
     }
     if (d.kosong !== undefined) { spTulis(sp.kartu, sp.mode, '', 0, 0); spTutup(); return; }
     if (d.tab) { sp.tab = d.tab; sp.lama = ''; if (d.tab === 'iqro' && !sp.iqro.length) sp.iqro.push({ j: 1, a: 1, b: 1 }); }
@@ -830,13 +865,21 @@
       const inp = mode === 't' ? null : teksInput(kartu, mode);
       const teks = inp ? inp.value : (kartu.dataset['nsp' + mode] || '');
       const isi = hal || baris ? `${teksHB(hal * 15 + baris)}${teks ? ' · ' + teks : ''}` : teks;
-      const sig = isi + '|' + mode;
-      if (btn.dataset.sig !== sig) { btn.dataset.sig = sig; btn.innerHTML = `<span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span></span><span class="nsp-go">›</span>`; }
+      const nl = nilaiKini(kartu, mode);
+      const sig = isi + '|' + mode + '|' + nl;
+      if (btn.dataset.sig !== sig) { btn.dataset.sig = sig; btn.innerHTML = `<span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span></span>${nl ? `<span class="nsp-nl h-${nl === 'B+' ? 'bp' : nl.toLowerCase()}" title="Nilai ${LABEL[mode]}">${esc(nl)}</span>` : ''}<span class="nsp-go">›</span>`; }
     }
     // 2) Kolom teks surat/juz di "Nilai, surat, dan catatan" disembunyikan (sudah diisi lewat pemilih di atas).
     for (const inp of document.querySelectorAll('input[placeholder^="Surat/ayat ziyadah"], input[placeholder^="Juz murajaah"]')) {
       if (!inp.classList.contains('nsp-asli')) { inp.classList.add('nsp-asli'); inp.parentElement?.classList.add('nsp-sembunyi-kosong'); }
       const k = kartuDari(inp); if (k) k.dataset[inp.placeholder.startsWith('Surat') ? 'nspz' : 'nspm'] = inp.value;
+    }
+    // 3) Tombol nilai asli disembunyikan (dipilih di lembar masing-masing); bagian itu kini hanya "Catatan".
+    for (const g of document.querySelectorAll('[role="group"][aria-label^="Nilai "]:not(.nsp-nilai)')) {
+      const w = g.parentElement?.parentElement; if (w && !w.classList.contains('nsp-asli') && w.querySelectorAll('[role="group"]').length >= 3) w.classList.add('nsp-asli');
+    }
+    for (const tg of document.querySelectorAll('button[aria-expanded]')) {
+      const t = tg.firstChild; if (t && t.nodeType === 3 && /Nilai, surat, dan catatan/.test(t.nodeValue)) t.nodeValue = 'Catatan';
     }
     if (document.querySelector('[data-nsp-buka]')) muatMushaf();
   }
