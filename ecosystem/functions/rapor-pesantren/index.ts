@@ -3,6 +3,7 @@
 // khusus untuk mengisi nilai Kajian Kitab & Pidato (penguji sering musyrif lain). Koordinator unit & pimpinan: penuh.
 import pg from 'npm:pg@8.13.1';
 import { semesterMonths, semesterReport, validateMonth, validMonth } from './yaumiyyahModel.ts';
+import { endpointSah, kirimPush, vapid } from './webpush.ts';
 
 const origins = ['https://kepesantrenan-nuris.kepesantrenannuris.workers.dev', 'https://kepesantrenannuris.netlify.app', 'http://localhost:4173', 'http://localhost:3400'];
 const direct = new URL(Deno.env.get('SUPABASE_DB_URL')!);
@@ -254,6 +255,20 @@ async function handle(path: string, a: Actor, body: any) {
     const baca = (await q('SELECT terakhir_baca FROM portal.pemberitahuan_baca WHERE username=$1', [a.username])).rows[0]?.terakhir_baca || null;
     return { items, terakhir_baca: baca, admin: a.admin };
   }
+  if (path === 'info-push-kunci') return { publicKey: (await vapid(q)).pub };
+  if (path === 'info-push-daftar') {
+    const e = String(body.endpoint || ''), p = String(body.p256dh || ''), au = String(body.auth || '');
+    if (!endpointSah(e) || !/^[A-Za-z0-9_-]{80,100}$/.test(p) || !/^[A-Za-z0-9_-]{16,32}$/.test(au)) throw fail('Langganan notifikasi tidak valid.');
+    await q(`INSERT INTO portal.push_langganan(endpoint,username,p256dh,auth) VALUES($1,$2,$3,$4)
+      ON CONFLICT(endpoint) DO UPDATE SET username=excluded.username,p256dh=excluded.p256dh,auth=excluded.auth,dipakai_pada=now()`, [e, a.username, p, au]);
+    return { ok: true };
+  }
+  if (path === 'info-push-hapus') { await q('DELETE FROM portal.push_langganan WHERE endpoint=$1 AND username=$2', [String(body.endpoint || ''), a.username]); return { ok: true }; }
+  if (path === 'info-push-uji') {
+    const subs = (await q('SELECT endpoint,p256dh,auth FROM portal.push_langganan WHERE username=$1', [a.username])).rows;
+    return { push: await kirimPush(q, subs, { title: 'Notifikasi Kepesantrenan aktif', body: 'Pemberitahuan pembaruan aplikasi akan muncul di sini.', url: '/', tag: 'uji' }) };
+  }
+  if (path === 'info-push-jumlah') { if (!a.admin) throw fail('Hanya pimpinan.', 403); return { perangkat: Number((await q('SELECT count(*) FROM portal.push_langganan')).rows[0].count) }; }
   if (path === 'info-baca') {
     await q(`INSERT INTO portal.pemberitahuan_baca(username,terakhir_baca) VALUES($1,now()) ON CONFLICT(username) DO UPDATE SET terakhir_baca=now()`, [a.username]);
     return { ok: true };
@@ -272,7 +287,14 @@ async function handle(path: string, a: Actor, body: any) {
       ? (await q(`UPDATE portal.pemberitahuan SET judul=$2,isi=$3,aplikasi=$4,aktif=$5,diubah_pada=now() WHERE id=$1 RETURNING *`, [id, judul, isi, aplikasi, aktif])).rows[0]
       : (await q(`INSERT INTO portal.pemberitahuan(judul,isi,aplikasi,aktif,dibuat_oleh) VALUES($1,$2,$3,$4,$5) RETURNING *`, [judul, isi, aplikasi, aktif, a.nama])).rows[0];
     if (!row) throw fail('Pemberitahuan tidak ditemukan.', 404);
-    return { item: row };
+    // Notifikasi HP: otomatis untuk pemberitahuan baru yang tampil; untuk ubahan hanya bila diminta (kirim=true).
+    let push = null;
+    if (row.aktif && (!id || body.kirim === true)) {
+      const subs = (await q('SELECT endpoint,p256dh,auth FROM portal.push_langganan')).rows;
+      const NAMA: Record<string, string> = { beranda: 'Portal', mutabaah: 'Mutabaah Tahfidz', yaumiyyah: 'Mutabaah Yaumiyyah', 'rapor-pesantren': 'Rapor Pesantren', simka: 'SIMKA', infrastruktur: 'Infrastructure Manager' };
+      push = subs.length ? await kirimPush(q, subs, { title: row.judul, body: (NAMA[row.aplikasi] || 'Portal') + (row.isi ? ' · ' + String(row.isi).replace(/\s+/g, ' ').slice(0, 160) : ''), url: row.aplikasi && row.aplikasi !== 'beranda' ? '/#' + row.aplikasi : '/', tag: 'info-' + row.id }) : { terkirim: 0, gagal: 0 };
+    }
+    return { item: row, push };
   }
   if (path === 'boot') {
     let ta = '', sem = 0;

@@ -450,7 +450,51 @@
     if (!info) return '<p class="nuris-bell-kosong">Memuat…</p>';
     const t = info.terakhir_baca ? Date.parse(info.terakhir_baca) : 0;
     const daftar = info.items.map((x) => `<article class="${Date.parse(x.dibuat_pada) > t ? 'baru' : ''}"><small>${esc(NAMA_APP[x.aplikasi] || 'Portal')} · ${tglInfo(x.dibuat_pada)}</small><h4>${esc(x.judul)}</h4>${x.isi ? `<p>${esc(x.isi).replace(/\n/g, '<br>')}</p>` : ''}${x.aplikasi && x.aplikasi !== 'beranda' ? `<a href="#${esc(x.aplikasi)}" data-bell-tutup>Buka ${esc(NAMA_APP[x.aplikasi] || '')} →</a>` : ''}</article>`).join('');
-    return `<header><b>Pemberitahuan</b>${info.admin ? '<a href="#infrastruktur" data-bell-tutup>Kelola</a>' : ''}</header>${daftar || '<p class="nuris-bell-kosong">Belum ada pemberitahuan.</p>'}`;
+    return `<header><b>Pemberitahuan</b>${info.admin ? '<a href="#infrastruktur" data-bell-tutup>Kelola</a>' : ''}</header>${pushHtml()}${daftar || '<p class="nuris-bell-kosong">Belum ada pemberitahuan.</p>'}`;
+  }
+  // Notifikasi HP (Web Push). Di iPhone/iPad hanya tersedia bila portal dibuka dari ikon Layar Utama (iOS 16.4+).
+  let pushSt = null, pushSinkron = false, pushPesan = '';
+  const ub64 = (t) => { const x = t.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(x + '='.repeat((4 - (x.length % 4)) % 4)), (c) => c.charCodeAt(0)); };
+  const kirimLangganan = (sub) => { const j = sub.toJSON(); return ujPanggil('info-push-daftar', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }); };
+  async function pushCek() {
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      pushSt = ios && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches ? 'ios' : 'tidak'; return;
+    }
+    if (Notification.permission === 'denied') { pushSt = 'blok'; return; }
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    pushSt = sub ? 'aktif' : 'mati';
+    if (sub && !pushSinkron) { pushSinkron = true; kirimLangganan(sub).catch(() => {}); }
+  }
+  function pushHtml() {
+    const msg = pushPesan ? `<small class="nuris-push-msg">${esc(pushPesan)}</small>` : '';
+    if (pushSt === 'aktif') return `<div class="nuris-push on"><p><b>Notifikasi HP aktif</b> di perangkat ini.</p><span><button type="button" data-push="uji">Kirim uji</button><button type="button" data-push="mati">Matikan</button></span>${msg}</div>`;
+    if (pushSt === 'mati') return `<div class="nuris-push"><p>Terima pemberitahuan langsung di notifikasi HP.</p><button type="button" class="pri" data-push="nyala">Aktifkan notifikasi HP</button>${msg}</div>`;
+    if (pushSt === 'ios') return '<div class="nuris-push"><p><b>Notifikasi di iPhone/iPad:</b> ketuk tombol Bagikan lalu <b>Tambah ke Layar Utama</b>, buka Kepesantrenan dari ikon itu, lalu aktifkan notifikasi di sini.</p></div>';
+    if (pushSt === 'blok') return '<div class="nuris-push"><p>Notifikasi untuk situs ini diblokir. Izinkan lewat pengaturan browser/HP, lalu muat ulang halaman.</p></div>';
+    if (pushSt === 'tidak') return '<div class="nuris-push"><p>Browser ini belum mendukung notifikasi HP.</p></div>';
+    return '';
+  }
+  async function pushAksi(a, ulang) {
+    pushPesan = '';
+    try {
+      if (a === 'nyala') {
+        const izin = await Notification.requestPermission();
+        if (izin !== 'granted') { pushSt = izin === 'denied' ? 'blok' : 'mati'; pushPesan = izin === 'denied' ? '' : 'Izin notifikasi belum diberikan.'; return ulang(); }
+        await navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+        const reg = await navigator.serviceWorker.ready;
+        const { publicKey } = await ujPanggil('info-push-kunci', {});
+        const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub64(publicKey) });
+        await kirimLangganan(sub); pushSinkron = true; pushSt = 'aktif'; pushPesan = 'Aktif. Notifikasi uji sedang dikirim.';
+        ulang(); ujPanggil('info-push-uji', {}).catch(() => {});
+        return;
+      }
+      const reg = await navigator.serviceWorker.getRegistration('/'); const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (a === 'mati') { if (sub) { await ujPanggil('info-push-hapus', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } pushSt = 'mati'; pushPesan = 'Notifikasi HP dimatikan di perangkat ini.'; }
+      if (a === 'uji') { const r = await ujPanggil('info-push-uji', {}); pushPesan = r.push && r.push.terkirim ? 'Notifikasi uji dikirim. Periksa notifikasi HP.' : 'Belum terkirim. Coba matikan lalu aktifkan lagi.'; }
+    } catch (e) { pushPesan = e && e.message ? e.message : 'Gagal mengatur notifikasi.'; }
+    ulang();
   }
   function lonceng() {
     if (APP !== 'beranda' || framed) return;
@@ -467,7 +511,12 @@
       if (infoBelum()) ujPanggil('info-baca', {}).then(() => { if (info) info.terakhir_baca = new Date().toISOString(); setTimeout(loncengSegar, 4000); }).catch(() => {});
       infoMuat = 0; infoMuatUlang();
     });
-    panel.addEventListener('click', (e) => { if (e.target.closest('[data-bell-tutup]')) tutup(); e.stopPropagation(); });
+    panel.addEventListener('click', (e) => {
+      const pb = e.target.closest('[data-push]');
+      if (pb) { pb.disabled = true; pushAksi(pb.dataset.push, () => { if (!panel.hidden) panel.innerHTML = infoIsi(); }); }
+      if (e.target.closest('[data-bell-tutup]')) tutup(); e.stopPropagation();
+    });
+    pushCek().then(() => { if (!panel.hidden) panel.innerHTML = infoIsi(); }).catch(() => {});
     document.addEventListener('click', () => { if (!panel.hidden) tutup(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { tutup(); btn.focus(); } });
     infoMuatUlang(); loncengSegar();

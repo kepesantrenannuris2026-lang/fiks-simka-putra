@@ -209,3 +209,13 @@ html.dark .nps-varian-atas{background:#0c1a2e;border-color:#162740}html.dark .np
 html.dark .nuris-bell,html.dark .nuris-bell-panel,html.dark .nuris-bell-panel header{background:#0c1a2e;border-color:#162740;color:#e2e8f0}
 html.dark .nuris-bell-panel h4{color:#f1f5f9}html.dark .nuris-bell-panel article p{color:#cbd5e1}html.dark .nuris-bell-panel article.baru{background:#1a2333}
 @media (max-width:720px){.nuris-bell-panel{position:fixed;top:72px;left:12px;right:12px;width:auto}}
+
+/* Lonceng: pengaturan notifikasi HP */
+.nuris-push{padding:12px 16px;border-bottom:1px solid #eef2ef;background:#f6faf7;font-size:13px;color:#3d4b44}
+.nuris-push p{margin:0 0 8px;line-height:1.45}.nuris-push.on p{margin:0 0 6px}
+.nuris-push span{display:flex;gap:6px}
+.nuris-push button{min-height:34px;padding:0 12px;border-radius:10px;border:1px solid #d5e0d9;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#0b3d24;cursor:pointer}
+.nuris-push button.pri{width:100%;min-height:40px;background:#0b3d24;border-color:#0b3d24;color:#fff}
+.nuris-push button:disabled{opacity:.6;cursor:wait}
+.nuris-push-msg{display:block;margin-top:6px;font-size:12px;color:#0a6b38}
+html.dark .nuris-push{background:#0f2238;border-color:#162740;color:#cbd5e1}html.dark .nuris-push button{background:#0c1a2e;border-color:#1f3350;color:#e2e8f0}

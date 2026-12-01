@@ -65,12 +65,13 @@ svg.spark{width:100%;height:56px;display:block}
     <span class="muted" style="margin-left:8px">Salin tahun ajaran selesai:</span><input id="ta-in" placeholder="2025/2026" inputmode="numeric" aria-label="Tahun ajaran"><button data-tugas="arsip_ta">Salin & verifikasi</button></div>
    <p class="msg" id="msg" role="status"></p></section>
   <section class="card wide" id="info-kartu"><h2>Pemberitahuan aplikasi</h2>
-   <p class="muted" style="margin:0 0 10px">Muncul di lonceng beranda portal untuk semua akun. Pemberitahuan baru ditandai sebagai belum dibaca.</p>
+   <p class="muted" style="margin:0 0 10px">Muncul di lonceng beranda portal untuk semua akun dan dikirim ke notifikasi HP yang sudah diaktifkan (<span id="info-perangkat">…</span> perangkat). Pemberitahuan baru ditandai sebagai belum dibaca.</p>
    <form id="info-form" class="info-form"><input type="hidden" name="iid">
     <label>Judul<input name="judul" maxlength="140" required placeholder="mis. Penilaian akhlak kini lewat indikator"></label>
     <label>Aplikasi<select name="aplikasi"><option value="beranda">Portal (umum)</option><option value="mutabaah">Mutabaah Tahfidz</option><option value="yaumiyyah">Mutabaah Yaumiyyah</option><option value="rapor-pesantren">Rapor Pesantren</option><option value="simka">SIMKA</option><option value="infrastruktur">Infrastructure Manager</option></select></label>
     <label class="lebar">Isi<textarea name="isi" rows="4" maxlength="2000" placeholder="Jelaskan pembaruan dan cara memakainya."></textarea></label>
     <label class="cek"><input type="checkbox" name="aktif" checked> Tampilkan</label>
+    <label class="cek" id="info-kirim-wrap" hidden><input type="checkbox" name="kirim"> Kirim ulang ke notifikasi HP</label>
     <div class="actions"><button class="primary" type="submit" id="info-kirim">Terbitkan</button><button type="button" id="info-batal" hidden>Batal ubah</button></div>
     <p class="msg" id="info-msg" role="status"></p></form>
    <table><thead><tr><th>Tanggal</th><th>Pemberitahuan</th><th>Status</th><th></th></tr></thead><tbody id="info-daftar"><tr><td class="muted" colspan="4">Memuat…</td></tr></tbody></table></section>
@@ -139,15 +140,15 @@ function infoMsg(t,err){$('info-msg').className='msg'+(err?' err':'');$('info-ms
 async function infoMuat(){try{const r=await rp('info-list',{semua:true});infoItems=r.items||[];
  $('info-daftar').innerHTML=infoItems.map(x=>'<tr><td style="white-space:nowrap">'+wkt(x.dibuat_pada)+'</td><td><b>'+esc(x.judul)+'</b><br><span class="muted">'+esc(NAMA[x.aplikasi]||'Portal')+' · '+esc(x.dibuat_oleh)+'</span></td><td>'+(x.aktif?'<span class="badge">tampil</span>':'<span class="badge warn">disembunyikan</span>')+'</td><td style="white-space:nowrap"><button data-ubah="'+x.id+'">Ubah</button> <button data-hapus="'+x.id+'">Hapus</button></td></tr>').join('')||'<tr><td class="muted" colspan="4">Belum ada pemberitahuan.</td></tr>';}
  catch(e){$('info-daftar').innerHTML='<tr><td class="muted" colspan="4">'+esc(e.message)+'</td></tr>';}}
-function infoReset(){f.reset();f.iid.value='';$('info-kirim').textContent='Terbitkan';$('info-batal').hidden=true;}
+function infoReset(){f.reset();f.iid.value='';$('info-kirim').textContent='Terbitkan';$('info-batal').hidden=true;$('info-kirim-wrap').hidden=true;}
 f.addEventListener('submit',async e=>{e.preventDefault();$('info-kirim').disabled=true;
- try{await rp('info-simpan',{id:f.iid.value||undefined,judul:f.judul.value,isi:f.isi.value,aplikasi:f.aplikasi.value,aktif:f.aktif.checked});infoMsg(f.iid.value?'Perubahan disimpan.':'Pemberitahuan diterbitkan.');infoReset();await infoMuat();}
+ try{const r=await rp('info-simpan',{id:f.iid.value||undefined,judul:f.judul.value,isi:f.isi.value,aplikasi:f.aplikasi.value,aktif:f.aktif.checked,kirim:f.kirim.checked});const pk=r.push?' Notifikasi HP terkirim ke '+r.push.terkirim+' perangkat'+(r.push.gagal?' ('+r.push.gagal+' gagal/kedaluwarsa)':'')+'.':'';infoMsg((f.iid.value?'Perubahan disimpan.':'Pemberitahuan diterbitkan.')+pk);infoReset();await infoMuat();}
  catch(er){infoMsg(er.message,true);}finally{$('info-kirim').disabled=false;}});
 $('info-batal').addEventListener('click',infoReset);
 $('info-daftar').addEventListener('click',async e=>{const u=e.target.closest('[data-ubah]'),h=e.target.closest('[data-hapus]');
- if(u){const x=infoItems.find(i=>i.id===u.dataset.ubah);if(!x)return;f.iid.value=x.id;f.judul.value=x.judul;f.isi.value=x.isi;f.aplikasi.value=x.aplikasi;f.aktif.checked=x.aktif;$('info-kirim').textContent='Simpan perubahan';$('info-batal').hidden=false;f.judul.focus();}
+ if(u){const x=infoItems.find(i=>i.id===u.dataset.ubah);if(!x)return;f.iid.value=x.id;f.judul.value=x.judul;f.isi.value=x.isi;f.aplikasi.value=x.aplikasi;f.aktif.checked=x.aktif;$('info-kirim').textContent='Simpan perubahan';$('info-batal').hidden=false;$('info-kirim-wrap').hidden=false;f.kirim.checked=false;f.judul.focus();}
  if(h){const x=infoItems.find(i=>i.id===h.dataset.hapus);if(!x||!confirm('Hapus pemberitahuan "'+x.judul+'"?'))return;try{await rp('info-hapus',{id:x.id});infoMsg('Pemberitahuan dihapus.');await infoMuat();}catch(er){infoMsg(er.message,true);}}});
-infoMuat();
+infoMuat();rp('info-push-jumlah',{}).then(r=>{$('info-perangkat').textContent=r.perangkat;}).catch(()=>{$('info-perangkat').textContent='?';});
 })();
 </script>
 <script src="/nuris-shell.js" defer></script>
