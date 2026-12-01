@@ -525,6 +525,13 @@ Deno.serve(async (req: Request) => {
     if (Number(req.headers.get('content-length')) > 400000) throw fail('Permintaan terlalu besar.');
     const body = await req.json();
     const path = new URL(req.url).pathname.split('/').pop() || '';
+    // Penerbitan pemberitahuan oleh sistem (dipanggil dari basis data dengan kunci pemanggil privat), mis. pengumuman fitur baru.
+    if (path === 'info-terbit-sistem') {
+      const k = req.headers.get('x-cadangan-key') || '';
+      const sah = (await q(`SELECT 1 FROM cadangan_sistem.pengaturan WHERE kunci='kunci_pemanggil' AND nilai=$1`, [k])).rows.length > 0;
+      if (!k || !sah) throw fail('Tidak diizinkan.', 403);
+      return reply(req, { ok: true, ...(await handle('info-simpan', { username: 'sistem', nama: String(body.oleh || 'Pimpinan Pesantren').slice(0, 80), admin: true, koordinator: [], unitAmpu: [], units: [], musyrif: '' } as any, body)) });
+    }
     const a = await identity(req);
     return reply(req, { ok: true, ...(await handle(path, a, body)) });
   } catch (e: any) {
