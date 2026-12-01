@@ -581,21 +581,30 @@
     }).catch(() => { mushafMuat = null; });
     return mushafMuat;
   }
-  // Jumlah baris (gabungan, tanpa ganda) dari daftar rentang indeks ayat [i0, i1].
+  // Jumlah baris dari daftar rentang indeks ayat [i0, i1] (gabungan, tanpa ganda), dihitung per baris halaman mushaf:
+  // - ayat pertama sebuah surat ikut membawa baris judul surat & basmalah di atasnya, jadi judul/basmalah tidak mengurangi hitungan;
+  // - setiap juz yang tercakup penuh dihitung tepat 1 juz = 20 halaman = 300 baris (mis. Juz 30 yang 23 halaman tetap 1 juz).
+  const AWAL_SURAT = new Set(KUM.slice(0, 114));
+  const akhirAyat = (i) => MUSHAF.mulai[i] + parseInt(MUSHAF.pjg[i], 36) - 1;
+  const awalAyat = (i) => (!AWAL_SURAT.has(i) ? MUSHAF.mulai[i] : i === 0 ? 0 : akhirAyat(i - 1) + 1);
   function barisDari(rentang) {
     if (!MUSHAF) return null;
-    const iv = [];
-    for (const [i0, i1] of rentang) for (let i = i0; i <= i1; i++) { const s = MUSHAF.mulai[i]; iv.push([s, s + parseInt(MUSHAF.pjg[i], 36) - 1]); }
-    iv.sort((a, b) => a[0] - b[0]);
-    let tot = 0, cs = -1, ce = -2;
-    for (const [s, e] of iv) { if (s > ce) { if (ce >= cs && cs >= 0) tot += ce - cs + 1; cs = s; ce = e; } else if (e > ce) ce = e; }
-    if (cs >= 0) tot += ce - cs + 1;
-    return tot;
+    const pilih = new Uint8Array(6236), tanda = new Uint8Array(604 * 15);
+    for (const [i0, i1] of rentang) for (let i = i0; i <= i1; i++) pilih[i] = 1;
+    for (let i = 0; i < 6236; i++) if (pilih[i]) for (let l = awalAyat(i); l <= akhirAyat(i); l++) tanda[l] = 1;
+    let penuh = 0;
+    for (let j = 1; j <= 30; j++) {
+      const [a, b] = rentangJuz(j); let ok = true;
+      for (let i = a; i <= b; i++) if (!pilih[i]) { ok = false; break; }
+      if (ok) { penuh++; for (let l = awalAyat(a); l <= akhirAyat(b); l++) tanda[l] = 0; }
+    }
+    let tot = 0; for (let l = 0; l < tanda.length; l++) tot += tanda[l];
+    return tot + penuh * 300;
   }
   const rentangSeg = (segs) => segs.map((g) => [idxAyat(g.n, g.a), idxAyat(g.n, g.b)]);
   const rentangJuz = (j) => { const [n, a] = AWAL_JUZ[j - 1]; const akhir = j < 30 ? idxAyat(...AWAL_JUZ[j]) - 1 : 6235; return [idxAyat(n, a), akhir]; };
   const halBaris = (L) => ({ hal: Math.floor(L / 15), baris: L % 15 });
-  const teksHB = (L) => { const { hal, baris } = halBaris(L); return [hal ? hal + ' hal' : '', baris ? baris + ' baris' : ''].filter(Boolean).join(' ') || '0 baris'; };
+  const teksHB = (L) => { const { hal, baris } = halBaris(L); return ([hal ? hal + ' hal' : '', baris ? baris + ' baris' : ''].filter(Boolean).join(' ') || '0 baris') + (L && L % 300 === 0 ? ` (${L / 300} juz)` : ''); };
   const IQRO_MAKS = 60;
 
   const LABEL = { t: 'Tahsin', z: 'Ziyadah', m: 'Murajaah' };
