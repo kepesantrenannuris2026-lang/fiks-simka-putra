@@ -11,6 +11,7 @@ NEXT_PUBLIC_API_URL=https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/kepesa
 Netlify memakai build biasa (`npm run build` tanpa variabel di atas).
 
 ## Kode API
+Sejak 1 Des 2026 fungsi `api` memakai `edge/loader-gz.ts` + modul `edge/dist/api-<versi>.gz.js` (gzip+base64, `node edge/build-gz.mjs <versi>`), tanpa kunci. Cara di bawah hanya untuk rollback ke versi lama.
 Fungsi Supabase `api` adalah pemuat kecil (`edge/loader-remote.ts`) yang mengambil kode aplikasi terenkripsi
 dari aset Cloudflare `/_k/<id>.txt` (tanpa egress Supabase; cadangan di tabel `kode`).
 ```
