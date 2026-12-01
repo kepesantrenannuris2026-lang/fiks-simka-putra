@@ -427,7 +427,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -496,6 +496,24 @@
     } catch (e) { pushPesan = e && e.message ? e.message : 'Gagal mengatur notifikasi.'; }
     ulang();
   }
+  // Notifikasi otomatis: izin sudah diberikan → langsung berlangganan tanpa ditanya; belum pernah ditanya → kartu ajakan
+  // (peramban tidak mengizinkan izin notifikasi tanpa ketukan pengguna). "Nanti" menunda 3 hari; iPhone: petunjuk 7 hari.
+  function pushOtomatis() {
+    const nanti = (() => { try { return Number(localStorage.getItem('nuris_push_nanti') || 0); } catch { return 0; } })();
+    if (pushSt === 'mati' && Notification.permission === 'granted') { pushAksi('nyala', loncengSegar); return; }
+    if (!((pushSt === 'mati' && Notification.permission === 'default') || pushSt === 'ios') || Date.now() < nanti || document.querySelector('.nuris-push-ajak')) return;
+    const ios = pushSt === 'ios';
+    const el = document.createElement('div'); el.className = 'nuris-push-ajak'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Aktifkan notifikasi HP');
+    el.innerHTML = `<div><b>Aktifkan notifikasi HP</b><p>${ios ? 'Agar pemberitahuan pembaruan aplikasi muncul di iPhone: ketuk <b>Bagikan</b> lalu <b>Tambah ke Layar Utama</b>, buka Kepesantrenan dari ikon itu, lalu aktifkan di sini.' : 'Terima pemberitahuan pembaruan aplikasi langsung di notifikasi HP.'}</p></div>
+      <span>${ios ? '' : '<button type="button" class="pri" data-ajak="ya">Aktifkan</button>'}<button type="button" data-ajak="nanti">${ios ? 'Mengerti' : 'Nanti'}</button></span>`;
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ajak]'); if (!b) return;
+      if (b.dataset.ajak === 'ya') { b.disabled = true; pushAksi('nyala', () => { el.remove(); loncengSegar(); }); return; }
+      try { localStorage.setItem('nuris_push_nanti', String(Date.now() + (ios ? 7 : 3) * 864e5)); } catch {}
+      el.remove();
+    });
+    document.body.append(el);
+  }
   function lonceng() {
     if (APP !== 'beranda' || framed) return;
     const prof = document.querySelector('#workspace:not([hidden]) .topbar .profile'); if (!prof || prof.querySelector('.nuris-bell')) { if (prof) infoMuatUlang(); return; }
@@ -516,10 +534,144 @@
       if (pb) { pb.disabled = true; pushAksi(pb.dataset.push, () => { if (!panel.hidden) panel.innerHTML = infoIsi(); }); }
       if (e.target.closest('[data-bell-tutup]')) tutup(); e.stopPropagation();
     });
-    pushCek().then(() => { if (!panel.hidden) panel.innerHTML = infoIsi(); }).catch(() => {});
+    pushCek().then(() => { if (!panel.hidden) panel.innerHTML = infoIsi(); pushOtomatis(); }).catch(() => {});
     document.addEventListener('click', () => { if (!panel.hidden) tutup(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { tutup(); btn.focus(); } });
     infoMuatUlang(); loncengSegar();
+  }
+  /* ---------- Mutabaah › Setor: pemilih surat/ayat ziyadah & murajaah (1 Des 2026) ----------
+     Kolom teks asli disembunyikan (tetap ada) dan diisi lewat pemilih; hasil tetap teks, mis. "An-Naba' 31–40; An-Nazi'at 1–12". */
+  const SURAT = [["Al-Fatihah",7],["Al-Baqarah",286],["Ali 'Imran",200],["An-Nisa'",176],["Al-Ma'idah",120],["Al-An'am",165],["Al-A'raf",206],["Al-Anfal",75],["At-Taubah",129],["Yunus",109],["Hud",123],["Yusuf",111],["Ar-Ra'd",43],["Ibrahim",52],["Al-Hijr",99],["An-Nahl",128],["Al-Isra'",111],["Al-Kahf",110],["Maryam",98],["Taha",135],["Al-Anbiya'",112],["Al-Hajj",78],["Al-Mu'minun",118],["An-Nur",64],["Al-Furqan",77],["Asy-Syu'ara'",227],["An-Naml",93],["Al-Qasas",88],["Al-'Ankabut",69],["Ar-Rum",60],["Luqman",34],["As-Sajdah",30],["Al-Ahzab",73],["Saba'",54],["Fatir",45],["Yasin",83],["As-Saffat",182],["Sad",88],["Az-Zumar",75],["Gafir",85],["Fussilat",54],["Asy-Syura",53],["Az-Zukhruf",89],["Ad-Dukhan",59],["Al-Jasiyah",37],["Al-Ahqaf",35],["Muhammad",38],["Al-Fath",29],["Al-Hujurat",18],["Qaf",45],["Az-Zariyat",60],["At-Tur",49],["An-Najm",62],["Al-Qamar",55],["Ar-Rahman",78],["Al-Waqi'ah",96],["Al-Hadid",29],["Al-Mujadalah",22],["Al-Hasyr",24],["Al-Mumtahanah",13],["As-Saff",14],["Al-Jumu'ah",11],["Al-Munafiqun",11],["At-Tagabun",18],["At-Talaq",12],["At-Tahrim",12],["Al-Mulk",30],["Al-Qalam",52],["Al-Haqqah",52],["Al-Ma'arij",44],["Nuh",28],["Al-Jinn",28],["Al-Muzzammil",20],["Al-Muddassir",56],["Al-Qiyamah",40],["Al-Insan",31],["Al-Mursalat",50],["An-Naba'",40],["An-Nazi'at",46],["'Abasa",42],["At-Takwir",29],["Al-Infitar",19],["Al-Mutaffifin",36],["Al-Insyiqaq",25],["Al-Buruj",22],["At-Tariq",17],["Al-A'la",19],["Al-Gasyiyah",26],["Al-Fajr",30],["Al-Balad",20],["Asy-Syams",15],["Al-Lail",21],["Ad-Duha",11],["Asy-Syarh",8],["At-Tin",8],["Al-'Alaq",19],["Al-Qadr",5],["Al-Bayyinah",8],["Az-Zalzalah",8],["Al-'Adiyat",11],["Al-Qari'ah",11],["At-Takasur",8],["Al-'Asr",3],["Al-Humazah",9],["Al-Fil",5],["Quraisy",4],["Al-Ma'un",7],["Al-Kausar",3],["Al-Kafirun",6],["An-Nasr",3],["Al-Lahab",5],["Al-Ikhlas",4],["Al-Falaq",5],["An-Nas",6]];
+  const AWAL_JUZ = [[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],[9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],[29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+  const URUT_JUZ = [30, 29, ...Array.from({ length: 28 }, (_, i) => i + 1)]; // urutan hafalan pesantren: 30, 29, 1, 2, … 28
+  const rankJuz = (j) => URUT_JUZ.indexOf(j);
+  const juzAyat = (n, a) => { let j = 1; for (let i = 0; i < 30; i++) { const [js, ja] = AWAL_JUZ[i]; if (n > js || (n === js && a >= ja)) j = i + 1; } return j; };
+  const juzSurat = (n) => { const a = juzAyat(n, 1), b = juzAyat(n, SURAT[n - 1][1]); return Array.from({ length: b - a + 1 }, (_, i) => a + i); };
+  const urutSurat = Array.from({ length: 114 }, (_, i) => i + 1).sort((x, y) => rankJuz(juzSurat(x)[0]) - rankJuz(juzSurat(y)[0]) || x - y);
+  const normNm = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const labelSeg = (g) => { const [nm, mx] = SURAT[g.n - 1]; return g.a === 1 && g.b === mx ? `${nm} (penuh)` : `${nm} ${g.a}${g.b !== g.a ? '–' + g.b : ''}`; };
+  const teksSeg = (l) => l.map(labelSeg).join('; ');
+  function parseSeg(t) { // baca kembali teks hasil pemilih; teks bebas lama → null
+    if (!t || !t.trim()) return [];
+    const out = [];
+    for (const part of t.split(';').map((x) => x.trim()).filter(Boolean)) {
+      const m = part.match(/^(.*?)\s+(?:\(penuh\)|(\d+)(?:\s*[–-]\s*(\d+))?)$/); if (!m) return null;
+      const n = SURAT.findIndex(([nm]) => normNm(nm) === normNm(m[1])) + 1; if (!n) return null;
+      const mx = SURAT[n - 1][1]; const a = m[2] ? +m[2] : 1; const b = m[2] ? +(m[3] || m[2]) : mx;
+      if (a < 1 || b > mx || a > b) return null; out.push({ n, a, b });
+    }
+    return out;
+  }
+  function parseJuz(t) { if (!t || !t.trim()) return []; const m = t.split(',').map((x) => x.trim().match(/^Juz\s+(\d{1,2})$/i)); return m.every((x) => x && +x[1] >= 1 && +x[1] <= 30) ? m.map((x) => +x[1]) : null; }
+  const setInput = (inp, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new Event('input', { bubbles: true })); };
+
+  let sp = null; // status pemilih yang terbuka
+  function spTutup() { document.querySelector('.nsp-root')?.remove(); document.documentElement.classList.remove('nsp-kunci'); sp = null; }
+  function spCek(g, i) {
+    const mx = SURAT[g.n - 1][1];
+    if (!(g.a >= 1 && g.b <= mx)) return `Ayat harus 1–${mx}.`;
+    if (g.a > g.b) return 'Ayat awal lebih besar dari ayat akhir.';
+    return sp.segs.some((t, j) => j !== i && t.n === g.n && !(t.b < g.a || t.a > g.b)) ? 'Tumpang-tindih dengan bagian lain.' : '';
+  }
+  function spRender() {
+    const root = document.querySelector('.nsp-root'); if (!root || !sp) return;
+    const body = root.querySelector('.nsp-body');
+    const tabJuz = sp.mode === 'm' && sp.tab === 'juz';
+    const segHtml = sp.segs.map((g, i) => {
+      const [nm, mx] = SURAT[g.n - 1]; const e = spCek(g, i); const jml = Math.max(0, g.b - g.a + 1);
+      const num = (k, v) => `<span class="nsp-num"><button type="button" data-st="-1" data-i="${i}" data-k="${k}" aria-label="Kurangi">−</button><input inputmode="numeric" data-i="${i}" data-k="${k}" value="${v}" aria-label="${k === 'a' ? 'Ayat awal' : 'Ayat akhir'}"><button type="button" data-st="1" data-i="${i}" data-k="${k}" aria-label="Tambah">+</button></span>`;
+      return `<div class="nsp-seg${e ? ' err' : ''}"><div class="nsp-seg-top"><span class="nsp-no">${i + 1}</span><div><b>${esc(nm)}</b> <small>· ${mx} ayat · Juz ${juzSurat(g.n).join('/')}</small></div><button type="button" class="nsp-x" data-del="${i}" aria-label="Hapus bagian">×</button></div>
+        <div class="nsp-range"><span>ayat</span>${num('a', g.a)}<span>s.d.</span>${num('b', g.b)}<span>${jml} ayat</span></div>
+        <div class="nsp-bar"><i style="left:${((g.a - 1) / mx) * 100}%;width:${(jml / mx) * 100}%"></i></div>
+        <div class="nsp-quick"><button type="button" data-q="awal" data-i="${i}">Mulai ayat 1</button><button type="button" data-q="akhir" data-i="${i}">s.d. akhir surat</button><button type="button" data-q="penuh" data-i="${i}">Satu surat penuh</button></div>${e ? `<p class="nsp-warn">${e}</p>` : ''}</div>`;
+    }).join('');
+    const last = sp.segs[sp.segs.length - 1];
+    const add = last ? `<div class="nsp-add"><button type="button" data-add="prev"${last.n < 2 ? ' disabled' : ''}>+ Sebelumnya<small>${last.n > 1 ? esc(SURAT[last.n - 2][0]) : '—'}</small></button><button type="button" data-add="next"${last.n > 113 ? ' disabled' : ''}>+ Sesudahnya<small>${last.n < 114 ? esc(SURAT[last.n][0]) : '—'}</small></button><button type="button" data-add="lain">+ Surat lain<small>cari surat</small></button></div>` : '';
+    const q = normNm(sp.q);
+    let daftar = urutSurat;
+    if (q) daftar = Array.from({ length: 114 }, (_, i) => i + 1).filter((n) => String(n) === q || normNm(SURAT[n - 1][0]).includes(q));
+    else if (sp.jf !== 'semua') daftar = daftar.filter((n) => juzSurat(n).includes(sp.jf));
+    const dipakai = new Set(sp.segs.map((g) => g.n));
+    const pick = sp.pick ? `<input class="nsp-cari" type="search" placeholder="Cari surat… (mis. naba, mulk, 67)" value="${esc(sp.q)}">
+      <div class="nsp-juzf">${[...URUT_JUZ.map((j) => [j, 'Juz ' + j]), ['semua', 'Semua']].map(([v, l]) => `<button type="button" class="nsp-chip" data-jf="${v}" aria-pressed="${String(v) === String(sp.jf)}">${l}</button>`).join('')}</div>
+      <div class="nsp-list">${daftar.map((n) => `<button type="button" class="nsp-sr${dipakai.has(n) ? ' on' : ''}" data-n="${n}"><i>${n}</i><span><b>${esc(SURAT[n - 1][0])}</b><small>${SURAT[n - 1][1]} ayat · Juz ${juzSurat(n).join('/')}</small></span></button>`).join('') || '<p class="nsp-ket">Surat tidak ditemukan.</p>'}</div>` : '';
+    const lama = sp.lama ? `<p class="nsp-lama">Isian lama: <b>${esc(sp.lama)}</b> — akan diganti bila Anda menyimpan dari pemilih ini.</p>` : '';
+    const juzChips = `<div class="nsp-chips">${URUT_JUZ.map((j) => `<button type="button" class="nsp-chip" data-mj="${j}" aria-pressed="${sp.juz.has(j)}">Juz ${j}</button>`).join('')}</div><p class="nsp-ket">Pilih satu atau beberapa juz.</p>`;
+    const tabs = sp.mode === 'm' ? `<div class="nsp-tabs" role="tablist"><button type="button" role="tab" data-tab="juz" aria-selected="${sp.tab === 'juz'}">Per juz</button><button type="button" role="tab" data-tab="surat" aria-selected="${sp.tab === 'surat'}">Per surat/ayat</button></div>` : '';
+    const fokus = document.activeElement && body.contains(document.activeElement) && document.activeElement.classList.contains('nsp-cari');
+    body.innerHTML = tabs + lama + (tabJuz ? juzChips : segHtml + add + pick);
+    if (fokus) { const c = body.querySelector('.nsp-cari'); if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
+    const ok = tabJuz ? sp.juz.size > 0 : sp.segs.length > 0 && sp.segs.every((g, i) => !spCek(g, i));
+    const jmlAyat = sp.segs.reduce((t, g) => t + Math.max(0, g.b - g.a + 1), 0);
+    root.querySelector('.nsp-sum').innerHTML = tabJuz ? (sp.juz.size ? `<b>${[...sp.juz].sort((a, b) => rankJuz(a) - rankJuz(b)).map((j) => 'Juz ' + j).join(', ')}</b>` : 'Belum ada juz dipilih.')
+      : sp.segs.length ? `<b>${esc(teksSeg(sp.segs))}</b> · ${jmlAyat} ayat` : 'Belum ada surat dipilih.';
+    root.querySelector('[data-ok]').disabled = !ok;
+    root.querySelector('[data-kosong]').hidden = !sp.inp.value;
+  }
+  function spBuka(inp, mode) {
+    const kartu = inp.closest('.rounded-2xl, .rounded-3xl') || inp.closest('[class*="rounded-"]');
+    const nama = (kartu?.innerText || '').split('\n').map((x) => x.trim()).find((x) => /[A-Z]{3}/.test(x)) || '';
+    const v = inp.value || '';
+    sp = { inp, mode, q: '', jf: 30, pick: true, segs: [], juz: new Set(), tab: 'juz', lama: '' };
+    if (mode === 'z') { const g = parseSeg(v); if (g) sp.segs = g; else sp.lama = v; }
+    else { const j = parseJuz(v); if (j) { sp.juz = new Set(j); sp.tab = 'juz'; } else { const g = parseSeg(v); if (g) { sp.segs = g; sp.tab = 'surat'; } else sp.lama = v; } }
+    sp.pick = !sp.segs.length;
+    const root = document.createElement('div'); root.className = 'nsp-root';
+    root.innerHTML = `<div class="nsp-scrim" data-tutup></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="${mode === 'z' ? 'Setoran ziyadah' : 'Murajaah'}">
+      <header class="nsp-head"><div class="nsp-grip"></div><h2>${mode === 'z' ? 'Setoran ziyadah' : 'Murajaah'}</h2><p>${esc(nama)}${nama ? ' · ' : ''}boleh beberapa ayat, beberapa surat, atau sambung antar-surat</p></header>
+      <div class="nsp-body"></div>
+      <footer class="nsp-foot"><div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
+    document.body.append(root); document.documentElement.classList.add('nsp-kunci');
+    spRender(); root.querySelector('.nsp-sheet').focus?.();
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('button');
+    const bukaBtn = e.target.closest && e.target.closest('[data-nsp-buka]');
+    if (bukaBtn) { const inp = bukaBtn.previousElementSibling; if (inp && inp.tagName === 'INPUT') spBuka(inp, bukaBtn.dataset.nspBuka); return; }
+    if (!sp || !e.target.closest('.nsp-root')) return;
+    if (e.target.closest('[data-tutup]')) return spTutup();
+    if (!t) return;
+    const d = t.dataset, i = +d.i;
+    if (d.ok !== undefined) {
+      const tabJuz = sp.mode === 'm' && sp.tab === 'juz';
+      const teks = tabJuz ? [...sp.juz].sort((a, b) => rankJuz(a) - rankJuz(b)).map((j) => 'Juz ' + j).join(', ') : teksSeg(sp.segs);
+      setInput(sp.inp, teks); spTutup(); return;
+    }
+    if (d.kosong !== undefined) { setInput(sp.inp, ''); spTutup(); return; }
+    if (d.tab) { sp.tab = d.tab; sp.lama = ''; }
+    else if (d.mj) { const j = +d.mj; sp.juz.has(j) ? sp.juz.delete(j) : sp.juz.add(j); }
+    else if (d.jf) sp.jf = d.jf === 'semua' ? 'semua' : +d.jf;
+    else if (d.n) { const n = +d.n; sp.segs.push({ n, a: 1, b: SURAT[n - 1][1] }); sp.pick = false; sp.q = ''; }
+    else if (d.del !== undefined) { sp.segs.splice(+d.del, 1); if (!sp.segs.length) sp.pick = true; }
+    else if (d.st) { const g = sp.segs[i]; const mx = SURAT[g.n - 1][1]; g[d.k] = Math.min(mx, Math.max(1, g[d.k] + +d.st)); if (d.k === 'a' && g.a > g.b) g.b = g.a; if (d.k === 'b' && g.b < g.a) g.a = g.b; }
+    else if (d.q) { const g = sp.segs[i]; const mx = SURAT[g.n - 1][1]; if (d.q === 'awal') g.a = 1; if (d.q === 'akhir') g.b = mx; if (d.q === 'penuh') { g.a = 1; g.b = mx; } }
+    else if (d.add) {
+      const last = sp.segs[sp.segs.length - 1];
+      if (d.add === 'lain') { sp.pick = true; spRender(); sp.inp && document.querySelector('.nsp-cari')?.focus(); return; }
+      const n = d.add === 'next' ? last.n + 1 : last.n - 1; if (n < 1 || n > 114) return;
+      last.b = SURAT[last.n - 1][1]; sp.segs.push({ n, a: 1, b: Math.min(10, SURAT[n - 1][1]) }); sp.pick = false;
+    } else return;
+    spRender();
+  });
+  document.addEventListener('input', (e) => { if (sp && e.target.classList?.contains('nsp-cari')) { sp.q = e.target.value; spRender(); } });
+  document.addEventListener('change', (e) => {
+    if (!sp || !e.target.closest?.('.nsp-root') || !e.target.dataset.k) return;
+    const v = parseInt(e.target.value, 10); if (!isNaN(v)) sp.segs[+e.target.dataset.i][e.target.dataset.k] = v; spRender();
+  });
+  document.addEventListener('keydown', (e) => { if (sp && e.key === 'Escape') spTutup(); });
+  function setorPilih() {
+    if (APP !== 'mutabaah') return;
+    for (const inp of document.querySelectorAll('input[placeholder^="Surat/ayat ziyadah"], input[placeholder^="Juz murajaah"]')) {
+      const mode = inp.placeholder.startsWith('Surat') ? 'z' : 'm';
+      let btn = inp.nextElementSibling?.matches?.('[data-nsp-buka]') ? inp.nextElementSibling : null;
+      if (!btn) {
+        inp.classList.add('nsp-asli'); inp.parentElement?.classList.add('nsp-grid');
+        btn = document.createElement('button'); btn.type = 'button'; btn.className = 'nsp-pick'; btn.dataset.nspBuka = mode;
+        inp.after(btn);
+      }
+      const html = `<span class="nsp-ic">${mode === 'z' ? '+' : '↺'}</span><span class="nsp-val"><small>${mode === 'z' ? 'Surat/ayat ziyadah' : 'Murajaah'}</small><span>${inp.value ? esc(inp.value) : '<em>Ketuk untuk memilih</em>'}</span></span><span class="nsp-go">›</span>`;
+      if (btn.dataset.v !== inp.value || !btn.innerHTML) { btn.innerHTML = html; btn.dataset.v = inp.value; }
+    }
   }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   function mulai() {
