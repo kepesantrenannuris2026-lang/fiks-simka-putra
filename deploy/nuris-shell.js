@@ -752,11 +752,32 @@
   const kartuDari = (el) => el.closest('[class*="radius-card"]') || el.closest('.rounded-2xl, .rounded-3xl');
   const stepper = (kartu, mode, jenis) => kartu.querySelector(`input[aria-label="${LABEL[mode]} ${jenis}"]`);
   const teksInput = (kartu, mode) => kartu.querySelector(mode === 'z' ? 'input[placeholder^="Surat/ayat ziyadah"]' : 'input[placeholder^="Juz murajaah"]');
+  /** Data baris santri (state React) — kolom teks surat/juz hanya ada di DOM saat bagian bawah kartu terbuka,
+   *  jadi teks tersimpan dibaca dari props komponen kartu. Antara fiber dan alternatenya dipilih yang halaman/barisnya
+   *  sama dengan stepper yang tampil (paling mutakhir). */
+  function rowKartu(kartu) {
+    const el = kartu.querySelector('input[aria-label$=" halaman"]') || kartu.querySelector('input, button'); if (!el) return null;
+    const cocok = (v) => ['tahsin', 'ziyadah', 'murajaah'].every((k) => { const h = kartu.querySelector(`input[aria-label="${LABEL[k[0]]} halaman"]`); return !h || String(v[k + '_hal'] ?? '') === h.value || (Number(v[k + '_hal']) || 0) === (Number(h.value) || 0); });
+    let cadangan = null;
+    for (let f = fiberDari(el); f; f = f.return) {
+      for (const ff of [f, f.alternate]) {
+        const p = ff?.memoizedProps; if (!p || typeof p !== 'object') continue;
+        for (const v of Object.values(p)) if (v && typeof v === 'object' && !Array.isArray(v) && 'ziyadah_surat' in v && 'murajaah_juz' in v) { if (cocok(v)) return v; cadangan = cadangan || v; }
+      }
+    }
+    return cadangan;
+  }
+  /** Teks surat/juz tersimpan untuk kartu ini (kolom asli bila terbuka, selain itu dari state React). */
+  function teksKartu(kartu, mode) {
+    if (mode === 't') return kartu.dataset.nspt || '';
+    const inp = teksInput(kartu, mode); if (inp) return inp.value;
+    const r = rowKartu(kartu); if (r) return String(r[mode === 'z' ? 'ziyadah_surat' : 'murajaah_juz'] ?? '');
+    return kartu.dataset['nsp' + mode] || '';
+  }
   function spBuka(kartu, mode) {
     muatMushaf();
     const nama = kartu.querySelector('p.font-bold, p')?.textContent?.trim() || '';
-    const inp = mode === 't' ? null : teksInput(kartu, mode);
-    const v = inp ? inp.value : (kartu.dataset['nsp' + mode] || '');
+    const v = teksKartu(kartu, mode);
     sp = { kartu, mode, q: '', jf: 30, pick: true, segs: [], juz: new Set(), iqro: [], tab: mode === 'm' ? 'juz' : 'surat', lama: '', rg: mode !== 't', rgMulai: 0 };
     sp.nilai = sp.nilaiAwal = nilaiKini(kartu, mode);
     if (mode === 'z') { const g = parseSeg(v); if (g) sp.segs = g; else sp.lama = v; }
@@ -862,8 +883,7 @@
       let btn = grid.nextElementSibling?.matches?.('[data-nsp-buka]') ? grid.nextElementSibling : null;
       if (!btn) { grid.classList.add('nsp-asli'); btn = document.createElement('button'); btn.type = 'button'; btn.className = 'nsp-pick nsp-pick-' + mode; btn.dataset.nspBuka = mode; grid.after(btn); }
       const hal = Number(h.value) || 0, baris = Number(stepper(kartu, mode, 'baris')?.value) || 0;
-      const inp = mode === 't' ? null : teksInput(kartu, mode);
-      const teks = inp ? inp.value : (kartu.dataset['nsp' + mode] || '');
+      const teks = teksKartu(kartu, mode);
       const isi = hal || baris ? `${teksHB(hal * 15 + baris)}${teks ? ' · ' + teks : ''}` : teks;
       const nl = nilaiKini(kartu, mode);
       const sig = isi + '|' + mode + '|' + nl;
@@ -1026,6 +1046,8 @@
   }
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
+  // Isi kartu Setor berganti tanpa mutasi DOM (mis. pindah pekan/halaqah hanya mengubah value input): segarkan berkala.
+  setInterval(() => { if (APP === 'mutabaah' && !document.hidden && document.querySelector('[data-nsp-buka]')) jadwal(); }, 1200);
   function mulai() {
     muatApps(); if (APP !== 'beranda') muatAkses();
     sapu();
