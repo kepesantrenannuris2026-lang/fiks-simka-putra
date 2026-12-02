@@ -11,8 +11,8 @@ export const activities = [
   { id: 'rawatib', rapor: 'rawatib', name: 'Sunnah Rawatib', detail: 'Shalat sunnah rawatib', target: 4, per: 'day', unit: 'kali', maxDay: 5 },
   { id: 'dzikir', rapor: 'dzikir', name: "Dzikr Ba'da Sholat", detail: 'Dzikir setelah shalat fardhu', target: 5, per: 'day', unit: 'kali', maxDay: 5 },
   { id: 'matsurat', rapor: 'matsurat', name: 'Dzikr Ma’tsurat', detail: 'Al-Ma’tsurat pagi dan petang', target: 2, per: 'day', unit: 'kali', maxDay: 2 },
-  { id: 'quran', rapor: 'tilawah', name: 'Tilawah', detail: 'Tilawah / murajaah Al-Qur’an', target: 10, per: 'day', unit: 'halaman', maxDay: 604 },
-  { id: 'puasa', rapor: 'puasa', name: 'Puasa Sunnah', detail: 'Puasa sunnah', target: 2, per: 'month', unit: 'hari', maxDay: 1 },
+  { id: 'quran', rapor: 'tilawah', name: 'Tilawah', detail: 'Tilawah / murajaah Al-Qur’an', target: 10, per: 'day', unit: 'halaman', maxDay: 604, bMin: 20, bMinTeks: '1 juz' },
+  { id: 'puasa', rapor: 'puasa', name: 'Puasa Sunnah', detail: 'Puasa sunnah', target: 2, per: 'month', unit: 'hari', maxDay: 1, bMin: 1, bMinTeks: '1 kali' },
 ] as const;
 export type Activity = (typeof activities)[number];
 export type MonthEntry = { month: string; values: Record<string, number | null>; izin: number; note?: string; version?: string };
@@ -40,7 +40,7 @@ export function monthMax(a: Activity, month: string, izin = 0) { return a.maxDay
 export function kategori(a: Activity, month: string, izin = 0) {
   const t = monthTarget(a, month, izin);
   if (!t) return [];
-  const minA = Math.ceil(t * 0.9), minBp = Math.ceil(t * 0.8), minB = Math.ceil(t * 0.7);
+  const minA = Math.ceil(t * 0.9), minBp = Math.ceil(t * 0.8), minB = Math.min(Math.ceil(t * 0.7), batasB(a) ?? Infinity);
   return [
     { p: 'A', dari: minA, sampai: null as number | null, teks: `≥ ${minA}` },
     { p: 'B+', dari: minBp, sampai: minA - 1, teks: minBp < minA - 1 ? `${minBp}–${minA - 1}` : `${minBp}` },
@@ -48,10 +48,15 @@ export function kategori(a: Activity, month: string, izin = 0) {
     { p: 'C', dari: 0, sampai: minB - 1, teks: `≤ ${minB - 1}` },
   ].filter((k) => k.sampai == null || k.sampai >= k.dari);
 }
+/** Batas bawah predikat B yang dilonggarkan (jumlah pelaksanaan sebulan), mis. puasa sunnah 1 kali, tilawah 1 juz (20 halaman). */
+export function batasB(a: Activity): number | null { const v = (a as any).bMin; return typeof v === 'number' ? v : null; }
 export function scoreOf(a: Activity, month: string, value: number | null | undefined, izin = 0) {
   const t = monthTarget(a, month, izin);
   if (value == null || !t) return null;
-  return Math.round((Math.min(value, t) / t) * 10000) / 100;
+  const s = Math.round((Math.min(value, t) / t) * 10000) / 100;
+  // Sudah mencapai batas B yang dilonggarkan → paling rendah nilai B (70).
+  const bm = batasB(a);
+  return bm != null && value >= bm && s < 70 ? 70 : s;
 }
 export function validateMonth(input: any, asOf = todayWIB()) {
   const month = String(input?.month || '');

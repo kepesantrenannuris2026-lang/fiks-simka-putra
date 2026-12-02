@@ -26,11 +26,17 @@ test('semester = rata-rata bulan yang terisi', () => {
   const m = semesterMonths(2026, 1);
   const r = semesterReport(m, [{ month: '2026-10', izin: 0, values: { jamaah: 155 } }, { month: '2026-11', izin: 0, values: { jamaah: 75 } }]);
   assert.equal(r.rows[0].score, 75); assert.equal(r.rows[0].bulanTerisi, 2); assert.equal(r.rows[1].score, null);
-  assert.equal(monthlyReport('2026-11', { month: '2026-11', izin: 0, values: { jamaah: 150, puasa: 1 } }).score, 75);
+  assert.equal(monthlyReport('2026-11', { month: '2026-11', izin: 0, values: { jamaah: 150, puasa: 1 } }).score, 85); // puasa 1 kali = B (70)
 });
 test('konversi harian → bulanan mempertahankan capaian', () => {
   const k = konversiBulan('2026-11', [{ date: '2026-11-20', values: { jamaah: 5, qiyam: 1, quran: 5, puasa: 0, olahraga: 15 }, excused: ['dhuha'], note: 'baik' }])!;
   assert.equal(k.values.jamaah, 150); assert.equal(k.values.qiyam, 8); assert.equal(k.values.quran, 150); assert.equal(k.values.puasa, 0);
   assert.equal(k.values.dhuha, null); assert.equal(k.values.rawatib, null); assert.match(k.note!, /Dikonversi dari isian harian \(1 hari: 2026-11-20\)/);
   assert.equal(konversiBulan('2026-10', []), null);
+});
+test('batas B dilonggarkan: puasa 1 kali, tilawah 1 juz (20 halaman)', () => {
+  assert.deepEqual(kategori(A('puasa'), '2026-12').map((k) => k.p + ' ' + k.teks), ['A ≥ 2', 'B 1', 'C ≤ 0']);
+  assert.equal(grade(scoreOf(A('puasa'), '2026-12', 1)), 'B'); assert.equal(grade(scoreOf(A('puasa'), '2026-12', 0)), 'C'); assert.equal(grade(scoreOf(A('puasa'), '2026-12', 2)), 'A');
+  assert.deepEqual(kategori(A('quran'), '2026-12').map((k) => k.p + ' ' + k.teks), ['A ≥ 279', 'B+ 248–278', 'B 20–247', 'C ≤ 19']);
+  assert.equal(grade(scoreOf(A('quran'), '2026-12', 52)), 'B'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 19)), 'C'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 250)), 'B+');
 });
