@@ -767,9 +767,32 @@
     }
     return cadangan;
   }
+  /* Teks Tahsin (surat/ayat atau Iqro') tidak punya kolom di formulir asli: disimpan di kolom setoran.tahsin_teks.
+   * fetch Mutabaah disadap: getSetoranFormData → simpan tahsin_teks per santri; saveSetoranBatch → sisipkan tahsin_teks. */
+  const tahsinTeks = {};
+  if (APP === 'mutabaah' && typeof window.fetch === 'function' && !window.__nspFetch) {
+    window.__nspFetch = true;
+    const asli = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      let fn = '';
+      try {
+        const url = typeof input === 'string' ? input : input?.url || '';
+        if (/supabase\.co\/functions\/v1\//.test(url) && init && typeof init.body === 'string' && init.body.startsWith('{"fn":"')) {
+          const b = JSON.parse(init.body); fn = b.fn;
+          if (fn === 'saveSetoranBatch' && Array.isArray(b.args?.[1])) {
+            b.args[1] = b.args[1].map((it) => (it && it.santri_id in tahsinTeks ? { ...it, tahsin_teks: tahsinTeks[it.santri_id] } : it));
+            init = { ...init, body: JSON.stringify(b) };
+          }
+        }
+      } catch {}
+      const res = await asli(input, init);
+      if (fn === 'getSetoranFormData') res.clone().json().then((j) => { (j?.data?.rows || []).forEach((r) => { if (r && r.santri_id && 'tahsin_teks' in r) tahsinTeks[r.santri_id] = r.tahsin_teks || ''; }); jadwal(); }).catch(() => {});
+      return res;
+    };
+  }
   /** Teks surat/juz tersimpan untuk kartu ini (kolom asli bila terbuka, selain itu dari state React). */
   function teksKartu(kartu, mode) {
-    if (mode === 't') return kartu.dataset.nspt || '';
+    if (mode === 't') { const r = rowKartu(kartu); return r && r.santri_id in tahsinTeks ? tahsinTeks[r.santri_id] : (kartu.dataset.nspt || ''); }
     const inp = teksInput(kartu, mode); if (inp) return inp.value;
     const r = rowKartu(kartu); if (r) return String(r[mode === 'z' ? 'ziyadah_surat' : 'murajaah_juz'] ?? '');
     return kartu.dataset['nsp' + mode] || '';
@@ -782,7 +805,7 @@
     sp.nilai = sp.nilaiAwal = nilaiKini(kartu, mode);
     if (mode === 'z') { const g = parseSeg(v); if (g) sp.segs = g; else sp.lama = v; }
     else if (mode === 'm') { const j = parseJuz(v); if (j) sp.juz = new Set(j); else { const g = parseSeg(v); if (g) { sp.segs = g; sp.tab = 'surat'; } else sp.lama = v; } }
-    else { const t = kartu.dataset.nspt || ''; const iq = [...t.matchAll(/Iqro' (\d) hal (\d+)(?:–(\d+))?/g)].map((m) => ({ j: +m[1], a: +m[2], b: +(m[3] || m[2]) })); if (iq.length) { sp.iqro = iq; sp.tab = 'iqro'; } else { const g = parseSeg(t); if (g && g.length) sp.segs = g; } }
+    else { const t = v; const iq = [...t.matchAll(/Iqro' (\d) hal (\d+)(?:–(\d+))?/g)].map((m) => ({ j: +m[1], a: +m[2], b: +(m[3] || m[2]) })); if (iq.length) { sp.iqro = iq; sp.tab = 'iqro'; } else { const g = parseSeg(t); if (g && g.length) sp.segs = g; } }
     sp.pick = !sp.segs.length;
     const root = document.createElement('div'); root.className = 'nsp-root';
     const judul = { z: 'Setoran ziyadah', m: 'Murajaah', t: 'Tahsin' }[mode];
@@ -798,7 +821,7 @@
     const h = stepper(kartu, mode, 'halaman'), b = stepper(kartu, mode, 'baris');
     if (h) setInput(h, String(hal)); if (b) setInput(b, String(baris));
     kartu.dataset['nsp' + mode] = teks;
-    if (mode === 't') return;
+    if (mode === 't') { const r = rowKartu(kartu); if (r?.santri_id) tahsinTeks[r.santri_id] = teks; return; }
     const tulisTeks = () => { const inp = teksInput(kartu, mode); if (inp) { setInput(inp, teks); return true; } return false; };
     if (!tulisTeks()) {
       bukaBagian(kartu);

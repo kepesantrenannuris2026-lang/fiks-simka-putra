@@ -239,6 +239,7 @@ export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan:
       nilai_tahsin: r && r.nilai_tahsin != null ? r.nilai_tahsin : "", nilai_ziyadah: r && r.nilai_ziyadah != null ? r.nilai_ziyadah : "",
       nilai_murajaah: r && r.nilai_murajaah != null ? r.nilai_murajaah : "",
       ziyadah_surat: r ? r.ziyadah_surat : "", murajaah_juz: r ? r.murajaah_juz : "", catatan: r ? r.catatan : "",
+      tahsin_teks: r ? r.tahsin_teks || "" : "", // surat/Iqro' tahsin (diisi lewat pemilih di nuris-shell)
       terakhir: r ? r.dicatat_pada_str : "", hafalan: hafalan[x.id]?.total?.teks || "0", lulus_target: !!hafalan[x.id]?.lulus_target, target_lulusan_juz: hafalan[x.id]?.target_juz,
     };
   });
@@ -288,6 +289,8 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
         tahsin_baris: validateAmount(d, "tahsin", L + "tahsin"), ziyadah_baris: validateAmount(d, "ziyadah", L + "ziyadah"), murajaah_baris: validateAmount(d, "murajaah", L + "murajaah"),
         nilai_tahsin: nilaiSetoran(d.nilai_tahsin, L + "nilai tahsin"), nilai_ziyadah: nilaiSetoran(d.nilai_ziyadah, L + "nilai ziyadah"), nilai_murajaah: nilaiSetoran(d.nilai_murajaah, L + "nilai murajaah"),
         ziyadah_surat: U.safeText(d.ziyadah_surat, 300), murajaah_juz: U.safeText(d.murajaah_juz, 200), catatan: U.safeText(d.catatan, 1000),
+        // Teks tahsin hanya dikirim oleh pemilih (nuris-shell); bila tidak dikirim, nilai lama tetap.
+        ...(d.tahsin_teks !== undefined ? { tahsin_teks: U.safeText(d.tahsin_teks, 200) } : {}),
       },
     };
   });
