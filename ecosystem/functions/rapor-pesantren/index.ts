@@ -118,7 +118,7 @@ async function autoSources(ids: string[], ta: string, sem: number) {
   if (!ids.length) return out;
   // Mutabaah Yaumiyyah (isian bulanan, 8 ibadah = aspek Ibadah rapor) → saran predikat: rata-rata nilai bulan yang terisi.
   const months = semesterMonths(Number(ta.slice(0, 4)), sem);
-  const bulanan = (await q(`SELECT santri_id,bulan AS month,aktivitas AS values,izin FROM yaumiyyah.bulanan
+  const bulanan = (await q(`SELECT santri_id,bulan AS month,aktivitas AS values,izin,haid FROM yaumiyyah.bulanan
     WHERE santri_id=ANY($1::text[]) AND bulan=ANY($2::text[])`, [ids, months])).rows;
   const by = new Map<string, any[]>();
   for (const r of bulanan) (by.get(r.santri_id) ?? by.set(r.santri_id, []).get(r.santri_id)!).push(r);
@@ -501,7 +501,7 @@ async function yaumiyyah(path: string, a: Actor, body: any) {
     const students = (await q(`SELECT s.id,s.nama,s.tingkat AS kelas,s.unit FROM public.santri s JOIN rapor_pesantren.anggota g0 ON g0.santri_id=s.id
       WHERE g0.kamar_id=$1 AND s.aktif AND ${yaumScope(a, args)} ORDER BY s.nama`, args)).rows;
     if (!students.length) throw fail('Kamar ini bukan binaan atau unit Anda.', 403);
-    const entries = (await q(`SELECT santri_id,bulan AS month,aktivitas AS values,izin FROM yaumiyyah.bulanan WHERE santri_id=ANY($1::text[]) AND bulan=ANY($2::text[])`, [students.map((x: any) => x.id), body.months])).rows;
+    const entries = (await q(`SELECT santri_id,bulan AS month,aktivitas AS values,izin,haid FROM yaumiyyah.bulanan WHERE santri_id=ANY($1::text[]) AND bulan=ANY($2::text[])`, [students.map((x: any) => x.id), body.months])).rows;
     return { students, entries };
   }
   const id = String(body.santri_id || '');
@@ -511,7 +511,7 @@ async function yaumiyyah(path: string, a: Actor, body: any) {
   if (!student) throw fail('Santri tidak termasuk binaan atau unit Anda.', 403);
   if (path === 'yaum-load') {
     if (!Array.isArray(body.months) || body.months.length < 1 || body.months.length > 6 || new Set(body.months).size !== body.months.length || !body.months.every((m: any) => validMonth(String(m)))) throw fail('Pilih maksimal enam bulan.');
-    const entries = (await q(`SELECT bulan AS month,aktivitas AS values,izin,catatan AS note,version FROM yaumiyyah.bulanan WHERE santri_id=$1 AND bulan=ANY($2::text[]) ORDER BY bulan`, [id, body.months])).rows;
+    const entries = (await q(`SELECT bulan AS month,aktivitas AS values,izin,haid,catatan AS note,version FROM yaumiyyah.bulanan WHERE santri_id=$1 AND bulan=ANY($2::text[]) ORDER BY bulan`, [id, body.months])).rows;
     return { student, entries };
   }
   if (path === 'yaum-save') {
@@ -519,14 +519,14 @@ async function yaumiyyah(path: string, a: Actor, body: any) {
     try { entry = validateMonth(body.entry || {}); } catch (e: any) { throw fail(e.message); }
     const version = body.entry?.version ?? null;
     if (version !== null && !/^[0-9a-f-]{36}$/i.test(version)) throw fail('Versi data tidak valid.');
-    const vals: unknown[] = [id, entry.month, JSON.stringify(entry.values), entry.izin, entry.note, a.username, version];
+    const vals: unknown[] = [id, entry.month, JSON.stringify(entry.values), entry.izin, entry.note, a.username, version, entry.haid];
     const scope = yaumScope(a, vals);
-    const rows = (await q(`WITH saved AS (INSERT INTO yaumiyyah.bulanan(santri_id,bulan,aktivitas,izin,catatan,updated_by)
-        SELECT $1,$2,$3::jsonb,$4,$5,$6 FROM public.santri s WHERE s.id=$1 AND s.aktif AND ${scope}
-        ON CONFLICT(santri_id,bulan) DO UPDATE SET aktivitas=excluded.aktivitas,izin=excluded.izin,catatan=excluded.catatan,updated_by=excluded.updated_by,updated_at=now(),version=gen_random_uuid()
+    const rows = (await q(`WITH saved AS (INSERT INTO yaumiyyah.bulanan(santri_id,bulan,aktivitas,izin,catatan,updated_by,haid)
+        SELECT $1,$2,$3::jsonb,$4,$5,$6,$8::int FROM public.santri s WHERE s.id=$1 AND s.aktif AND ${scope}
+        ON CONFLICT(santri_id,bulan) DO UPDATE SET aktivitas=excluded.aktivitas,izin=excluded.izin,haid=excluded.haid,catatan=excluded.catatan,updated_by=excluded.updated_by,updated_at=now(),version=gen_random_uuid()
         WHERE $7::uuid IS NOT NULL AND yaumiyyah.bulanan.version=$7::uuid RETURNING *),
       audit AS (INSERT INTO yaumiyyah.audit(username,santri_id,tanggal,bulan) SELECT updated_by,santri_id,(bulan||'-01')::date,bulan FROM saved)
-      SELECT bulan AS month,aktivitas AS values,izin,catatan AS note,version FROM saved`, vals)).rows;
+      SELECT bulan AS month,aktivitas AS values,izin,haid,catatan AS note,version FROM saved`, vals)).rows;
     if (!rows.length) throw fail('Isian bulan ini telah berubah di perangkat lain atau penugasan diperbarui. Muat ulang sebelum menyimpan.', 409);
     return { entry: rows[0] };
   }

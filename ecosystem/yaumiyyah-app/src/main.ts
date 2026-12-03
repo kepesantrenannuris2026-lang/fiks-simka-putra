@@ -1,6 +1,6 @@
 // Mutabaah Yaumiyyah — 8 ibadah sesuai aspek Ibadah Rapor Pesantren, diisi PER BULAN (jumlah pelaksanaan sebulan).
 // Data di yaumiyyah.bulanan; isian harian lama sudah dikonversi. Target & rincian predikat dihitung otomatis per bulan.
-import { activities, monthlyReport, semesterReport, semesterMonths, todayWIB, MonthEntry, monthTarget, monthMax, kategori, scoreOf, grade, hadir, daysInMonth, targetLabel, SKALA } from '../../../src/yaumiyyah/model';
+import { activities, monthlyReport, semesterReport, semesterMonths, todayWIB, MonthEntry, monthTarget, monthMax, kategori, scoreOf, grade, hadir, daysInMonth, targetLabel, SKALA, gugurHaid } from '../../../src/yaumiyyah/model';
 import { shell, $, $$, esc, icon, I, toast, apiOf, token, needLogin, loading, empty, sessionEnded, unitLabel } from '../../shared/ui';
 import { APP, navGabungan, bottomOf, bersama, segmen, jembatan } from './nav';
 
@@ -11,6 +11,8 @@ try { st.rmode = sessionStorage.getItem('yw-rmode') || 'kamar'; st.kamarId = ses
 const app = document.getElementById('app')!;
 const fresh = (month: string): MonthEntry => ({ month, values: {}, izin: 0, note: '' });
 const student = () => st.students.find((s: any) => s.id === st.sid);
+/** Santri akhwat: isian hari haid ditampilkan (target shalat, dzikir ba'da shalat, dan tilawah dikurangi). */
+const akhwat = () => /akhwat|putri/i.test(String(student()?.unit || ''));
 const months = () => (st.view !== 'isian' && st.period === 'semester' ? semesterMonths(st.year, st.sem) : [st.month]);
 const monthLabel = (m: string) => new Date(m + '-01T00:00:00Z').toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const peran = () => (st.user?.admin ? 'Pimpinan · semua santri' : st.user?.koordinator?.length ? `Koordinator ${st.user.koordinator.map(unitLabel).join(', ')}` : 'Musyrif/ah');
@@ -64,26 +66,28 @@ function heroScore() {
   const r = monthlyReport(st.month, st.view === 'isian' ? st.draft : st.entries.find((e: MonthEntry) => e.month === st.month));
   return `<div class="ns-kpi"><div><strong>${r.score == null ? '–' : r.score.toFixed(0)}</strong><span>nilai ${monthLabel(st.month).split(' ')[0]}</span></div><div><strong class="acc">${r.predikat}</strong><span>predikat</span></div><div><strong>${r.filled}/8</strong><span>ibadah terisi</span></div></div>`;
 }
-function rincianTabel(month: string, izin: number) {
+function rincianTabel(month: string, izin: number, haid = 0) {
   return `<div class="ns-table-wrap"><table class="ns-table yw-rinci"><thead><tr><th>Ibadah</th><th>Target</th>${SKALA.map((k) => `<th><span class="ns-pill ${predClass(k.p)}">${k.p}</span></th>`).join('')}</tr></thead><tbody>
-    ${activities.map((a) => { const ks = kategori(a, month, izin); const t = monthTarget(a, month, izin); return `<tr><td><b>${esc(a.name)}</b><small>${esc(targetLabel(a))}</small></td><td class="tabular">${t || '–'} ${esc(a.unit)}</td>${SKALA.map((k) => `<td class="tabular">${esc(ks.find((x) => x.p === k.p)?.teks || '–')}</td>`).join('')}</tr>`; }).join('')}
-  </tbody></table></div><p class="ns-muted" style="font-size:12.5px">Predikat dari persentase capaian target bulan ini: A ≥ 90% · B+ 80–89% · B 70–79% · C &lt; 70% (skala Rapor Pesantren). Target = harian × ${hadir(month, izin)} hari di pondok; pekanan × ${Math.floor(hadir(month, izin) / 7)} pekan; puasa sunnah per bulan.</p>`;
+    ${activities.map((a) => { const ks = kategori(a, month, izin, haid); const t = monthTarget(a, month, izin, haid); return `<tr><td><b>${esc(a.name)}</b><small>${esc(targetLabel(a))}</small></td><td class="tabular">${t || '–'} ${esc(a.unit)}</td>${SKALA.map((k) => `<td class="tabular">${esc(ks.find((x) => x.p === k.p)?.teks || '–')}</td>`).join('')}</tr>`; }).join('')}
+  </tbody></table></div><p class="ns-muted" style="font-size:12.5px">Predikat dari persentase capaian target bulan ini: A ≥ 90% · B+ 80–89% · B 70–79% · C &lt; 70% (skala Rapor Pesantren). Target = harian × ${hadir(month, izin)} hari di pondok; pekanan × ${Math.floor(hadir(month, izin) / 7)} pekan; puasa sunnah per bulan.${haid ? ` Hari haid (${haid}) mengurangi hari untuk shalat, dzikir ba'da shalat, dan tilawah.` : ''}</p>`;
 }
 function isian() {
-  const d = st.draft || fresh(st.month), m = st.month, izin = d.izin || 0;
+  const d = st.draft || fresh(st.month), m = st.month, izin = d.izin || 0, ak = akhwat(), haid = ak ? d.haid || 0 : 0;
   const cards = activities.map((a, i) => {
-    const v = d.values[a.id], t = monthTarget(a, m, izin), sc = scoreOf(a, m, v, izin), p = grade(sc), ks = kategori(a, m, izin);
+    const v = d.values[a.id], t = monthTarget(a, m, izin, haid), sc = scoreOf(a, m, v, izin, haid), p = grade(sc), ks = kategori(a, m, izin, haid);
     return `<article class="yw-act"><header><span class="yw-no">${i + 1}</span><div><b>${esc(a.name)}</b><small>${esc(a.detail)} · ${esc(targetLabel(a))}</small></div><span class="ns-pill ${predClass(p)}" title="Nilai ${fmt(sc)}">${sc == null ? '–' : p}</span></header>
       <div class="yw-row"><div class="yw-step"><button type="button" data-step="${a.id}" data-d="-1" aria-label="Kurangi">−</button><input inputmode="numeric" data-val="${a.id}" value="${v ?? ''}" placeholder="–" aria-label="${esc(a.name)} sebulan"><button type="button" data-step="${a.id}" data-d="1" aria-label="Tambah">+</button></div>
-        <span class="yw-tgt">dari target <b>${t}</b> ${esc(a.unit)}${sc != null ? ` · ${fmt(sc, 0)}%` : ''}</span></div>
+        <span class="yw-tgt">dari target <b>${t}</b> ${esc(a.unit)}${sc != null ? ` · ${fmt(sc, 0)}%` : ''}${haid && gugurHaid(a) ? `<small>tanpa ${haid} hari haid</small>` : ''}</span></div>
       <div class="yw-kat">${ks.map((k) => `<span class="${p === k.p && sc != null ? 'on ' : ''}${predClass(k.p)}"><b>${k.p}</b> ${esc(k.teks)}</span>`).join('')}</div></article>`;
   }).join('');
   const r = monthlyReport(m, d);
   return `<div class="ns-section-title"><label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Bulan<input type="month" data-act="month" value="${m}" max="${thisMonth}" class="yw-in"></label>
     <label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Hari izin/pulang<input inputmode="numeric" data-act="izin" value="${izin}" class="yw-in" style="width:70px" aria-describedby="yw-izin-help"></label>
+    ${ak ? `<label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Hari haid<input inputmode="numeric" data-act="haid" value="${haid}" class="yw-in" style="width:70px" aria-describedby="yw-haid-help"></label>` : ''}
     <span class="ns-muted" id="yw-izin-help">${hadir(m, izin)} dari ${daysInMonth(m)} hari di pondok. Kosong = belum dicatat, 0 = tidak terlaksana.</span>
+    ${ak ? `<span class="ns-muted" id="yw-haid-help">Hari haid tidak dihitung untuk shalat (berjamaah, qiyamul lail, dhuha, rawatib), dzikir ba'da shalat, dan tilawah. Istihadhah tetap shalat, jadi tidak diisikan di sini.</span>` : ''}
     <button class="ns-btn" data-act="rincian" aria-expanded="${st.rincian}">${st.rincian ? 'Tutup' : 'Lihat'} rincian kategori</button></div>
-    ${st.rincian ? `<section class="ns-card" style="padding:12px;margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">Rincian kategori nilai ${esc(monthLabel(m))}</h3>${rincianTabel(m, izin)}</section>` : ''}
+    ${st.rincian ? `<section class="ns-card" style="padding:12px;margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">Rincian kategori nilai ${esc(monthLabel(m))}</h3>${rincianTabel(m, izin, haid)}</section>` : ''}
     <div class="yw-grid">${cards}</div>
     <label class="ns-field" style="margin-top:12px">Catatan (opsional)<textarea rows="2" maxlength="2000" data-act="note">${esc(d.note || '')}</textarea></label>
     <div class="yw-savebar ${st.dirty ? 'dirty' : ''}"><span>${st.dirty ? 'Ada isian belum disimpan' : d.version ? `Isian ${monthLabel(m)} tersimpan · nilai ${fmt(r.score)} (${r.predikat})` : `Belum ada isian untuk ${monthLabel(m)}`}</span><button class="ns-btn primary" data-act="save" ${st.busy ? 'disabled' : ''}>${icon(I.check, 16)}Simpan bulan ini</button></div>`;
@@ -105,7 +109,7 @@ function rekap() {
   return `${periodBar()}<div class="ns-stats"><div class="ns-stat"><strong>${fmt(r.score, 2)}</strong><span>nilai rata-rata</span></div><div class="ns-stat acc"><strong>${r.predikat}</strong><span>predikat</span></div><div class="ns-stat"><strong>${sem ? `${r.bulanTerisi}/6` : `${r.filled}/8`}</strong><span>${sem ? 'bulan terisi' : 'ibadah terisi'}</span></div><div class="ns-stat"><strong>${sem ? (r.provisional ? 'Sementara' : 'Lengkap') : `${r.hadir} hari`}</strong><span>${sem ? 'status data' : 'di pondok'}</span></div></div>
     <div class="ns-table-wrap"><table class="ns-table"><thead><tr><th>Ibadah</th>${sem ? m.map((x) => `<th>${monthLabel(x).split(' ')[0].slice(0, 3)}</th>`).join('') : '<th>Jumlah</th><th>Target</th>'}<th>Nilai</th><th>Predikat</th></tr></thead><tbody>${body}</tbody></table></div>
     <p class="ns-muted" style="font-size:13px">Predikat: A ≥ 90 · B+ 80–89 · B 70–79 · C &lt; 70 (skala Rapor Pesantren). ${sem ? 'Nilai semester = rata-rata bulan yang terisi.' : ''}</p>
-    ${sem ? '' : `<details class="ns-card" style="padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Rincian kategori nilai ${esc(monthLabel(m[0]))}</summary>${rincianTabel(m[0], r.izin)}</details>`}`;
+    ${sem ? '' : `<details class="ns-card" style="padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Rincian kategori nilai ${esc(monthLabel(m[0]))}</summary>${rincianTabel(m[0], r.izin, r.haid || 0)}</details>`}`;
 }
 // Nilai ujian siap → perbarui kartu santri saja (tanpa menggambar ulang isian yang sedang diketik).
 jembatan.onUjian = () => { const el = $('.yg-link-tx'), s = student(); if (el && s && yaum.active) el.innerHTML = `<b>Ujian praktik ibadah</b>${jembatan.ringkasUjian?.(s.id) || '<small>Lihat nilai subujian santri ini</small>'}`; };
@@ -219,6 +223,7 @@ document.addEventListener('change', async (e) => {
   const t = e.target as HTMLInputElement;
   if (t.dataset.val) { refreshCard(); return; }
   const a = t.dataset.act;
+  if (a === 'haid') { const n = Math.max(0, Math.min(hadir(st.month, st.draft.izin || 0), Number(t.value.replace(/\D/g, '')) || 0)); st.draft.haid = n; st.dirty = true; refreshCard(); return; }
   if (a === 'izin') { const n = Math.max(0, Math.min(daysInMonth(st.month), Number(t.value.replace(/\D/g, '')) || 0)); st.draft.izin = n; for (const x of activities) if (st.draft.values[x.id] != null) setVal(x.id, st.draft.values[x.id]); st.dirty = true; refreshCard(); }
   else if (a === 'month') { if (!t.value || t.value > thisMonth) { toast('Bulan tidak boleh melewati bulan ini.', 'err'); render(); return; } if (!leave()) { render(); return; } st.month = t.value; await load(); }
   else if (a === 'year') { st.year = Number(t.value); await load(); }

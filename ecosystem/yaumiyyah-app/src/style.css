@@ -85,3 +85,4 @@
 .yk-hasil-btn{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
 .yk-hasil-btn b{font-size:13.5px}.yk-hasil-btn small{font-size:12px;color:var(--muted)}
 .yk-hasil-btn:hover,.yk-hasil-btn:focus-visible{border-color:var(--nuris-accent-strong,#0b7285);background:var(--nuris-accent-soft,#e3f3f6)}
+.yw-tgt small{display:block;font-size:11.5px;color:#a0516b}

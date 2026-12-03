@@ -40,3 +40,12 @@ test('batas B dilonggarkan: puasa 1 kali, tilawah 1 juz (20 halaman)', () => {
   assert.deepEqual(kategori(A('quran'), '2026-12').map((k) => k.p + ' ' + k.teks), ['A ≥ 279', 'B+ 248–278', 'B 20–247', 'C ≤ 19']);
   assert.equal(grade(scoreOf(A('quran'), '2026-12', 52)), 'B'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 19)), 'C'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 250)), 'B+');
 });
+test('haid mengurangi target shalat, dzikir ba\'da shalat, dan tilawah saja', () => {
+  // Desember 31 hari, haid 7 → 24 hari: berjamaah 120, qiyam 2×3 pekan = 6, tilawah 240; ma'tsurat & puasa tetap.
+  assert.equal(monthTarget(A('jamaah'), '2026-12', 0, 7), 120); assert.equal(monthTarget(A('qiyam'), '2026-12', 0, 7), 6);
+  assert.equal(monthTarget(A('quran'), '2026-12', 0, 7), 240); assert.equal(monthTarget(A('matsurat'), '2026-12', 0, 7), 62); assert.equal(monthTarget(A('puasa'), '2026-12', 0, 7), 2);
+  assert.equal(grade(scoreOf(A('qiyam'), '2026-12', 6, 0, 7)), 'A');
+  assert.equal(monthlyReport('2026-12', { month: '2026-12', izin: 0, haid: 7, values: { jamaah: 120 } }).rows[0].predikat, 'A');
+  assert.throws(() => validateMonth({ month: '2026-11', izin: 25, haid: 6, values: {} }, '2026-12-03'));
+  assert.equal(validateMonth({ month: '2026-11', izin: 0, haid: 6, values: {} }, '2026-12-03').haid, 6);
+});

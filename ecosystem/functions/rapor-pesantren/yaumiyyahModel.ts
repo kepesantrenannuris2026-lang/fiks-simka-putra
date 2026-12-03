@@ -5,17 +5,20 @@
 // Model harian lama disimpan di model-harian.ts (dipakai hanya untuk konversi data lama).
 export type Per = 'day' | 'week' | 'month';
 export const activities = [
-  { id: 'jamaah', rapor: 'jamaah', name: 'Sholat Berjamaah', detail: 'Shalat 5 waktu berjamaah (tidak masbuk)', target: 5, per: 'day', unit: 'kali', maxDay: 5 },
-  { id: 'qiyam', rapor: 'qiyam', name: 'Qiyamul Lail', detail: 'Shalat tahajjud/qiyamullail', target: 2, per: 'week', unit: 'kali', maxDay: 1 },
-  { id: 'dhuha', rapor: 'dhuha', name: 'Salat Dhuha', detail: 'Shalat Dhuha', target: 4, per: 'week', unit: 'kali', maxDay: 1 },
-  { id: 'rawatib', rapor: 'rawatib', name: 'Sunnah Rawatib', detail: 'Shalat sunnah rawatib', target: 4, per: 'day', unit: 'kali', maxDay: 5 },
-  { id: 'dzikir', rapor: 'dzikir', name: "Dzikr Ba'da Sholat", detail: 'Dzikir setelah shalat fardhu', target: 5, per: 'day', unit: 'kali', maxDay: 5 },
+  { id: 'jamaah', rapor: 'jamaah', name: 'Sholat Berjamaah', detail: 'Shalat 5 waktu berjamaah (tidak masbuk)', target: 5, per: 'day', unit: 'kali', maxDay: 5, haid: true },
+  { id: 'qiyam', rapor: 'qiyam', name: 'Qiyamul Lail', detail: 'Shalat tahajjud/qiyamullail', target: 2, per: 'week', unit: 'kali', maxDay: 1, haid: true },
+  { id: 'dhuha', rapor: 'dhuha', name: 'Salat Dhuha', detail: 'Shalat Dhuha', target: 4, per: 'week', unit: 'kali', maxDay: 1, haid: true },
+  { id: 'rawatib', rapor: 'rawatib', name: 'Sunnah Rawatib', detail: 'Shalat sunnah rawatib', target: 4, per: 'day', unit: 'kali', maxDay: 5, haid: true },
+  { id: 'dzikir', rapor: 'dzikir', name: "Dzikr Ba'da Sholat", detail: 'Dzikir setelah shalat fardhu', target: 5, per: 'day', unit: 'kali', maxDay: 5, haid: true },
   { id: 'matsurat', rapor: 'matsurat', name: 'Dzikr Ma’tsurat', detail: 'Al-Ma’tsurat pagi dan petang', target: 2, per: 'day', unit: 'kali', maxDay: 2 },
-  { id: 'quran', rapor: 'tilawah', name: 'Tilawah', detail: 'Tilawah / murajaah Al-Qur’an', target: 10, per: 'day', unit: 'halaman', maxDay: 604, bMin: 20, bMinTeks: '1 juz' },
+  { id: 'quran', rapor: 'tilawah', name: 'Tilawah', detail: 'Tilawah / murajaah Al-Qur’an', target: 10, per: 'day', unit: 'halaman', maxDay: 604, bMin: 20, bMinTeks: '1 juz', haid: true },
   { id: 'puasa', rapor: 'puasa', name: 'Puasa Sunnah', detail: 'Puasa sunnah', target: 2, per: 'month', unit: 'hari', maxDay: 1, bMin: 1, bMinTeks: '1 kali' },
 ] as const;
 export type Activity = (typeof activities)[number];
-export type MonthEntry = { month: string; values: Record<string, number | null>; izin: number; note?: string; version?: string };
+export type MonthEntry = { month: string; values: Record<string, number | null>; izin: number; haid?: number; note?: string; version?: string };
+/** Ibadah yang tidak dikerjakan saat haid (shalat & dzikir ba'da shalat, tilawah): targetnya dikurangi hari haid.
+ *  Ma'tsurat (dzikir) dan puasa sunnah bulanan tidak dikurangi. Istihadhah tetap shalat → tidak mengurangi target. */
+export const gugurHaid = (a: Activity) => (a as any).haid === true;
 
 const PER_LABEL: Record<Per, string> = { day: 'hari', week: 'pekan', month: 'bulan' };
 export const targetLabel = (a: Activity) => `${a.target} ${a.unit}/${PER_LABEL[a.per as Per]}`;
@@ -29,16 +32,16 @@ export const SKALA = [{ p: 'A', min: 90, makna: 'Sangat baik' }, { p: 'B+', min:
 /** Hari di pondok = jumlah hari bulan itu dikurangi hari izin/pulang. */
 export function hadir(month: string, izin = 0) { return Math.max(0, daysInMonth(month) - Math.max(0, Math.round(izin || 0))); }
 /** Target satu bulan. Contoh 30 hari: berjamaah 5 × 30 = 150; qiyamul lail 2 × 4 pekan = 8; puasa 2. */
-export function monthTarget(a: Activity, month: string, izin = 0) {
-  const days = daysInMonth(month), h = hadir(month, izin);
+export function monthTarget(a: Activity, month: string, izin = 0, haid = 0) {
+  const days = daysInMonth(month), h = Math.max(0, hadir(month, izin) - (gugurHaid(a) ? Math.max(0, Math.round(haid || 0)) : 0));
   if (a.per === 'day') return a.target * h;
   if (a.per === 'week') return a.target * Math.floor(h / 7);
   return h ? Math.max(1, Math.round((a.target * h) / days)) : 0;
 }
 export function monthMax(a: Activity, month: string, izin = 0) { return a.maxDay * hadir(month, izin); }
 /** Rincian kategori per ibadah untuk satu bulan: batas bawah jumlah pelaksanaan tiap predikat. */
-export function kategori(a: Activity, month: string, izin = 0) {
-  const t = monthTarget(a, month, izin);
+export function kategori(a: Activity, month: string, izin = 0, haid = 0) {
+  const t = monthTarget(a, month, izin, haid);
   if (!t) return [];
   const minA = Math.ceil(t * 0.9), minBp = Math.ceil(t * 0.8), minB = Math.min(Math.ceil(t * 0.7), batasB(a) ?? Infinity);
   return [
@@ -50,8 +53,8 @@ export function kategori(a: Activity, month: string, izin = 0) {
 }
 /** Batas bawah predikat B yang dilonggarkan (jumlah pelaksanaan sebulan), mis. puasa sunnah 1 kali, tilawah 1 juz (20 halaman). */
 export function batasB(a: Activity): number | null { const v = (a as any).bMin; return typeof v === 'number' ? v : null; }
-export function scoreOf(a: Activity, month: string, value: number | null | undefined, izin = 0) {
-  const t = monthTarget(a, month, izin);
+export function scoreOf(a: Activity, month: string, value: number | null | undefined, izin = 0, haid = 0) {
+  const t = monthTarget(a, month, izin, haid);
   if (value == null || !t) return null;
   const s = Math.round((Math.min(value, t) / t) * 10000) / 100;
   // Sudah mencapai batas B yang dilonggarkan → paling rendah nilai B (70).
@@ -63,6 +66,8 @@ export function validateMonth(input: any, asOf = todayWIB()) {
   if (!validMonth(month) || month > asOf.slice(0, 7)) throw new Error('Bulan harus valid dan tidak melewati bulan ini.');
   const izin = Number(input.izin ?? 0);
   if (!Number.isInteger(izin) || izin < 0 || izin > daysInMonth(month)) throw new Error('Jumlah hari izin tidak valid.');
+  const haid = Number(input.haid ?? 0);
+  if (!Number.isInteger(haid) || haid < 0 || haid > hadir(month, izin)) throw new Error('Jumlah hari haid tidak valid.');
   if (!input.values || typeof input.values !== 'object' || Array.isArray(input.values)) throw new Error('Isian ibadah tidak valid.');
   const ids = activities.map((a) => a.id as string);
   if (Object.keys(input.values).some((k) => !ids.includes(k))) throw new Error('Ibadah tidak dikenal.');
@@ -74,18 +79,18 @@ export function validateMonth(input: any, asOf = todayWIB()) {
   }
   const note = typeof input.note === 'string' ? input.note : '';
   if (note.length > 2000) throw new Error('Catatan maksimal 2.000 karakter.');
-  return { month, values, izin, note };
+  return { month, values, izin, haid, note };
 }
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 100) / 100 : null);
 export function monthlyReport(month: string, entry: MonthEntry | null | undefined) {
-  const izin = entry?.izin ?? 0;
+  const izin = entry?.izin ?? 0, haid = entry?.haid ?? 0;
   const rows = activities.map((a) => {
-    const value = entry?.values?.[a.id] ?? null, target = monthTarget(a, month, izin), score = scoreOf(a, month, value, izin);
-    return { ...a, label: targetLabel(a), value, target, score, predikat: grade(score), kategori: kategori(a, month, izin) };
+    const value = entry?.values?.[a.id] ?? null, target = monthTarget(a, month, izin, haid), score = scoreOf(a, month, value, izin, haid);
+    return { ...a, label: targetLabel(a), value, target, score, predikat: grade(score), kategori: kategori(a, month, izin, haid) };
   });
   const score = avg(rows.filter((r) => r.score != null).map((r) => r.score!));
   const filled = rows.filter((r) => r.value != null).length;
-  return { month, izin, hadir: hadir(month, izin), rows, score, predikat: grade(score), filled, total: rows.length, note: entry?.note || '' };
+  return { month, izin, haid, hadir: hadir(month, izin), rows, score, predikat: grade(score), filled, total: rows.length, note: entry?.note || '' };
 }
 /** Semester: per ibadah, rata-rata nilai bulan yang terisi (bulan tanpa isian tidak dihitung). */
 export function semesterReport(months: string[], entries: MonthEntry[]) {
