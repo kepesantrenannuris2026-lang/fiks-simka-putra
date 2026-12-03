@@ -10,6 +10,30 @@
     if (r.classList.contains('dark') || document.body?.classList.contains('dark')) { r.classList.remove('dark'); document.body?.classList.remove('dark'); dispatchEvent(new CustomEvent('nuris-theme', { detail: 'light' })); }
   };
   terang();
+  // Mutabaah: teks Tahsin (setoran.tahsin_teks) tidak ada di formulir asli. Penyadap fetch dipasang sedini mungkin di sini
+  // (nuris-shell dimuat belakangan) agar respons getSetoranFormData pertama ikut tertangkap; nuris-shell memakai petanya.
+  if (location.pathname.startsWith('/mutabaah') && typeof window.fetch === 'function' && !window.__nspFetch) {
+    window.__nspFetch = true;
+    const peta = (window.__nspTahsin = window.__nspTahsin || {});
+    const asli = window.fetch.bind(window);
+    window.__nspFetchAsli = asli;
+    window.fetch = async (input, init) => {
+      let fn = '';
+      try {
+        const url = typeof input === 'string' ? input : input?.url || '';
+        if (/supabase\.co\/functions\/v1\//.test(url) && init && typeof init.body === 'string' && init.body.startsWith('{"fn":"')) {
+          const b = JSON.parse(init.body); fn = b.fn;
+          if (fn === 'saveSetoranBatch' && Array.isArray(b.args?.[1])) {
+            b.args[1] = b.args[1].map((it) => (it && it.santri_id in peta ? { ...it, tahsin_teks: peta[it.santri_id] } : it));
+            init = { ...init, body: JSON.stringify(b) };
+          }
+        }
+      } catch {}
+      const res = await asli(input, init);
+      if (fn === 'getSetoranFormData') res.clone().json().then((j) => { (j?.data?.rows || []).forEach((r) => { if (r && r.santri_id && 'tahsin_teks' in r) peta[r.santri_id] = r.tahsin_teks || ''; }); window.dispatchEvent(new Event('nsp-tahsin')); }).catch(() => {});
+      return res;
+    };
+  }
   // Lapisan bersama (warna aplikasi, logo ke Portal, Pindah Aplikasi) untuk halaman yang belum memuatnya sendiri.
   if (!document.querySelector('link[href^="/nuris-shell.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/nuris-shell.css'; document.head.append(l); }
   if (!document.querySelector('script[src^="/nuris-shell.js"]')) { const sc = document.createElement('script'); sc.src = '/nuris-shell.js'; document.head.append(sc); }

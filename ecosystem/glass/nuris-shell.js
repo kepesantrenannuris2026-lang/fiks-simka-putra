@@ -769,26 +769,22 @@
   }
   /* Teks Tahsin (surat/ayat atau Iqro') tidak punya kolom di formulir asli: disimpan di kolom setoran.tahsin_teks.
    * fetch Mutabaah disadap: getSetoranFormData → simpan tahsin_teks per santri; saveSetoranBatch → sisipkan tahsin_teks. */
-  const tahsinTeks = {};
-  if (APP === 'mutabaah' && typeof window.fetch === 'function' && !window.__nspFetch) {
-    window.__nspFetch = true;
-    const asli = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
-      let fn = '';
-      try {
-        const url = typeof input === 'string' ? input : input?.url || '';
-        if (/supabase\.co\/functions\/v1\//.test(url) && init && typeof init.body === 'string' && init.body.startsWith('{"fn":"')) {
-          const b = JSON.parse(init.body); fn = b.fn;
-          if (fn === 'saveSetoranBatch' && Array.isArray(b.args?.[1])) {
-            b.args[1] = b.args[1].map((it) => (it && it.santri_id in tahsinTeks ? { ...it, tahsin_teks: tahsinTeks[it.santri_id] } : it));
-            init = { ...init, body: JSON.stringify(b) };
-          }
-        }
-      } catch {}
-      const res = await asli(input, init);
-      if (fn === 'getSetoranFormData') res.clone().json().then((j) => { (j?.data?.rows || []).forEach((r) => { if (r && r.santri_id && 'tahsin_teks' in r) tahsinTeks[r.santri_id] = r.tahsin_teks || ''; }); jadwal(); }).catch(() => {});
-      return res;
-    };
+  // Peta santri_id → tahsin_teks diisi penyadap fetch di nuris-glass.js (dipasang lebih awal).
+  const tahsinTeks = (window.__nspTahsin = window.__nspTahsin || {});
+  addEventListener('nsp-tahsin', () => jadwal());
+  /* Cadangan: bila respons pertama terlewat (penyadap terpasang setelah aplikasi memuat), ambil sendiri sekali per periode
+   * dengan sesi Mutabaah yang sama, lalu isi hanya santri yang belum ada di peta (isian yang belum disimpan tidak ditimpa). */
+  const tahsinDiminta = new Set();
+  function tahsinCadangan(H, kartuList) {
+    if (!H) return;
+    const ids = kartuList.map((k) => rowKartu(k)?.santri_id).filter(Boolean), kurang = ids.filter((id) => !(id in tahsinTeks));
+    if (!kurang.length) return;
+    const kunci = `${H.t}-${H.b}-${H.p}|${kurang.slice(0, 3).join(',')}`; if (tahsinDiminta.has(kunci)) return; tahsinDiminta.add(kunci);
+    let token = ''; try { token = localStorage.getItem('mut_token') || ''; } catch {}
+    if (!token) return;
+    const f = window.__nspFetchAsli || window.fetch;
+    f('https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'x-region': 'ap-southeast-1' }, body: JSON.stringify({ fn: 'getSetoranFormData', args: [H.t, H.b, H.p] }) })
+      .then((r) => r.json()).then((j) => { (j?.data?.rows || []).forEach((r) => { if (r?.santri_id && !(r.santri_id in tahsinTeks) && 'tahsin_teks' in r) tahsinTeks[r.santri_id] = r.tahsin_teks || ''; }); jadwal(); }).catch(() => {});
   }
   /** Teks surat/juz tersimpan untuk kartu ini (kolom asli bila terbuka, selain itu dari state React). */
   function teksKartu(kartu, mode) {
@@ -997,6 +993,7 @@
       if (awal && (ps.tahun !== t || ps.bulan !== b || ps.pekan !== p)) { H.h0.queue.dispatch(ps.tahun); H.h1.queue.dispatch(ps.bulan); H.h2.queue.dispatch(ps.pekan); return; }
     }
     if (p > jp) { H.h2.queue.dispatch(jp); return; }
+    tahsinCadangan(H, [...document.querySelectorAll('[data-nsp-buka="t"]')].map((b) => kartuDari(b)).filter(Boolean));
     const d = H.data && H.data.pekan?.[1]?.dari?.startsWith(`${t}-${String(b).padStart(2, '0')}`) ? H.data : null;
     // Label tanggal tombol 1–4 bila status belum termuat.
     // (React hanya menulis label "a–b" lama bila status belum termuat; angka "terisi/total" dibiarkan.)
