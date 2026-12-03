@@ -6,12 +6,12 @@
 export type Per = 'day' | 'week' | 'month';
 export const activities = [
   { id: 'jamaah', rapor: 'jamaah', name: 'Sholat Berjamaah', detail: 'Shalat 5 waktu berjamaah (tidak masbuk)', target: 5, per: 'day', unit: 'kali', maxDay: 5, haid: true },
-  { id: 'qiyam', rapor: 'qiyam', name: 'Qiyamul Lail', detail: 'Shalat tahajjud/qiyamullail', target: 2, per: 'week', unit: 'kali', maxDay: 1, haid: true },
+  { id: 'qiyam', rapor: 'qiyam', name: 'Qiyamul Lail', detail: 'Shalat tahajjud/qiyamullail', target: 2, per: 'week', unit: 'kali', maxDay: 1, haid: true, skala: { A: 0.85, Bp: 0.625, B: 0.5 }, skalaTeks: 'A ≥ 85% · B+ ≥ 62,5% · B ≥ 50% (8 kali: A 7–8 · B+ 5–6 · B 4)' },
   { id: 'dhuha', rapor: 'dhuha', name: 'Salat Dhuha', detail: 'Shalat Dhuha', target: 4, per: 'week', unit: 'kali', maxDay: 1, haid: true },
   { id: 'rawatib', rapor: 'rawatib', name: 'Sunnah Rawatib', detail: 'Shalat sunnah rawatib', target: 4, per: 'day', unit: 'kali', maxDay: 5, haid: true },
   { id: 'dzikir', rapor: 'dzikir', name: "Dzikr Ba'da Sholat", detail: 'Dzikir setelah shalat fardhu', target: 5, per: 'day', unit: 'kali', maxDay: 5, haid: true },
   { id: 'matsurat', rapor: 'matsurat', name: 'Dzikr Ma’tsurat', detail: 'Al-Ma’tsurat pagi dan petang', target: 2, per: 'day', unit: 'kali', maxDay: 2 },
-  { id: 'quran', rapor: 'tilawah', name: 'Tilawah', detail: 'Tilawah / murajaah Al-Qur’an', target: 10, per: 'day', unit: 'halaman', maxDay: 604, bMin: 20, bMinTeks: '1 juz', haid: true },
+  { id: 'quran', rapor: 'tilawah', name: 'Tilawah', detail: 'Tilawah / murajaah Al-Qur’an', target: 10, per: 'day', unit: 'halaman', maxDay: 604, bMin: 20, bMinTeks: '1 juz', haid: true, skala: { A: 0.5, Bp: 0.25, B: 0.25 }, skalaTeks: 'A ≥ 50% (±5 halaman/hari) · B+ ≥ 25% (±2,5 halaman/hari) · B ≥ 1 juz sebulan' },
   { id: 'puasa', rapor: 'puasa', name: 'Puasa Sunnah', detail: 'Puasa sunnah', target: 2, per: 'month', unit: 'hari', maxDay: 1, bMin: 1, bMinTeks: '1 kali' },
 ] as const;
 export type Activity = (typeof activities)[number];
@@ -43,7 +43,7 @@ export function monthMax(a: Activity, month: string, izin = 0) { return a.maxDay
 export function kategori(a: Activity, month: string, izin = 0, haid = 0) {
   const t = monthTarget(a, month, izin, haid);
   if (!t) return [];
-  const minA = Math.ceil(t * 0.9), minBp = Math.ceil(t * 0.8), minB = Math.min(Math.ceil(t * 0.7), batasB(a) ?? Infinity);
+  const { minA, minBp, minB } = ambang(a, t);
   return [
     { p: 'A', dari: minA, sampai: null as number | null, teks: `≥ ${minA}` },
     { p: 'B+', dari: minBp, sampai: minA - 1, teks: minBp < minA - 1 ? `${minBp}–${minA - 1}` : `${minBp}` },
@@ -53,13 +53,29 @@ export function kategori(a: Activity, month: string, izin = 0, haid = 0) {
 }
 /** Batas bawah predikat B yang dilonggarkan (jumlah pelaksanaan sebulan), mis. puasa sunnah 1 kali, tilawah 1 juz (20 halaman). */
 export function batasB(a: Activity): number | null { const v = (a as any).bMin; return typeof v === 'number' ? v : null; }
+/** Skala predikat khusus (proporsi target) — Qiyamul Lail & Tilawah; selain itu A 90% · B+ 80% · B 70%. */
+const skalaOf = (a: Activity) => ((a as any).skala as { A: number; Bp: number; B: number } | undefined) || { A: 0.9, Bp: 0.8, B: 0.7 };
+export const skalaTeks = (a: Activity): string => (a as any).skalaTeks || '';
+/** Batas bawah jumlah pelaksanaan tiap predikat (dibulatkan ke atas; B bisa dilonggarkan dengan bMin). */
+export function ambang(a: Activity, t: number) {
+  const s = skalaOf(a);
+  const minA = Math.max(1, Math.ceil(t * s.A)), minBp = Math.min(minA, Math.ceil(t * s.Bp)), minB = Math.min(minBp, Math.ceil(t * s.B), batasB(a) ?? Infinity);
+  return { minA, minBp, minB };
+}
 export function scoreOf(a: Activity, month: string, value: number | null | undefined, izin = 0, haid = 0) {
   const t = monthTarget(a, month, izin, haid);
   if (value == null || !t) return null;
-  const s = Math.round((Math.min(value, t) / t) * 10000) / 100;
-  // Sudah mencapai batas B yang dilonggarkan → paling rendah nilai B (70).
-  const bm = batasB(a);
-  return bm != null && value >= bm && s < 70 ? 70 : s;
+  const v = Math.min(value, t), r2 = (x: number) => Math.round(x * 100) / 100;
+  // Ibadah dengan skala umum & tanpa pelonggaran: nilai = persentase capaian (seperti sebelumnya).
+  if (!(a as any).skala && batasB(a) == null) return r2((v / t) * 100);
+  // Skala khusus: nilai ditarik linier antar-ambang supaya predikat dari nilai sama dengan rincian kategori
+  // (B mulai 70, B+ 80, A 90, target penuh 100).
+  const { minA, minBp, minB } = ambang(a, t);
+  const seg = (x: number, x0: number, x1: number, y0: number, y1: number) => (x1 > x0 ? y0 + ((y1 - y0) * (x - x0)) / (x1 - x0) : y1);
+  if (v >= minA) return r2(seg(v, minA, t, 90, 100));
+  if (v >= minBp) return r2(seg(v, minBp, minA, 80, 90));
+  if (v >= minB) return r2(seg(v, minB, minBp, 70, 80));
+  return r2(minB > 0 ? (70 * v) / minB : 0);
 }
 export function validateMonth(input: any, asOf = todayWIB()) {
   const month = String(input?.month || '');

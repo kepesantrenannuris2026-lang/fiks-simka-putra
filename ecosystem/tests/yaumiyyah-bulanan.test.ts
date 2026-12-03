@@ -13,7 +13,8 @@ test('target bulanan sesuai jumlah hari: berjamaah 5×hari, tahajjud 2×4 pekan'
 });
 test('rincian kategori A/B+/B/C sesuai skala rapor', () => {
   assert.deepEqual(kategori(A('jamaah'), '2026-11').map((k) => k.p + ' ' + k.teks), ['A ≥ 135', 'B+ 120–134', 'B 105–119', 'C ≤ 104']);
-  assert.deepEqual(kategori(A('qiyam'), '2026-11').map((k) => k.p + ' ' + k.teks), ['A ≥ 8', 'B+ 7', 'B 6', 'C ≤ 5']);
+  assert.deepEqual(kategori(A('qiyam'), '2026-11').map((k) => k.p + ' ' + k.teks), ['A ≥ 7', 'B+ 5–6', 'B 4', 'C ≤ 3']);
+  assert.equal(grade(scoreOf(A('qiyam'), '2026-11', 4)), 'B'); assert.equal(grade(scoreOf(A('qiyam'), '2026-11', 3)), 'C'); assert.equal(grade(scoreOf(A('qiyam'), '2026-11', 7)), 'A'); assert.equal(scoreOf(A('qiyam'), '2026-11', 8), 100);
   for (const [n, g] of [[90, 'A'], [89.99, 'B+'], [80, 'B+'], [79.99, 'B'], [70, 'B'], [69.99, 'C']] as const) assert.equal(grade(n), g);
   assert.equal(grade(scoreOf(A('jamaah'), '2026-11', 135)), 'A'); assert.equal(grade(scoreOf(A('jamaah'), '2026-11', 134)), 'B+');
 });
@@ -37,8 +38,8 @@ test('konversi harian → bulanan mempertahankan capaian', () => {
 test('batas B dilonggarkan: puasa 1 kali, tilawah 1 juz (20 halaman)', () => {
   assert.deepEqual(kategori(A('puasa'), '2026-12').map((k) => k.p + ' ' + k.teks), ['A ≥ 2', 'B 1', 'C ≤ 0']);
   assert.equal(grade(scoreOf(A('puasa'), '2026-12', 1)), 'B'); assert.equal(grade(scoreOf(A('puasa'), '2026-12', 0)), 'C'); assert.equal(grade(scoreOf(A('puasa'), '2026-12', 2)), 'A');
-  assert.deepEqual(kategori(A('quran'), '2026-12').map((k) => k.p + ' ' + k.teks), ['A ≥ 279', 'B+ 248–278', 'B 20–247', 'C ≤ 19']);
-  assert.equal(grade(scoreOf(A('quran'), '2026-12', 52)), 'B'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 19)), 'C'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 250)), 'B+');
+  assert.deepEqual(kategori(A('quran'), '2026-12').map((k) => k.p + ' ' + k.teks), ['A ≥ 155', 'B+ 78–154', 'B 20–77', 'C ≤ 19']);
+  assert.equal(grade(scoreOf(A('quran'), '2026-12', 52)), 'B'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 19)), 'C'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 100)), 'B+'); assert.equal(grade(scoreOf(A('quran'), '2026-12', 160)), 'A');
 });
 test('haid mengurangi target shalat, dzikir ba\'da shalat, dan tilawah saja', () => {
   // Desember 31 hari, haid 7 → 24 hari: berjamaah 120, qiyam 2×3 pekan = 6, tilawah 240; ma'tsurat & puasa tetap.

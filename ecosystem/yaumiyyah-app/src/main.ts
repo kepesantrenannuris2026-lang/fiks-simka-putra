@@ -1,6 +1,6 @@
 // Mutabaah Yaumiyyah — 8 ibadah sesuai aspek Ibadah Rapor Pesantren, diisi PER BULAN (jumlah pelaksanaan sebulan).
 // Data di yaumiyyah.bulanan; isian harian lama sudah dikonversi. Target & rincian predikat dihitung otomatis per bulan.
-import { activities, monthlyReport, semesterReport, semesterMonths, todayWIB, MonthEntry, monthTarget, monthMax, kategori, scoreOf, grade, hadir, daysInMonth, targetLabel, SKALA, gugurHaid } from '../../../src/yaumiyyah/model';
+import { activities, monthlyReport, semesterReport, semesterMonths, todayWIB, MonthEntry, monthTarget, monthMax, kategori, scoreOf, grade, hadir, daysInMonth, targetLabel, SKALA, gugurHaid, skalaTeks } from '../../../src/yaumiyyah/model';
 import { shell, $, $$, esc, icon, I, toast, apiOf, token, needLogin, loading, empty, sessionEnded, unitLabel } from '../../shared/ui';
 import { APP, navGabungan, bottomOf, bersama, segmen, jembatan } from './nav';
 
@@ -69,7 +69,7 @@ function heroScore() {
 function rincianTabel(month: string, izin: number, haid = 0) {
   return `<div class="ns-table-wrap"><table class="ns-table yw-rinci"><thead><tr><th>Ibadah</th><th>Target</th>${SKALA.map((k) => `<th><span class="ns-pill ${predClass(k.p)}">${k.p}</span></th>`).join('')}</tr></thead><tbody>
     ${activities.map((a) => { const ks = kategori(a, month, izin, haid); const t = monthTarget(a, month, izin, haid); return `<tr><td><b>${esc(a.name)}</b><small>${esc(targetLabel(a))}</small></td><td class="tabular">${t || '–'} ${esc(a.unit)}</td>${SKALA.map((k) => `<td class="tabular">${esc(ks.find((x) => x.p === k.p)?.teks || '–')}</td>`).join('')}</tr>`; }).join('')}
-  </tbody></table></div><p class="ns-muted" style="font-size:12.5px">Predikat dari persentase capaian target bulan ini: A ≥ 90% · B+ 80–89% · B 70–79% · C &lt; 70% (skala Rapor Pesantren). Target = harian × ${hadir(month, izin)} hari di pondok; pekanan × ${Math.floor(hadir(month, izin) / 7)} pekan; puasa sunnah per bulan.${haid ? ` Hari haid (${haid}) mengurangi hari untuk shalat, dzikir ba'da shalat, dan tilawah.` : ''}</p>`;
+  </tbody></table></div><p class="ns-muted" style="font-size:12.5px">Predikat dari persentase capaian target bulan ini: umumnya A ≥ 90% · B+ 80–89% · B 70–79% · C &lt; 70% (skala Rapor Pesantren). ${activities.filter((x) => skalaTeks(x)).map((x) => `${esc(x.name)}: ${esc(skalaTeks(x))}.`).join(' ')} Puasa Sunnah: 1 kali sebulan = B. Target = harian × ${hadir(month, izin)} hari di pondok; pekanan × ${Math.floor(hadir(month, izin) / 7)} pekan; puasa sunnah per bulan.${haid ? ` Hari haid (${haid}) mengurangi hari untuk shalat, dzikir ba'da shalat, dan tilawah.` : ''}</p>`;
 }
 function isian() {
   const d = st.draft || fresh(st.month), m = st.month, izin = d.izin || 0, ak = akhwat(), haid = ak ? d.haid || 0 : 0;
@@ -77,7 +77,7 @@ function isian() {
     const v = d.values[a.id], t = monthTarget(a, m, izin, haid), sc = scoreOf(a, m, v, izin, haid), p = grade(sc), ks = kategori(a, m, izin, haid);
     return `<article class="yw-act"><header><span class="yw-no">${i + 1}</span><div><b>${esc(a.name)}</b><small>${esc(a.detail)} · ${esc(targetLabel(a))}</small></div><span class="ns-pill ${predClass(p)}" title="Nilai ${fmt(sc)}">${sc == null ? '–' : p}</span></header>
       <div class="yw-row"><div class="yw-step"><button type="button" data-step="${a.id}" data-d="-1" aria-label="Kurangi">−</button><input inputmode="numeric" data-val="${a.id}" value="${v ?? ''}" placeholder="–" aria-label="${esc(a.name)} sebulan"><button type="button" data-step="${a.id}" data-d="1" aria-label="Tambah">+</button></div>
-        <span class="yw-tgt">dari target <b>${t}</b> ${esc(a.unit)}${sc != null ? ` · ${fmt(sc, 0)}%` : ''}${haid && gugurHaid(a) ? `<small>tanpa ${haid} hari haid</small>` : ''}</span></div>
+        <span class="yw-tgt">dari target <b>${t}</b> ${esc(a.unit)}${sc != null && t ? ` · ${Math.round((Math.min(v ?? 0, t) / t) * 100)}%` : ''}${haid && gugurHaid(a) ? `<small>tanpa ${haid} hari haid</small>` : ''}</span></div>
       <div class="yw-kat">${ks.map((k) => `<span class="${p === k.p && sc != null ? 'on ' : ''}${predClass(k.p)}"><b>${k.p}</b> ${esc(k.teks)}</span>`).join('')}</div></article>`;
   }).join('');
   const r = monthlyReport(m, d);
