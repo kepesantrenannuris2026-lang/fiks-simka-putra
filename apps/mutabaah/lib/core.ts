@@ -1374,7 +1374,10 @@ async function halaqahMilik(u: User) {
   const all = await daftarHalaqah();
   if (isPimpinan(u)) return all;
   const my = norm(u.musyrif_master || u.nama);
-  return all.filter((h: any) => norm(h.musyrif) === my);
+  // Halaqah yang santrinya bercampur musyrif (data impor) tetap terlihat oleh tiap musyrif yang punya santri di dalamnya,
+  // tidak hanya oleh musyrif "max()" dari daftarHalaqah.
+  const punya = new Set((await q("SELECT DISTINCT halaqah_key, musyrif FROM santri WHERE aktif")).filter((r: any) => norm(r.musyrif) === my).map((r: any) => r.halaqah_key));
+  return all.filter((h: any) => norm(h.musyrif) === my || punya.has(h.key));
 }
 /** Pastikan riwayat keanggotaan bulan ini sudah lengkap sebelum diubah satu per satu. */
 async function pastikanHistoriBulanIni(run: any) {
