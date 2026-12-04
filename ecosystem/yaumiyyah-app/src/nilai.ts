@@ -30,28 +30,93 @@ function buatNilai(cfg: Cfg) {
     return `<div class="yk-periode"><label class="ns-field"><span>Tahun ajaran</span><select data-yk="ta">${ys.map((t) => `<option ${t === st.ta ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="ns-field"><span>Semester</span><select data-yk="sem"><option value="1" ${st.sem === 1 ? 'selected' : ''}>1 (ganjil)</option><option value="2" ${st.sem === 2 ? 'selected' : ''}>2 (genap)</option></select></label></div>`;
   }
+  // ---- Pengelompokan per jenjang (unit · putra/putri · kelas) dengan progres per kajian (4 Des 2026) ----
+  const jenjangKey = (k: any) => `${k.lingkungan}|${k.unit}|${k.tingkat}`;
+  const jenjangLabel = (k: any) => `${k.unit} ${k.lingkungan === 'PUTRA' ? 'Putra' : 'Putri'} · Kelas ${k.tingkat}`;
+  const isiSet = (x: any) => new Set<string>(x[cfg.grup + '_isi'] || []);
+  const butir = (x: any) => itemsFor(cfg.grup, x, st.kur);
+  const belumDari = (x: any) => { const isi = isiSet(x); return butir(x).filter((it) => !isi.has(it.k)); };
+  type Stat = { n: number; lengkap: number; belum: number; kosong: number; per: Map<string, { it: Item; wajib: number; belum: number }> };
+  const statBaru = (): Stat => ({ n: 0, lengkap: 0, belum: 0, kosong: 0, per: new Map() });
+  function tambah(t: Stat, x: any) {
+    const items = butir(x); if (!items.length) return;
+    const isi = isiSet(x); const bel = items.filter((it) => !isi.has(it.k));
+    t.n++; if (bel.length) t.belum++; else t.lengkap++; if (bel.length === items.length) t.kosong++;
+    for (const it of items) { const e = t.per.get(it.k) || { it, wajib: 0, belum: 0 }; e.wajib++; if (!isi.has(it.k)) e.belum++; t.per.set(it.k, e); }
+  }
+  // Statistik dihitung dari daftar santri (st.santri) — ikut diperbarui setiap simpan.
+  function statistik() {
+    const perKamar = new Map<string, Stat>(), perJenjang = new Map<string, Stat>(), semua = statBaru();
+    const kamarById = new Map(st.kamars.map((k: any) => [k.id, k]));
+    for (const x of st.santri) {
+      const k: any = kamarById.get(x.kamar_id); if (!k) continue;
+      const sk = perKamar.get(k.id) || statBaru(); tambah(sk, x); perKamar.set(k.id, sk);
+      const kj = jenjangKey(k); const sj = perJenjang.get(kj) || statBaru(); tambah(sj, x); perJenjang.set(kj, sj);
+      tambah(semua, x);
+    }
+    return { perKamar, perJenjang, semua };
+  }
+  // Kelompok jenjang berurutan; jenjang yang memuat kamar ampuan didahulukan.
+  function kelompok() {
+    const m = new Map<string, { key: string; label: string; ampu: boolean; kamars: any[] }>();
+    for (const k of st.kamars) { const key = jenjangKey(k); const g = m.get(key) || { key, label: jenjangLabel(k), ampu: false, kamars: [] }; g.kamars.push(k); g.ampu ||= !!k.ampu; m.set(key, g); }
+    const gs = [...m.values()];
+    return [...gs.filter((g) => g.ampu), ...gs.filter((g) => !g.ampu)];
+  }
+  const belumTeks = (t?: Stat) => !t || !t.n ? 'tidak dinilai' : t.belum ? `belum ${t.belum}` : 'lengkap ✓';
   function pilihKamar() {
-    const opt = (k: any) => `<option value="${esc(k.id)}" ${k.id === st.kamarId ? 'selected' : ''}>${esc(k.nama)} · ${esc(k.unit)} ${k.lingkungan === 'PUTRA' ? 'Putra' : 'Putri'} ${esc(k.tingkat)} · ${k[cfg.grup + '_terisi'] ?? 0}/${k.jumlah}</option>`;
-    const ampu = st.kamars.filter((k: any) => k.ampu), lain = st.kamars.filter((k: any) => !k.ampu);
-    const grup = ampu.length && lain.length ? `<optgroup label="Kamar ampuan Anda">${ampu.map(opt).join('')}</optgroup><optgroup label="Kamar lain di unit">${lain.map(opt).join('')}</optgroup>` : st.kamars.map(opt).join('');
+    const S = statistik();
+    const opt = (k: any) => { const t = S.perKamar.get(k.id); return `<option value="${esc(k.id)}" ${k.id === st.kamarId ? 'selected' : ''}>${esc(k.nama)}${k.ampu ? ' (ampuan)' : ''} · ${t ? `${t.lengkap}/${t.n} lengkap · ${belumTeks(t)}` : `${k.jumlah} santri`}</option>`; };
+    const grup = kelompok().map((g) => `<optgroup label="${esc(g.label)} — ${esc(belumTeks(S.perJenjang.get(g.key)))}">${g.kamars.map(opt).join('')}</optgroup>`).join('');
     return `<label class="ns-field yk-kamar"><span>Kamar</span><select data-yk="kamar"><option value="">Pilih kamar…</option>${grup}</select></label>
       <label class="ns-field yk-cari"><span>Cari nama santri</span><span class="yk-cari-box">${icon(I.search, 16)}<input type="search" data-yk="cari" placeholder="Ketik nama santri…" value="${esc(st.cari)}" autocomplete="off" enterkeyhint="search"></span></label>
       <div class="yk-hasil" id="yk-hasil-${cfg.grup}" aria-live="polite">${hasil()}</div>`;
   }
-  // Pencarian nama: baris di kamar aktif disaring; santri yang cocok di kamar lain tampil sebagai pintasan pindah kamar.
+  const meter = (t: Stat) => { const p = t.n ? Math.round((t.lengkap / t.n) * 100) : 0; return `<span class="yk-meter${p === 100 ? ' penuh' : ''}" aria-hidden="true"><i style="width:${p}%"></i></span>`; };
+  const perKajian = (t: Stat) => [...t.per.values()].map((e) => `<span class="yk-kj${e.belum ? '' : ' ok'}" title="${esc(e.it.id)}: ${e.wajib - e.belum}/${e.wajib} terisi"><span>${esc(e.it.id)}</span><b>${e.belum ? `${e.belum} belum` : '✓'}</b></span>`).join('');
+  // Panel progres: per jenjang → per kajian (berapa santri belum dinilai) → per kamar (tombol buka).
+  function progres() {
+    const S = statistik(); if (!S.semua.n) return '';
+    const blok = kelompok().map((g) => {
+      const t = S.perJenjang.get(g.key); if (!t || !t.n) return '';
+      const kamars = g.kamars.map((k) => { const tk = S.perKamar.get(k.id); if (!tk || !tk.n) return ''; return `<button type="button" class="yk-km${k.id === st.kamarId ? ' on' : ''}${tk.belum ? '' : ' ok'}" data-yk="ke" data-kamar="${esc(k.id)}"><b>${esc(k.nama)}${k.ampu ? ' <em>ampuan</em>' : ''}</b><small>${tk.lengkap}/${tk.n} lengkap · ${belumTeks(tk)}</small>${meter(tk)}</button>`; }).join('');
+      return `<section class="yk-jj"><header><h3>${esc(g.label)}</h3><span class="yk-jj-n${t.belum ? '' : ' ok'}">${t.belum ? `${t.belum} dari ${t.n} santri belum lengkap` : `${t.n} santri lengkap ✓`}</span></header>${meter(t)}
+        <div class="yk-kjs" aria-label="Per kajian">${perKajian(t)}</div><div class="yk-kms">${kamars}</div></section>`;
+    }).join('');
+    const t = S.semua;
+    return `<details class="ns-card yk-prog" data-yk="prog"${st.progBuka ?? !st.kamarId ? ' open' : ''}><summary><span><b>Progres pengisian per jenjang</b><small>${t.belum ? `${t.belum} dari ${t.n} santri belum lengkap · ${t.kosong} belum diisi sama sekali` : `Semua ${t.n} santri sudah lengkap ✓`}</small></span>${icon(I.chart, 18)}</summary>${blok}</details>`;
+  }
+  // Pencarian nama: baris di kamar aktif disaring; hasil semua kamar dikelompokkan per jenjang → kamar, lengkap dengan kajian yang belum.
   const norm = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').trim();
   const cocok = (nama: string) => !st.cari.trim() || norm(nama).includes(norm(st.cari));
   function hasil() {
     const qq = norm(st.cari); if (qq.length < 2) return '';
-    const kamarNm = new Map(st.kamars.map((k: any) => [k.id, k]));
-    const lain = st.santri.filter((x: any) => x.kamar_id !== st.kamarId && kamarNm.has(x.kamar_id) && norm(x.nama).includes(qq));
+    const kamarById = new Map(st.kamars.map((k: any) => [k.id, k]));
+    const semua = st.santri.filter((x: any) => kamarById.has(x.kamar_id) && norm(x.nama).includes(qq));
+    if (!semua.length) return '<p class="yk-hasil-ket">Nama tidak ditemukan di kamar yang dapat Anda akses.</p>';
+    const MAKS = 30; const tampil = semua.slice(0, MAKS);
+    const urutJ = kelompok().map((g) => g.key);
+    const perJ = new Map<string, Map<string, any[]>>();
+    for (const x of tampil) { const k: any = kamarById.get(x.kamar_id); const j = jenjangKey(k); const mj = perJ.get(j) || new Map(); (mj.get(k.id) || mj.set(k.id, []).get(k.id)).push(x); perJ.set(j, mj); }
     const diSini = st.kamarId ? st.students.filter((x: any) => cocok(x.nama)).length : 0;
-    const head = st.kamarId ? `<p class="yk-hasil-ket">${diSini ? `${diSini} santri cocok di kamar ini.` : 'Tidak ada yang cocok di kamar ini.'}${lain.length ? ' Di kamar lain:' : ''}</p>` : lain.length ? '' : '<p class="yk-hasil-ket">Nama tidak ditemukan di kamar yang dapat Anda akses.</p>';
-    return head + (lain.length ? `<div class="yk-hasil-list">${lain.slice(0, 8).map((x: any) => { const k: any = kamarNm.get(x.kamar_id); return `<button type="button" class="yk-hasil-btn" data-yk="ke" data-kamar="${esc(x.kamar_id)}"><b>${esc(x.nama)}</b><small>${esc(k.nama)} · ${esc(k.unit)} ${esc(k.tingkat)}</small></button>`; }).join('')}${lain.length > 8 ? `<p class="yk-hasil-ket">+${lain.length - 8} lainnya — ketik nama lebih lengkap.</p>` : ''}</div>` : '');
+    const head = `<p class="yk-hasil-ket">${semua.length} santri cocok${st.kamarId ? ` · ${diSini} di kamar ini (tabel disaring)` : ''}.</p>`;
+    const isi = urutJ.filter((j) => perJ.has(j)).map((j) => {
+      const mj = perJ.get(j)!; const k0: any = kamarById.get([...mj.keys()][0]);
+      return `<div class="yk-hj"><h4>${esc(jenjangLabel(k0))}</h4>${[...mj.entries()].map(([kid, xs]) => { const k: any = kamarById.get(kid); return `<div class="yk-hk"><p>Kamar ${esc(k.nama)}${kid === st.kamarId ? ' · <b>kamar ini</b>' : ''}</p>${xs.map((x: any) => {
+        const items = butir(x), bel = belumDari(x);
+        const ket = !items.length ? 'tidak dinilai' : bel.length ? `belum: ${bel.map((it) => it.id).join(', ')}` : 'lengkap ✓';
+        return `<button type="button" class="yk-hasil-btn${bel.length ? '' : ' ok'}" data-yk="ke" data-kamar="${esc(kid)}"><b>${esc(x.nama)}</b><small>Kelas ${esc(x.tingkat || k.tingkat)} · ${esc(ket)}</small></button>`; }).join('')}</div>`; }).join('')}</div>`;
+    }).join('');
+    return head + `<div class="yk-hasil-list">${isi}</div>${semua.length > MAKS ? `<p class="yk-hasil-ket">+${semua.length - MAKS} lainnya — ketik nama lebih lengkap.</p>` : ''}`;
   }
   function saring() {
     for (const tr of $$<HTMLTableRowElement>('.yk-grid tbody tr')) tr.hidden = !cocok(tr.dataset.nama || '');
     const h = $('#yk-hasil-' + cfg.grup); if (h) h.innerHTML = hasil();
+  }
+  // Salin butir terisi dari tabel kamar aktif ke daftar santri agar progres & pencarian selalu mutakhir.
+  function sinkronIsi() {
+    const m = new Map(st.students.map((s: any) => [s.id, s]));
+    for (const x of st.santri) { const s: any = m.get(x.id); if (s) x[cfg.grup + '_isi'] = Object.keys(s.nilai || {}).filter((k) => s.nilai[k] != null); }
   }
   function kolom(): Item[] {
     const seen = new Map<string, Item>();
@@ -59,7 +124,7 @@ function buatNilai(cfg: Cfg) {
     return [...seen.values()];
   }
   function tabel() {
-    if (!st.kamarId) return empty('Pilih kamar', cfg.pilih);
+    if (!st.kamarId) return st.santri.length ? '' : empty('Pilih kamar', cfg.pilih);
     if (st.loading) return loading();
     if (!st.students.length) return empty('Belum ada santri di kamar ini.');
     const cols = kolom();
@@ -82,13 +147,19 @@ function buatNilai(cfg: Cfg) {
     if (!st.user) return st.err ? empty('Gagal memuat.', st.err, '<button class="ns-btn" data-yk="ulang">Coba lagi</button>') : loading();
     if (!st.kamars.length) return empty('Belum ada kamar.', 'Akun ini belum memegang kamar atau unit. Hubungi pimpinan untuk penugasan kamar.');
     return `<section class="ns-hero anim-rise"><div><p class="ns-eyebrow">Semester ${st.sem} · ${esc(st.ta)}</p><h2>${cfg.judul}</h2><p>${cfg.hero}</p></div></section>
-    <section class="ns-card yk-pilih">${periode()}${pilihKamar()}</section>${tabel()}`;
+    <section class="ns-card yk-pilih">${periode()}${pilihKamar()}</section>${progres()}${tabel()}`;
   }
   function saveBar() {
     let bar = $('#yk-save-' + cfg.grup);
     if (!mod.active || (!st.dirty.size && !st.saving && !st.simpanTerakhir)) { bar?.remove(); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'yk-save-' + cfg.grup; bar.className = 'yk-savebar'; bar.setAttribute('aria-live', 'polite'); document.body.append(bar); }
     bar.classList.toggle('dirty', !!st.dirty.size); bar.innerHTML = st.saving ? '<span>Menyimpan…</span>' : st.dirty.size ? `<span>${st.dirty.size} santri belum disimpan</span><button class="ns-btn primary" data-yk="simpan">Simpan</button>` : `<span>${icon(I.check, 16)} Nilai tersimpan</span>`;
+  }
+  // Perbarui panel progres & daftar kamar tanpa merender ulang tabel (fokus input tetap).
+  function segarkanRingkas() {
+    if (!mod.active) return;
+    const p = $('.yk-prog'); if (p) { const tmp = document.createElement('div'); tmp.innerHTML = progres(); const baru = tmp.firstElementChild; if (baru) { (baru as HTMLDetailsElement).open = (p as HTMLDetailsElement).open; p.replaceWith(baru); } }
+    const sel = $<HTMLSelectElement>('select[data-yk="kamar"]'); if (sel && document.activeElement !== sel) { const tmp = document.createElement('div'); tmp.innerHTML = pilihKamar(); const ns = tmp.querySelector('select'); if (ns) sel.innerHTML = ns.innerHTML; }
   }
   let timer = 0;
   function ubah(inp: HTMLInputElement) {
@@ -111,7 +182,7 @@ function buatNilai(cfg: Cfg) {
     try {
       for (let i = 0; i < batch.length; i += 60) await api(`yaum-${cfg.grup}-save`, { ta, sem, items: batch.slice(i, i + 60).map(([santri_id, kb]) => ({ santri_id, nilai: kb })) });
       st.simpanTerakhir = true; setTimeout(() => { st.simpanTerakhir = false; saveBar(); }, 2500);
-      const k = kamar(); if (k && ta === st.ta && sem === st.sem) k[cfg.grup + '_terisi'] = st.students.filter((s: any) => Object.keys(s.nilai || {}).length).length;
+      const k = kamar(); if (k && ta === st.ta && sem === st.sem) { k[cfg.grup + '_terisi'] = st.students.filter((s: any) => Object.keys(s.nilai || {}).length).length; sinkronIsi(); segarkanRingkas(); }
     } catch (e: any) {
       for (const [id, kb] of batch) st.dirty.set(id, { ...kb, ...(st.dirty.get(id) || {}) });
       if (e.status === 401) sessionEnded(); toast(e.message, 'err');
@@ -120,7 +191,7 @@ function buatNilai(cfg: Cfg) {
   async function muatKamar() {
     if (!st.kamarId) { st.students = []; render(); return; }
     st.loading = true; render();
-    try { st.students = (await api(`yaum-${cfg.grup}-load`, { ta: st.ta, sem: st.sem, kamar: st.kamarId })).students; }
+    try { st.students = (await api(`yaum-${cfg.grup}-load`, { ta: st.ta, sem: st.sem, kamar: st.kamarId })).students; sinkronIsi(); }
     catch (e: any) { st.students = []; toast(e.message, 'err'); if (e.status === 401) sessionEnded(); }
     finally { st.loading = false; render(); }
   }
@@ -147,6 +218,10 @@ function buatNilai(cfg: Cfg) {
     if (k === 'ta') { st.ta = (t as HTMLSelectElement).value; void gantiPeriode(); }
     if (k === 'sem') { st.sem = Number((t as HTMLSelectElement).value); void gantiPeriode(); }
   });
+  document.addEventListener('toggle', (e) => {
+    if (!mod.active) return;
+    const d = e.target as HTMLDetailsElement; if (d?.dataset?.yk === 'prog') st.progBuka = d.open;
+  }, true);
   document.addEventListener('input', (e) => {
     if (!mod.active) return;
     const t = e.target as HTMLInputElement; if (t.dataset?.yk !== 'cari') return;
@@ -156,7 +231,7 @@ function buatNilai(cfg: Cfg) {
     if (!mod.active) return;
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-yk]'); if (!b || b.tagName === 'SELECT') return;
     if (b.dataset.yk === 'simpan') void simpan();
-    if (b.dataset.yk === 'ke' && b.dataset.kamar) { const id = b.dataset.kamar; void simpan().then(() => { st.kamarId = id; try { sessionStorage.setItem('yk-kamar', id); } catch {} void muatKamar(); }); }
+    if (b.dataset.yk === 'ke' && b.dataset.kamar) { const id = b.dataset.kamar; st.progBuka = false; void simpan().then(() => { st.kamarId = id; try { sessionStorage.setItem('yk-kamar', id); } catch {} void muatKamar().then(() => $('.yk-wrap, .yk-note')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }); }
     if (b.dataset.yk === 'ulang') { st.err = ''; mod.started = false; void mod.show(cfg.view); }
   });
   // Enter/panah: pindah sel seperti lembar kerja.

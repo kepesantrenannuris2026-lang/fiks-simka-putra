@@ -164,11 +164,16 @@ async function kamarList(a: Actor, ta: string, sem: number) {
         GROUP BY k.id,w.nama ORDER BY k.lingkungan,array_position(ARRAY['SMP','SMA','MA'],k.unit),k.tingkat::int,k.urut`, [a.username, a.admin, ta, sem || 0, a.units, a.koordinator])).rows;
 }
 // Daftar nama santri di semua kamar yang dapat diakses (untuk pencarian nama lintas kamar di Yaumiyyah › Nilai).
-async function kamarNama(a: Actor) {
-  const args: unknown[] = [];
+// Ikut dikirim: butir nilai Kajian Kitab & Pidato yang SUDAH terisi per santri (periode aktif), untuk progres per jenjang/kajian.
+async function kamarNama(a: Actor, ta: string, sem: number) {
+  const args: unknown[] = [ta, sem];
   const scope = scopeSql(a, args);
-  return (await q(`SELECT s.id,s.nama,g.kamar_id FROM rapor_pesantren.anggota g JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id AND k.aktif
-        JOIN public.santri s ON s.id=g.santri_id AND s.aktif WHERE ${scope} ORDER BY s.nama`, args)).rows;
+  const kunci = (g: string) => `ARRAY(SELECT x FROM jsonb_object_keys(CASE WHEN jsonb_typeof(n.data->'${g}')='object' THEN n.data->'${g}' ELSE '{}'::jsonb END) x)`;
+  return (await q(`SELECT s.id,s.nama,s.unit,s.tingkat,g.kamar_id,${kunci('kitab')} AS kitab_isi,${kunci('pidato')} AS pidato_isi
+        FROM rapor_pesantren.anggota g JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id AND k.aktif
+        JOIN public.santri s ON s.id=g.santri_id AND s.aktif
+        LEFT JOIN rapor_pesantren.nilai n ON n.santri_id=s.id AND n.tahun_ajaran=$1 AND n.semester=$2
+        WHERE ${scope} ORDER BY s.nama`, args)).rows;
 }
 // Santri satu kamar beserta hak penuh per santri.
 async function kamarStudents(a: Actor, kamarId: string, ta: string, sem: number) {
@@ -432,7 +437,7 @@ async function handle(path: string, a: Actor, body: any) {
 async function nilaiUnit(grup: string, aksi: string, a: Actor, body: any) {
   const KUNCI = GRUP_UNIT[grup];
   const { ta, sem } = periodOf(body);
-  if (aksi === 'kamar') return { user: { username: a.username, nama: a.nama, admin: a.admin, koordinator: a.koordinator }, kamars: await kamarList(a, ta, sem), santri: await kamarNama(a), kurikulum: (await settings()).kurikulum || {} };
+  if (aksi === 'kamar') return { user: { username: a.username, nama: a.nama, admin: a.admin, koordinator: a.koordinator }, kamars: await kamarList(a, ta, sem), santri: await kamarNama(a, ta, sem), kurikulum: (await settings()).kurikulum || {} };
   if (aksi === 'load') {
     if (typeof body.kamar !== 'string' || body.kamar.length > 120) throw fail('Pilih kamar.');
     const students = await kamarStudents(a, body.kamar, ta, sem);

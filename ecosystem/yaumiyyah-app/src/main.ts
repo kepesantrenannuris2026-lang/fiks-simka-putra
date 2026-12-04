@@ -43,7 +43,9 @@ function comboShow(q: string) {
   combo.list = st.students.filter((x: any) => { const t = `${x.nama} ${x.kelas} ${unitLabel(x.unit)} ${x.unit} ${x.kamar || ''} ${x.halaqah || ''}`.toLowerCase(); return words.every((w) => t.includes(w)); });
   combo.hi = Math.max(0, combo.list.findIndex((x: any) => x.id === st.sid && !words.length));
   const shown = combo.list.slice(0, 60);
-  box.innerHTML = shown.length ? shown.map((x: any, i: number) => `<div role="option" id="yw-o${i}" data-sid="${esc(x.id)}" aria-selected="${x.id === st.sid}" class="${i === combo.hi ? 'hi' : ''}"><b>${esc(x.nama)}</b><small>${esc(x.kelas)} · ${esc(unitLabel(x.unit))}${x.kamar ? ' · ' + esc(x.kamar) : ''}</small></div>`).join('') + (combo.list.length > 60 ? `<p class="yw-opt-more">${combo.list.length - 60} santri lain, ketik nama untuk mempersempit.</p>` : '')
+  // Hasil dikelompokkan per jenjang (unit · kelas): judul kelompok muncul setiap kali jenjang berganti.
+  const jj = (x: any) => `${unitLabel(x.unit)} · Kelas ${x.kelas}`;
+  box.innerHTML = shown.length ? shown.map((x: any, i: number) => `${i === 0 || jj(shown[i - 1]) !== jj(x) ? `<p class="yw-opt-grp" role="presentation">${esc(jj(x))}</p>` : ''}<div role="option" id="yw-o${i}" data-sid="${esc(x.id)}" aria-selected="${x.id === st.sid}" class="${i === combo.hi ? 'hi' : ''}"><b>${esc(x.nama)}</b><small>${esc(x.kelas)} · ${esc(unitLabel(x.unit))}${x.kamar ? ' · ' + esc(x.kamar) : ''}</small></div>`).join('') + (combo.list.length > 60 ? `<p class="yw-opt-more">${combo.list.length - 60} santri lain, ketik nama untuk mempersempit.</p>` : '')
     : '<p class="yw-opt-more">Tidak ada santri yang cocok.</p>';
   box.hidden = false; inp.setAttribute('aria-expanded', 'true'); inp.setAttribute('aria-activedescendant', shown.length ? 'yw-o' + combo.hi : '');
   box.querySelector('.hi')?.scrollIntoView({ block: 'nearest' });
@@ -128,8 +130,12 @@ function kamarPick() {
   const ks = kamarList();
   if (!ks.length) return '';
   const opt = (k: any) => `<option value="${esc(k.id)}" ${k.id === st.kamarId ? 'selected' : ''}>${esc(k.nama)} · ${esc(unitLabel(k.unit))} ${esc(k.kelas)} · ${k.n} santri</option>`;
-  const a = ks.filter((k) => k.ampu), b = ks.filter((k) => !k.ampu);
-  return `<section class="ns-card yw-pick"><label class="ns-field">Kamar<select data-act="kamar" class="yw-in" style="width:100%">${a.length && b.length ? `<optgroup label="Kamar ampuan Anda">${a.map(opt).join('')}</optgroup><optgroup label="Kamar lain">${b.map(opt).join('')}</optgroup>` : ks.map(opt).join('')}</select></label>
+  // Dikelompokkan per jenjang (unit · kelas); jenjang yang memuat kamar ampuan di atas.
+  const g = new Map<string, { ampu: boolean; ks: any[] }>();
+  for (const k of ks) { const key = `${unitLabel(k.unit)} · Kelas ${k.kelas}`; const e = g.get(key) || { ampu: false, ks: [] }; e.ks.push(k); e.ampu ||= !!k.ampu; g.set(key, e); }
+  const grp = [...g.entries()].sort((x, y) => Number(y[1].ampu) - Number(x[1].ampu));
+  const opt2 = (k: any) => opt(k).replace(` · ${esc(unitLabel(k.unit))} ${esc(k.kelas)}`, k.ampu ? ' (ampuan)' : '');
+  return `<section class="ns-card yw-pick"><label class="ns-field">Kamar<select data-act="kamar" class="yw-in" style="width:100%">${grp.map(([lbl, e]) => `<optgroup label="${esc(lbl)}">${e.ks.map(opt2).join('')}</optgroup>`).join('')}</select></label>
     ${(() => { const k = ks.find((x) => x.id === st.kamarId); return k ? `<p class="ns-muted yw-who">Wali kamar: ${esc(k.wali || '–')}</p>` : ''; })()}</section>`;
 }
 function rekapKamar() {
