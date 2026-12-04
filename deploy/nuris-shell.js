@@ -654,7 +654,40 @@
 
   const LABEL = { t: 'Tahsin', z: 'Ziyadah', m: 'Murajaah' };
   let sp = null; // status pemilih yang terbuka
-  function spTutup() { document.querySelector('.nsp-root')?.remove(); document.documentElement.classList.remove('nsp-kunci'); sp = null; }
+  function spTutup() { ikutiLepas(); document.querySelector('.nsp-root')?.remove(); document.documentElement.classList.remove('nsp-kunci'); sp = null; }
+  /* ---------- Beta "Ikuti Bacaan" (4 Des 2026) ----------
+     Izin diputuskan server (fungsi ikuti-bacaan) dari sesi Mutabaah; shell tidak menyimpan atau menebak izin.
+     Akun yang ditolak hanya mendapat satu jawaban 401/403 per halaman (saat pertama membuka pemilih) dan tidak memuat modul apa pun. */
+  const IKUTI_API = `https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/${/^nuris-pratinjau-/.test(location.hostname) ? 'ikuti-bacaan-pratinjau' : 'ikuti-bacaan'}/`;
+  let ikuti = { token: '', tolak: false, janji: null, modul: null };
+  const ikutiAmbil = (jalur) => (window.__nspFetchAsli || window.fetch)(IKUTI_API + jalur, { method: 'POST', headers: { Authorization: 'Bearer ' + ujToken() } });
+  function ikutiSiapkan() {
+    const token = ujToken(); if (!token) return Promise.resolve(null);
+    if (ikuti.token !== token) ikuti = { token, tolak: false, janji: null, modul: null };
+    if (ikuti.tolak) return Promise.resolve(null);
+    return ikuti.janji ??= (async () => {
+      const r = await ikutiAmbil('modul');
+      if (r.status === 401 || r.status === 403) { ikuti.tolak = true; return null; }
+      if (!r.ok) throw new Error('modul');
+      const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+      try { ikuti.modul = await import(url); } finally { URL.revokeObjectURL(url); }
+      return ikuti.modul;
+    })().catch(() => { ikuti.janji = null; return null; });
+  }
+  function ikutiPasang(root) {
+    if (!sp || !['t', 'z', 'm'].includes(sp.mode)) return;
+    ikutiSiapkan().then((m) => {
+      if (!m || !sp || document.querySelector('.nsp-root') !== root) return;
+      m.pasang(root, {
+        SURAT, ambil: ikutiAmbil,
+        mode: () => (sp ? sp.mode : null),
+        halaman: (n, a) => (MUSHAF ? Math.floor(MUSHAF.mulai[idxAyat(n, a)] / 15) + 1 : null),
+        segsKini: () => (sp && sp.tab === 'surat' ? sp.segs : []),
+        terapkan: (segs) => { if (!sp) return; sp.tab = 'surat'; sp.lama = ''; sp.segs = segs; sp.pick = !segs.length; sp.rgMulai = 0; spRender(); },
+      });
+    });
+  }
+  function ikutiLepas() { try { ikuti.modul?.lepas(); } catch {} }
   function spCek(g, i) {
     const mx = SURAT[g.n - 1][1], m = akhirS(g), mx2 = SURAT[m - 1][1];
     if (!(g.a >= 1 && g.a <= mx)) return `Ayat awal harus 1–${mx}.`;
@@ -810,7 +843,7 @@
       <div class="nsp-body"></div>
       <footer class="nsp-foot"><div class="nsp-nilai" role="group" aria-label="Nilai ${judul}"><span>Nilai</span>${NILAI_H.map((h) => `<button type="button" data-nilai="${h}" class="h-${h === 'B+' ? 'bp' : h.toLowerCase()}">${h}</button>`).join('')}</div><div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
     document.body.append(root); document.documentElement.classList.add('nsp-kunci');
-    spRender();
+    spRender(); ikutiPasang(root);
   }
   // Tulis hasil ke kartu Setor: halaman & baris (stepper asli) + teks surat/juz (kolom asli di "Nilai, surat, dan catatan").
   function spTulis(kartu, mode, teks, hal, baris) {
