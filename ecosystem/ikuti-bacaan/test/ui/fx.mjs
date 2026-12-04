@@ -1,0 +1,6 @@
+export const fx = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><script src="/nuris-glass.js" defer></script></head><body><main>
+<div class="min-w-0 rounded-[var(--radius-card)] border" style="border:1px solid #ddd;padding:12px;margin:12px"><p class="font-bold">AHMAD ZAKI ALFARUQ</p>
+<div class="mt-3 grid">${['Tahsin','Ziyadah','Murajaah'].map(l=>`<div><p>${l}</p><div class="grid grid-cols-2 gap-1.5"><div><input aria-label="${l} halaman" value="0"><span>hal</span></div><div><input aria-label="${l} baris" value="0"><span>baris</span></div></div></div>`).join('')}</div>
+<button aria-expanded="false" id="tg">Nilai, surat, dan catatan</button><div id="coll"></div><pre id="st"></pre></div></main>
+<script>const st={};let open=false;document.getElementById('tg').onclick=()=>{open=!open;document.getElementById('tg').setAttribute('aria-expanded',open);document.getElementById('coll').innerHTML=open?'<div class="grid grid-cols-2"><input placeholder="Surat/ayat ziyadah, mis. Al-Mulk 1–15" value=""><input placeholder="Juz murajaah, mis. Juz 30" value=""></div>':'';};
+document.addEventListener('input',e=>{const k=e.target.getAttribute('aria-label')||e.target.placeholder.slice(0,5);st[k]=e.target.value;document.getElementById('st').textContent=JSON.stringify(st);});</script></body></html>`;
