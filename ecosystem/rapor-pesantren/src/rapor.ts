@@ -38,7 +38,7 @@ export const TAQDIR: Record<string, { ar: string; lat: string; id: string }> = {
   B: { ar: 'جَيِّدٌ', lat: 'Jayyid', id: 'Baik' },
   C: { ar: 'مَقْبُولٌ', lat: 'Maqbul', id: 'Cukup / perlu pembinaan' },
 };
-const taqdirTeks = (h: string) => (TAQDIR[h] ? `${TAQDIR[h].ar} · ${TAQDIR[h].lat}` : '');
+const taqdirTeks = (h: string) => (TAQDIR[h] ? TAQDIR[h].ar : '');
 export function keterangan(bagian: string, v: any, s: Santri, settings: any) {
   if (v == null || v === '') return '';
   const kkm = Number(settings?.umum?.kkm) || 75;
@@ -97,7 +97,7 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   <tr><td>Sekolah</td><td>: ${esc(sekolah)}</td><td>Semester</td><td>: ${c.sem === 1 ? 'Ganjil' : 'Genap'}</td></tr>
   <tr><td>Kamar Asrama</td><td>: ${esc(c.kamar?.nama || '-')}</td><td>Kelas</td><td>: ${esc(kamar.split(' / ')[0])}</td></tr></table>
   <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="rp-skala"><b>Taqdir <bdi class="rp-ar" lang="ar">التقدير</bdi>:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `<span class="rp-tq"><bdi class="rp-ar" lang="ar">${TAQDIR[h].ar}</bdi> ${TAQDIR[h].lat} <bdi dir="ltr">(${a ? `${angkaArab(a)}\u200E–\u200E${angkaArab(z)}` : `&lt; ${angkaArab(z)}`})</bdi></span>`).join(' · ')}. KKM <bdi dir="ltr">${angkaArab(esc(u.kkm || 75))}</bdi>.</p>
+  <p class="rp-skala"><b>Taqdir:</b> <bdi class="rp-ar rp-taqdir" dir="rtl" lang="ar">التقدير: ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} (${a ? `${angkaArab(a)}–${angkaArab(z)}` : `أقل من ${angkaArab(z)}`})`).join('، ')}</bdi>. KKM <bdi dir="ltr">${angkaArab(esc(u.kkm || 75))}</bdi>.</p>
   <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
   <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama">${esc(s.wali_nama || c.kamar?.wali_nama || '……………………………')}</p></div>
