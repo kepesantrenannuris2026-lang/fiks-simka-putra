@@ -29,15 +29,27 @@ export function jumlahAkhlak(data: any, aspek: string): { jumlah: number | null;
   return { jumlah: n.length === ind.length && ind.length ? n.reduce((a, b) => a + b, 0) : null, terisi: n.length, total: ind.length };
 }
 
+/** Angka Arab-Hindi (٠١٢٣٤٥٦٧٨٩) untuk nilai di rapor; koma desimal → ٫. */
+export const angkaArab = (x: any) => String(x).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]).replace(/,(?=[٠-٩])/g, '٫');
+/** Taqdir (predikat) berbahasa Arab — skala sama: 90–100 · 80–89 · 70–79 · < 70. */
+export const TAQDIR: Record<string, { ar: string; lat: string; id: string }> = {
+  A: { ar: 'مُمْتَاز', lat: 'Mumtaz', id: 'Sangat baik / Istimewa' },
+  'B+': { ar: 'جَيِّدٌ جِدًّا', lat: 'Jayyid Jiddan', id: 'Baik sekali' },
+  B: { ar: 'جَيِّدٌ', lat: 'Jayyid', id: 'Baik' },
+  C: { ar: 'مَقْبُولٌ', lat: 'Maqbul', id: 'Cukup / perlu pembinaan' },
+};
+const taqdirTeks = (h: string) => (TAQDIR[h] ? `${TAQDIR[h].ar} · ${TAQDIR[h].lat}` : '');
 export function keterangan(bagian: string, v: any, s: Santri, settings: any) {
   if (v == null || v === '') return '';
   const kkm = Number(settings?.umum?.kkm) || 75;
   if (bagian === 'hadis') {
     const target = Number(settings?.umum?.hadis_target?.[s.tingkat]) || 0;
-    return target ? (Number(v) >= target ? `Tuntas (target ${target})` : `Belum tuntas (target ${target})`) : '';
+    return target ? (Number(v) >= target ? `Tuntas (target ${angkaArab(target)})` : `Belum tuntas (target ${angkaArab(target)})`) : '';
   }
-  if (typeof v === 'number') return bagian === 'praktik' ? `${predikatAngka(v)} · ${makna[predikatAngka(v)] || ''}` : `${predikatAngka(v)} · ${v >= kkm ? 'Tuntas' : 'Belum tuntas'}`;
-  return makna[String(v)] || '';
+  // Nilai angka & predikat huruf: keterangan memakai taqdir Arab (Mumtaz · Jayyid Jiddan · Jayyid · Maqbul).
+  void kkm; void makna;
+  if (typeof v === 'number') return taqdirTeks(predikatAngka(v));
+  return taqdirTeks(String(v)) || makna[String(v)] || '';
 }
 
 export function kelengkapan(s: Santri, data: any, auto: any, kur: any) {
@@ -49,6 +61,8 @@ export function kelengkapan(s: Santri, data: any, auto: any, kur: any) {
   return { isi, total, pct: total ? Math.round((isi / total) * 100) : 0 };
 }
 
+/** Keterangan: bagian Arab ditandai lang/dir agar huruf tersambung & arah benar. */
+const ketHTML = (s: string) => esc(s).replace(/([\u0600-\u06FF][\u0600-\u06FF\u064B-\u0652\s]*[\u0600-\u06FF\u064B-\u0652])/g, '<bdi class="rp-ar" lang="ar" dir="rtl">$1</bdi>').replace(/\(target ([٠-٩]+)\)/g, '(target <bdi dir="ltr">$1</bdi>)');
 const fmt = (v: any) => (v == null || v === '' ? '' : typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ',')) : String(v));
 
 export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = false) {
@@ -58,8 +72,8 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   const kamar = `${s.tingkat}${c.kamar?.nama ? ' / ' + c.kamar.nama : ''}`;
   const cell = (b: string, k: string) => {
     const { v, auto: a } = nilaiButir(b, k, data, auto);
-    const text = b === 'hadis' ? (v == null ? '' : `${v} hadis`) : fmt(v);
-    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${esc(text) || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket">${esc(keterangan(b, v, s, c.settings))}</td>`;
+    const text = b === 'hadis' ? (v == null ? '' : `${angkaArab(v)} hadis`) : typeof v === 'number' ? angkaArab(fmt(v)) : fmt(v);
+    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${esc(text) || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket">${ketHTML(keterangan(b, v, s, c.settings))}</td>`;
   };
   let rows = '';
   for (const b of BAGIAN) {
@@ -83,7 +97,7 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   <tr><td>Sekolah</td><td>: ${esc(sekolah)}</td><td>Semester</td><td>: ${c.sem === 1 ? 'Ganjil' : 'Genap'}</td></tr>
   <tr><td>Kamar Asrama</td><td>: ${esc(c.kamar?.nama || '-')}</td><td>Kelas</td><td>: ${esc(kamar.split(' / ')[0])}</td></tr></table>
   <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="rp-skala"><b>Predikat:</b> A = Sangat baik (90–100) · B+ = Baik (80–89) · B = Cukup (70–79) · C = Perlu pembinaan (&lt;70). KKM ${esc(u.kkm || 75)}.</p>
+  <p class="rp-skala"><b>Taqdir <bdi class="rp-ar" lang="ar">التقدير</bdi>:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `<span class="rp-tq"><bdi class="rp-ar" lang="ar">${TAQDIR[h].ar}</bdi> ${TAQDIR[h].lat} <bdi dir="ltr">(${a ? `${angkaArab(a)}\u200E–\u200E${angkaArab(z)}` : `&lt; ${angkaArab(z)}`})</bdi></span>`).join(' · ')}. KKM <bdi dir="ltr">${angkaArab(esc(u.kkm || 75))}</bdi>.</p>
   <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
   <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama">${esc(s.wali_nama || c.kamar?.wali_nama || '……………………………')}</p></div>
