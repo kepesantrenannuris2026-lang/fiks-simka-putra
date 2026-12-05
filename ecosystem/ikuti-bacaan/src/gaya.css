@@ -1,0 +1,17 @@
+.nik{margin:0 16px 10px;padding:10px 12px;border-radius:14px;background:#e9f6f1;border:1px solid #cfe8dd;color:#0a4f2e;font-size:13px}
+.nik-baris{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.nik button{font:inherit;cursor:pointer;border-radius:10px;min-height:38px;padding:0 12px;font-weight:700}
+.nik-mulai{display:inline-flex;align-items:center;gap:6px;background:#0b6b45;color:#fff;border:0}
+.nik-uji{background:#fff;color:#0a4f2e;border:1px solid #b9dccb}
+.nik-henti{margin-left:auto;background:#fff;color:#9a2c1f;border:1px solid #f0c4bd}
+.nik-ket{margin:6px 0 0;font-size:11.5px;color:#4b6b5b}
+.nik-galat{margin:6px 0 0;font-size:12.5px;font-weight:600;color:#9a2c1f}
+.nik-judul{margin:0 0 4px;font-weight:800}.nik-judul.ok{color:#0b6b45}.nik-judul.warn{color:#8a4a12}
+.nik-dengar{display:flex;align-items:center;gap:10px}.nik-dengar>div{display:flex;flex-direction:column;min-width:0}
+.nik-ayat{font-size:16px}.nik-cari{font-size:14px;color:#4b6b5b}.nik-dengar small{font-size:11.5px;color:#4b6b5b}.nik-ragu{color:#8a4a12!important}
+.nik-rec{flex:none;width:10px;height:10px;border-radius:50%;background:#d93a2b;animation:nik-k 1.2s infinite}
+.nik-level{display:block;height:4px;margin-top:8px;border-radius:99px;background:#cfe8dd;overflow:hidden}.nik-level i{display:block;height:100%;background:#0b6b45;transition:width .1s}
+.nik-usulan{margin:0 0 8px;padding-left:18px}.nik-usulan li{margin:2px 0;font-weight:700}
+.nik-putar{width:14px;height:14px;border:2px solid #b9dccb;border-top-color:#0b6b45;border-radius:50%;animation:nik-p .8s linear infinite}
+@keyframes nik-k{50%{opacity:.35}}@keyframes nik-p{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.nik-rec,.nik-putar{animation:none}}
