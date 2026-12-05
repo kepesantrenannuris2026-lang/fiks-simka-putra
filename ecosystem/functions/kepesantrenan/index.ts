@@ -2,7 +2,8 @@ import {yaumiyyah} from './yaumiyyah.ts';
 import {campusActor} from './campusScope.ts';
 import pg from 'npm:pg@8.13.1';
 import { buildWhere, checkPermission, normalizeWrite, tables } from './policy.ts';
-const MUT_API='https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api';
+// Proyek yang sama dengan fungsi ini (produksi atau DEMO tamu): SUPABASE_URL disediakan otomatis oleh Supabase.
+const MUT_API=(Deno.env.get('SUPABASE_URL')||'https://yvcqcgbzdsrjkskvcmqq.supabase.co')+'/functions/v1/api';
 const origins=['https://kepesantrenan-nuris.kepesantrenannuris.workers.dev','https://kepesantrenannuris.netlify.app','https://mutabaahtahfidznurista.netlify.app','http://localhost:4173','http://localhost:3400'];
 const direct=new URL(Deno.env.get('SUPABASE_DB_URL')!);
 const ref=direct.hostname.replace(/^db\./,'').split('.')[0];
