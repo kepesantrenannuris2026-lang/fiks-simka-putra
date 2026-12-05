@@ -38,13 +38,23 @@ export const TAQDIR: Record<string, { ar: string; lat: string; id: string }> = {
   B: { ar: 'جَيِّدٌ', lat: 'Jayyid', id: 'Baik' },
   C: { ar: 'مَقْبُولٌ', lat: 'Maqbul', id: 'Cukup / perlu pembinaan' },
 };
+/** Jumlah hadis dalam bahasa Arab dengan bentuk ma'dud yang sesuai: ١ حديث, ٢ حديثان, 3–10 أحاديث, 11–99 حديثًا, 100+ حديث. */
+export function hadisAr(n: number | string) {
+  const x = Math.round(Number(n)); const a = angkaArab(x); const r = x % 100;
+  if (x === 1) return `${a} حَدِيثٌ`;
+  if (x === 2) return `${a} حَدِيثَانِ`;
+  if (x >= 3 && x <= 10) return `${a} أَحَادِيثَ`;
+  if (r >= 11 && r <= 99) return `${a} حَدِيثًا`;
+  return `${a} حَدِيثٍ`;
+}
 const taqdirTeks = (h: string) => (TAQDIR[h] ? TAQDIR[h].ar : '');
 export function keterangan(bagian: string, v: any, s: Santri, settings: any) {
   if (v == null || v === '') return '';
   const kkm = Number(settings?.umum?.kkm) || 75;
   if (bagian === 'hadis') {
     const target = Number(settings?.umum?.hadis_target?.[s.tingkat]) || 0;
-    return target ? (Number(v) >= target ? `Tuntas (target ${angkaArab(target)})` : `Belum tuntas (target ${angkaArab(target)})`) : '';
+    // Keterangan hadis berbahasa Arab: tamm / lam yatimm beserta target hafalan.
+    return target ? `${Number(v) >= target ? 'تَامٌّ' : 'لَمْ يَتِمَّ'} (الهَدَفُ ${hadisAr(target)})` : '';
   }
   // Nilai angka & predikat huruf: keterangan memakai taqdir Arab (Mumtaz · Jayyid Jiddan · Jayyid · Maqbul).
   void kkm; void makna;
@@ -62,7 +72,7 @@ export function kelengkapan(s: Santri, data: any, auto: any, kur: any) {
 }
 
 /** Keterangan: bagian Arab ditandai lang/dir agar huruf tersambung & arah benar. */
-const ketHTML = (s: string) => esc(s).replace(/([\u0600-\u06FF][\u0600-\u06FF\u064B-\u0652\s]*[\u0600-\u06FF\u064B-\u0652])/g, '<bdi class="rp-ar" lang="ar" dir="rtl">$1</bdi>').replace(/\(target ([٠-٩]+)\)/g, '(target <bdi dir="ltr">$1</bdi>)');
+const ketHTML = (s: string) => !/[A-Za-z]/.test(s) && /[\u0600-\u06FF]/.test(s) ? `<bdi class="rp-ar" lang="ar" dir="rtl">${esc(s)}</bdi>` : esc(s).replace(/([\u0600-\u06FF][\u0600-\u06FF\u064B-\u0652\s]*[\u0600-\u06FF\u064B-\u0652])/g, '<bdi class="rp-ar" lang="ar" dir="rtl">$1</bdi>').replace(/\(target ([٠-٩]+)\)/g, '(target <bdi dir="ltr">$1</bdi>)');
 const fmt = (v: any) => (v == null || v === '' ? '' : typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ',')) : String(v));
 
 export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = false) {
@@ -72,8 +82,9 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   const kamar = `${s.tingkat}${c.kamar?.nama ? ' / ' + c.kamar.nama : ''}`;
   const cell = (b: string, k: string) => {
     const { v, auto: a } = nilaiButir(b, k, data, auto);
-    const text = b === 'hadis' ? (v == null ? '' : `${angkaArab(v)} hadis`) : typeof v === 'number' ? angkaArab(fmt(v)) : fmt(v);
-    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${esc(text) || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket">${ketHTML(keterangan(b, v, s, c.settings))}</td>`;
+    const text = b === 'hadis' ? (v == null ? '' : hadisAr(v)) : typeof v === 'number' ? angkaArab(fmt(v)) : fmt(v);
+    const isi = text && b === 'hadis' ? `<bdi class="rp-ar" lang="ar" dir="rtl">${esc(text)}</bdi>` : esc(text);
+    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${isi || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket">${ketHTML(keterangan(b, v, s, c.settings))}</td>`;
   };
   let rows = '';
   for (const b of BAGIAN) {
