@@ -1,5 +1,5 @@
 // Supabase Edge Function — Ikuti Bacaan (beta), khusus akun yang diizinkan.
-// Izin DIPUTUSKAN DI SERVER dari sesi Mutabaah (public.sesi → public.akun.username, kunci utama akun yang tidak pernah
+// Izin DIPUTUSKAN DI SERVER (sesi sah + akun aktif + saklar) dari sesi Mutabaah (public.sesi → public.akun.username, kunci utama akun yang tidak pernah
 // diganti). Nama tampilan, peran admin, localStorage, atau tombol di frontend tidak pernah dipakai sebagai izin.
 // Rute (semua POST, Authorization: Bearer <token sesi Mutabaah>):
 //   /modul  → modul antarmuka beta (JS)      /mesin → mesin Tilawa Lite + pelacak (JS)      /sampel → WAV uji 5,9 dtk
@@ -8,7 +8,9 @@
 import pg from 'npm:pg@8.13.1';
 import { UI, MESIN, SAMPEL_B64 } from './modul-teks.ts';
 
-/** username akun Mutabaah yang boleh memakai beta. Dicocokkan 4 Des 2026: satu-satunya akun "Ust. Muhyiddin Syarif, S.E". */
+/** Sejak 5 Des 2026 beta dibuka untuk SEMUA akun Mutabaah yang aktif (permintaan pimpinan).
+ *  Untuk kembali membatasi: isi IZIN dengan username (mis. 'muhyiddin.syarif') dan set IZIN_SEMUA = false. */
+const IZIN_SEMUA = true;
 const IZIN = new Set(['muhyiddin.syarif']);
 let PRATINJAU = false;
 const origins = ['https://kepesantrenan-nuris.kepesantrenannuris.workers.dev', 'https://kepesantrenannuris.netlify.app', 'https://nuris-pratinjau-ikuti-bacaan.kepesantrenannuris.workers.dev'];
@@ -39,7 +41,7 @@ export async function periksaIzin(token: string): Promise<{ status: number; pesa
   const { rows } = await q(`SELECT a.username FROM public.sesi s JOIN public.akun a ON a.username=s.data->>'username'
     WHERE s.token=$1 AND s.expires_at>now() AND upper(coalesce(a.aktif,'Y'))<>'N'`, [token]);
   if (rows.length !== 1) return { status: 401, pesan: 'Sesi berakhir.' };
-  if (!IZIN.has(String(rows[0].username))) return { status: 403, pesan: 'Tidak tersedia.' };
+  if (!IZIN_SEMUA && !IZIN.has(String(rows[0].username))) return { status: 403, pesan: 'Tidak tersedia.' };
   if (!PRATINJAU) {
     const s = (await q(`SELECT nilai FROM cadangan_sistem.pengaturan WHERE kunci='ikuti_bacaan_beta'`)).rows[0];
     if (String(s?.nilai ?? '') !== 'aktif') return { status: 403, pesan: 'Tidak tersedia.' };

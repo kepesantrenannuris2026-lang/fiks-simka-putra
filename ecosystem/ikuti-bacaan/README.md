@@ -4,6 +4,8 @@ Mendeteksi ayat yang sedang dibaca santri saat setoran/murāja‘ah agar musyrif
 **Tidak** menilai hafalan, tajwid, atau makhraj.
 
 ## Akses
+- **5 Des 2026: dibuka untuk semua akun Mutabaah aktif** (`IZIN_SEMUA = true`), saklar `ikuti_bacaan_beta='aktif'`.
+  Pratinjau (fungsi `ikuti-bacaan-pratinjau`, Worker `nuris-pratinjau-ikuti-bacaan`) sudah dihapus.
 - Hanya akun Mutabaah `muhyiddin.syarif` (kunci utama `public.akun.username`; dicocokkan 4 Des 2026, satu-satunya
   akun "Ust. Muhyiddin Syarif, S.E"). Izin diputuskan di server (`server/index.ts`) dari token sesi `public.sesi`.
 - Akun lain/tanpa sesi: 401/403 dari `/modul`, `/mesin`, `/sampel`; shell tidak memuat apa pun.
