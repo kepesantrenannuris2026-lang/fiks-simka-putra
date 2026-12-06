@@ -108,3 +108,8 @@ aside.fixed.inset-y-0>nav::-webkit-scrollbar-thumb{background:#ffffff40;border-r
 /* Fitur siang/malam dihapus: sembunyikan sisa tombol/pilihan tema di semua aplikasi. */
 #nuris-appearance-toggle,[role=radiogroup][aria-label="Pilih Tema Tampilan"]{display:none!important}
 @media print{.nuris-notch-bar,.nuris-notch-ball{display:none}}
+/* Gulir ke bawah (7 Des 2026): tab bar bawah turun keluar layar; bar Simpan melayang ikut turun ke dasar layar. */
+html.nuris-gulir-anim :is([data-nuris-glass="mobile"],.nuris-bottom-nav,#mobile-nav,.yw-savebar,.yk-savebar,.fixed.inset-x-0[class*="--nav-h"],[data-nuris-simpan-bar]){transition:translate .34s cubic-bezier(.2,.8,.2,1)!important}
+html.nuris-gulir-turun :is([data-nuris-glass="mobile"],.nuris-bottom-nav,#mobile-nav){translate:0 calc(100% + 28px + env(safe-area-inset-bottom));pointer-events:none}
+html.nuris-gulir-turun :is(.yw-savebar,.yk-savebar,.fixed.inset-x-0[class*="--nav-h"],[data-nuris-simpan-bar]){translate:0 var(--nuris-turun,72px)}
+@media (prefers-reduced-motion:reduce){html.nuris-gulir-anim :is([data-nuris-glass="mobile"],.nuris-bottom-nav,#mobile-nav,.yw-savebar,.yk-savebar,.fixed.inset-x-0[class*="--nav-h"],[data-nuris-simpan-bar]){transition:none!important}}

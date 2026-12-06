@@ -273,3 +273,63 @@
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
 })();
+
+/* ---------- Gulir: tab bar bawah sembunyi saat menggulir ke bawah, muncul lagi saat menggulir ke atas (7 Des 2026) ----------
+   Berlaku di semua aplikasi yang memuat nuris-glass.js (Portal, Mutabaah, SIMKA, SIMKA Putri, Yaumiyyah, Rapor Pesantren).
+   Bar "Simpan" yang melayang di atas tab bar ikut turun ke dasar layar (tidak hilang) agar tetap bisa ditekan. */
+(() => {
+  const NAV = '[data-nuris-glass="mobile"], .nuris-bottom-nav, #mobile-nav';
+  const SIMPAN = '.yw-savebar, .yk-savebar, .fixed.inset-x-0[class*="--nav-h"], [data-nuris-simpan-bar]';
+  const html = document.documentElement;
+  const terakhir = new WeakMap();
+  let turun = false, animT = 0;
+  const navTampil = () => [...document.querySelectorAll(NAV)].some((n) => {
+    if (n.closest('.nuris-lens')) return false;
+    const r = n.getBoundingClientRect(), cs = getComputedStyle(n);
+    return r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && r.top > innerHeight * 0.5;
+  });
+  function amanBawah() {
+    const p = document.createElement('div');
+    p.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none';
+    document.body.append(p); const h = p.getBoundingClientRect().height; p.remove(); return h;
+  }
+  function atur(v) {
+    if (v === turun) return;
+    if (v && !navTampil()) return; // desktop (sidebar) atau halaman tanpa tab bar
+    turun = v;
+    if (v) {
+      const aman = amanBawah();
+      for (const el of document.querySelectorAll(SIMPAN)) {
+        const r = el.getBoundingClientRect(); if (!r.height) continue;
+        el.style.setProperty('--nuris-turun', `${Math.max(0, Math.round(innerHeight - aman - 12 - r.bottom))}px`);
+      }
+    }
+    html.classList.add('nuris-gulir-anim'); clearTimeout(animT);
+    animT = setTimeout(() => html.classList.remove('nuris-gulir-anim'), 450);
+    html.classList.toggle('nuris-gulir-turun', v);
+  }
+  const terkunci = () => html.classList.contains('nsp-kunci') || getComputedStyle(document.body).overflow === 'hidden';
+  document.addEventListener('scroll', (e) => {
+    const t = e.target === document ? document.scrollingElement : e.target;
+    if (!(t instanceof Element)) return;
+    if (t !== document.scrollingElement && t.clientHeight < innerHeight * 0.5) return; // tabel/daftar kecil yang bergulir sendiri
+    if (terkunci()) return;
+    const y = t.scrollTop, maks = t.scrollHeight - t.clientHeight;
+    if (maks < 80 || y <= 24) { terakhir.set(t, y); return atur(false); }
+    if (!terakhir.has(t)) { if (t !== document.scrollingElement) { terakhir.set(t, y); return; } terakhir.set(t, 0); }
+    const prev = terakhir.get(t);
+    if (y > maks + 1 || prev > maks + 1) { terakhir.set(t, Math.min(y, maks)); return; } // pantulan karet di dasar halaman (iOS)
+    const d = y - prev;
+    if (Math.abs(d) < 10) return; // kumpulkan dulu gerakan kecil
+    terakhir.set(t, y);
+    atur(d > 0);
+  }, { capture: true, passive: true });
+  // Pindah halaman/tab: tampilkan lagi tab bar.
+  const munculkan = () => atur(false);
+  addEventListener('popstate', munculkan); addEventListener('hashchange', munculkan);
+  for (const k of ['pushState', 'replaceState']) {
+    const asli = history[k];
+    history[k] = function (...a) { const u = location.pathname + location.hash; const r = asli.apply(this, a); if (location.pathname + location.hash !== u) queueMicrotask(munculkan); return r; };
+  }
+  addEventListener('resize', () => { if (turun && !navTampil()) atur(false); }, { passive: true });
+})();
