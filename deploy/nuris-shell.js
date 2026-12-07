@@ -1102,6 +1102,9 @@
   }
   const fiberDari = (el) => { const k = el && Object.keys(el).find((x) => x.startsWith('__reactFiber$')); return k ? el[k] : null; };
   const st = (h) => h?.queue ? h.queue.lastRenderedState : undefined;
+  /** Pilihan "Bulan" milik halaman Setor saja. Halaman Santri & Halaqah musyrif juga punya select aria-label="Bulan";
+      hanya Setor yang memasangkannya dengan select "Tahun" di grup yang sama (8 Des 2026: bug halaman Santri tampil sebagai Setor). */
+  const selBulanSetor = () => [...document.querySelectorAll('select[aria-label="Bulan"]')].find((s) => s.parentElement?.querySelector(':scope > select[aria-label="Tahun"]')) || null;
   function hookSetor(el) {
     for (let f = fiberDari(el); f; f = f.return) {
       if (typeof f.type !== 'function') continue;
@@ -1125,7 +1128,7 @@
   }
   const kelasAktif = ['border-pine', 'bg-pine', 'text-white'], kelasPasif = ['border-line', 'bg-white', 'hover:border-leaf'];
   function setorPekan() {
-    const sel = document.querySelector('select[aria-label="Bulan"]'); if (!sel) return;
+    const sel = selBulanSetor(); if (!sel) return;
     const wrap = sel.closest('.grid'); if (!wrap) return;
     const grup = [...wrap.children].find((d) => d.tagName === 'DIV' && d.querySelector(':scope > button') && /^Pekan 1/.test(d.firstElementChild?.textContent || '')); if (!grup) return;
     const asli = [...grup.querySelectorAll(':scope > button:not([data-np5])')]; if (asli.length !== 4) return;
@@ -1230,7 +1233,7 @@
   }
   /** Muat ulang formulir pekanan React (pekan diganti lalu dikembalikan) agar tidak menyimpan data lama di atas rekap harian. */
   window.__nspSetorUlang = () => {
-    const sel = document.querySelector('select[aria-label="Bulan"]'); const H = sel && hookSetor(sel); if (!H) return;
+    const sel = selBulanSetor(); const H = sel && hookSetor(sel); if (!H) return;
     const p = H.p; H.h2.queue.dispatch(p === 1 ? 2 : 1); setTimeout(() => H.h2.queue.dispatch(p), 30);
   };
   function nshMenu() {
@@ -1257,7 +1260,7 @@
     if (m === 'harian') { // langsung ke halaman Setor
       tutupLaci();
       const ke = [...document.querySelectorAll('nav button, aside button')].find((x) => /Isi setoran|^\s*Setor\s*$/.test(x.textContent || ''));
-      if (ke && !document.querySelector('select[aria-label="Bulan"]')) setTimeout(() => ke.click(), 50);
+      if (ke && !selBulanSetor()) setTimeout(() => ke.click(), 50);
     }
     jadwal();
   }, true);
@@ -1410,7 +1413,7 @@
   /** Halaman Setor dalam mode harian: sembunyikan formulir pekanan React, tampilkan formulir harian. */
   function setorHarian() {
     if (APP !== 'mutabaah') return;
-    const sel = document.querySelector('select[aria-label="Bulan"]');
+    const sel = selBulanSetor();
     const panel = sel?.closest('.space-y-4');
     for (const h of document.querySelectorAll('h1')) { const t = h.dataset.npSalin ? null : h; if (t && /^Setoran (pekanan|harian)$/.test(t.textContent.trim())) salinTeks(t, nshMode() === 'harian' ? 'Setoran harian' : null); }
     if (nshMode() !== 'harian' || !panel) {
