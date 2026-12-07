@@ -14,6 +14,7 @@ type Ctx = {
   terapkan: (segs: Segmen[]) => void;
   segsKini: () => Segmen[];
   ambil: (jalur: string) => Promise<Response>; // POST ke fungsi beta dengan token sesi
+  nilai?: (h: string) => void; // pilih nilai A/B+/B/C di pemilih (shell 7 Des 2026+)
 };
 type Mesin = typeof import('./mesin');
 
@@ -39,6 +40,46 @@ const teksProgres = (q: { tahap: string; persen: number; dariCache: boolean }) =
 function nama(n: number) { return ctx?.SURAT[n - 1]?.[0] || `Surat ${n}`; }
 const labelSeg = (g: Segmen) => `${nama(g.n)} ${g.a === 1 && g.b === ctx!.SURAT[g.n - 1][1] ? '(penuh)' : g.a === g.b ? g.a : `${g.a}–${g.b}`}`;
 
+// ---- Teks Utsmani per ayat (Tanzil, lewat yazinsai/tilawa) — dimuat sekali saat fitur dipakai, disimpan di Cache API ----
+let teks: string[] | null = null, teksJanji: Promise<void> | null = null;
+function muatTeks() {
+  return (teksJanji ??= (async () => {
+    const url = '/ikuti-bacaan/quran-uthmani.json?v=1';
+    let r: Response | undefined;
+    try { const c = await caches.open('nuris-ikuti-v1'); r = await c.match(url); if (!r) { r = await fetch(url); if (r.ok) await c.put(url, r.clone()); } } catch { r = await fetch(url); }
+    if (!r || !r.ok) throw new Error('teks');
+    teks = (await r.json()).ayat; render();
+  })().catch(() => { teksJanji = null; }));
+}
+// Kata ke-n versi mesin → indeks kata tampilan (tiga ayat menulis بَعْدَمَا sebagai satu kata). Sumber: tilawa web/quran-words.ts (MIT).
+const GABUNG: Record<string, number> = { '2:181': 3, '8:6': 4, '13:37': 8 };
+const idxTampil = (s: number, a: number, w: number) => { const m = GABUNG[`${s}:${a}`]; return m !== undefined && w > m ? w - 2 : w - 1; };
+
+// ---- Kesalahan hafalan dari pemeriksa Tilawa 2.x: hanya yang `confirmed` (koreksi sendiri tidak dihitung, bawaan Tilawa) ----
+type Cek = { id: string; state: string; errorClass: string; location: { surah: number; ayah: number; word: number }; due?: boolean };
+const cek = new Map<string, Cek>();
+/** Potongan memakai standar ujian Mutabaah: jali −1 (kata keliru/tambahan), lupa −3 (kata atau bagian terlewat). */
+const KELAS: Record<string, { label: string; potong: number; jenis: string }> = {
+  wrong_word: { label: 'kata keliru', potong: 1, jenis: 'jali' },
+  added_word: { label: 'kata tambahan', potong: 1, jenis: 'jali' },
+  omitted_word: { label: 'kata terlewat', potong: 3, jenis: 'lupa' },
+  skipped_passage: { label: 'bagian terlewati', potong: 3, jenis: 'lupa' },
+};
+const kesalahanTampil = () => [...cek.values()].filter((c) => KELAS[c.errorClass] && (c.state === 'confirmed' || (c.state === 'suspected' && c.due)));
+function saranNilai() {
+  const l = [...cek.values()].filter((c) => c.state === 'confirmed' && KELAS[c.errorClass] && p.terbaca(idx(c.location.surah, c.location.ayah)));
+  const potong = l.reduce((t, c) => t + KELAS[c.errorClass].potong, 0);
+  const nilai = Math.max(0, 100 - potong);
+  const huruf = nilai >= 90 ? 'A' : nilai >= 80 ? 'B+' : nilai >= 70 ? 'B' : 'C';
+  return { l, potong, nilai, huruf };
+}
+function teksAyat(sr: number, ay: number, kata: number) {
+  const t = teks?.[idx(sr, ay)]; if (!t) return '';
+  const salah = new Set(kesalahanTampil().filter((c) => c.location.surah === sr && c.location.ayah === ay).map((c) => idxTampil(sr, ay, c.location.word)));
+  const kini = idxTampil(sr, ay, kata);
+  return `<p class="nik-arab" lang="ar" dir="rtl">${t.split(' ').reduce((acc: string[], w) => { if (/^[\u06D6-\u06DC\u06E9]{1,2}$/.test(w) && acc.length) acc[acc.length - 1] += ' ' + w; else acc.push(w); return acc; }, []).map((w, i) => `<span class="${i === kini ? 'kini' : ''}${salah.has(i) ? ' salah' : ''}">${esc(w)}</span>`).join(' ')}</p>`;
+}
+
 function render() {
   if (!el || !ctx) return;
   const k = p.keadaan;
@@ -51,17 +92,25 @@ function render() {
     isi = `<div class="nik-baris"><span class="nik-putar" aria-hidden="true"></span><b>${esc(st.progres || 'Memuat…')}</b><button type="button" class="nik-henti" data-nik="henti">Batal</button></div>
       <p class="nik-ket">Pemakaian pertama mengunduh model ± 60 MB (sebaiknya Wi-Fi); berikutnya dari cache HP.</p>`;
   } else if (st.fase === 'dengar') {
-    const pos = k.stabil ? `<b class="nik-ayat">${esc(nama(k.stabil.surah))} · ayat ${k.stabil.ayah}</b>${(() => { const h = ctx!.halaman(k.stabil!.surah, k.stabil!.ayah); return h ? `<small>Mushaf Madinah hal. ${h}</small>` : ''; })()}` : '<b class="nik-cari">Sedang mencari ayat…</b>';
-    const ragu = k.status === 'ragu' ? '<small class="nik-ragu">Belum yakin — ditahan di ayat terakhir yang stabil</small>' : '';
     const lv = Math.max(0, Math.min(100, ((st.level ?? -90) + 70) * 2));
-    isi = `<div class="nik-dengar" aria-live="polite"><span class="nik-rec" aria-hidden="true"></span><div>${pos}${ragu}</div><button type="button" class="nik-henti" data-nik="henti">Berhenti</button></div>
-      <span class="nik-level" aria-hidden="true"><i style="width:${lv}%"></i></span>
-      <p class="nik-ket">${k.dibaca ? `${k.dibaca} ayat tercatat` : 'Belum ada ayat tercatat'} · tidak ada yang disimpan sebelum Anda menekan Simpan.</p>`;
+    const h = k.stabil ? ctx.halaman(k.stabil.surah, k.stabil.ayah) : null;
+    const kartu = k.stabil
+      ? `<div class="nik-kartu${k.status === 'ragu' ? ' ragu' : ''}"><p class="nik-pos"><span class="nik-rec" aria-hidden="true"></span><b>${esc(nama(k.stabil.surah))} · ayat ${k.stabil.ayah}</b> · ${k.dibaca} ayat terbaca${h ? ` · hal. ${h}` : ''}</p>${teksAyat(k.stabil.surah, k.stabil.ayah, k.stabil.kata)}${k.status === 'ragu' ? '<small class="nik-ragu">Belum yakin — ditahan di ayat terakhir yang stabil</small>' : ''}</div>`
+      : `<div class="nik-kartu"><p class="nik-pos"><span class="nik-rec" aria-hidden="true"></span><b class="nik-cari">Sedang mencari ayat…</b></p></div>`;
+    const ks = kesalahanTampil().length;
+    isi = `<div class="nik-baris"><button type="button" class="nik-henti nik-henti-besar" data-nik="henti">■ Berhenti</button><span class="nik-level" aria-hidden="true"><i style="width:${lv}%"></i></span></div>
+      <div aria-live="polite">${kartu}</div>
+      <p class="nik-ket">${ks ? `${ks} kemungkinan kesalahan hafalan ditandai merah · ` : ''}tidak ada yang disimpan sebelum Anda menekan Simpan.</p>`;
   } else if (st.fase === 'usulan') {
     const u = st.usulan || [];
+    const sn = saranNilai();
+    const daftar = sn.l.slice(0, 12).map((c) => `<li>${esc(nama(c.location.surah))} ${c.location.ayah} · kata ke-${c.location.word}: ${KELAS[c.errorClass].label} <i>−${KELAS[c.errorClass].potong}</i></li>`).join('');
     isi = u.length ? `<p class="nik-judul">Usulan dari bacaan (periksa dulu):</p><ul class="nik-usulan">${u.map((g) => `<li>${esc(labelSeg(g))}</li>`).join('')}</ul>
-      <div class="nik-baris"><button type="button" class="nik-mulai" data-nik="pakai">Pakai usulan</button><button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
-      <p class="nik-ket">“Pakai usulan” mengisi pemilih di bawah${ctx.segsKini().length ? ' (menggantikan pilihan yang ada)' : ''}. Ubah bila perlu, lalu tekan Simpan.</p>`
+      <div class="nik-saran"><p><b>Saran nilai: ${sn.huruf}</b> <span>(${sn.nilai}${sn.potong ? ` = 100 − ${sn.potong}` : ''})</span></p>
+        ${sn.l.length ? `<ul class="nik-salah">${daftar}${sn.l.length > 12 ? `<li>+${sn.l.length - 12} lainnya</li>` : ''}</ul>` : '<p class="nik-ket">Tidak ada kesalahan hafalan yang dipastikan mesin.</p>'}
+        <p class="nik-ket">Dihitung otomatis dari kesalahan hafalan yang dipastikan Tilawa (kata keliru/tambahan −1, kata/bagian terlewat −3; koreksi sendiri tidak dihitung). Tajwid & makhraj tidak dinilai. A ≥ 90 · B+ ≥ 80 · B ≥ 70 · C &lt; 70. Hanya saran — keputusan tetap pada musyrif.</p></div>
+      <div class="nik-baris"><button type="button" class="nik-mulai" data-nik="pakai-nilai">Pakai usulan + nilai ${sn.huruf}</button><button type="button" class="nik-uji" data-nik="pakai">Usulan saja</button><button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
+      <p class="nik-ket">Mengisi pemilih di bawah${ctx.segsKini().length ? ' (menggantikan pilihan yang ada)' : ''}. Ubah bila perlu, lalu tekan Simpan.</p>`
       : `<p class="nik-galat">Tidak ada ayat yang terdeteksi dengan yakin. Isi manual seperti biasa.</p><div class="nik-baris"><button type="button" class="nik-mulai" data-nik="mulai">${MIC} Coba lagi</button></div>`;
   } else if (st.fase === 'uji') {
     const u = st.uji;
@@ -97,7 +146,7 @@ async function mulai() {
   if (sesi || st.fase === 'muat') return;
   let siap: ReturnType<typeof siapkanMic>;
   try { siap = siapkanMic(); } catch (e) { st = { fase: 'galat', pesan: pesanGalat(e) }; return render(); }
-  siapMic = siap; p = new Pelacak();
+  siapMic = siap; p = new Pelacak(); cek.clear(); void muatTeks();
   st = { fase: 'muat', progres: 'Meminta izin mikrofon…' }; render();
   try {
     await siap.stream; // izin ditolak → galat di sini, sebelum mengunduh model
@@ -105,7 +154,7 @@ async function mulai() {
     st.progres = 'Memuat mesin…'; render();
     const m = await ambilMesin();
     if (st.fase !== 'muat') { siap.release(); return; }
-    const s = await m.dengar(siap, (e: any) => { if (p.feed(e)) render(); }, (db: number) => { st.level = db; const b = el?.querySelector<HTMLElement>('.nik-level i'); if (b) b.style.width = `${Math.max(0, Math.min(100, (db + 70) * 2))}%`; },
+    const s = await m.dengar(siap, (e: any) => { if (e?.type === 'checker') { cek.set(e.id, e); render(); } else if (p.feed(e)) render(); }, (db: number) => { st.level = db; const b = el?.querySelector<HTMLElement>('.nik-level i'); if (b) b.style.width = `${Math.max(0, Math.min(100, (db + 70) * 2))}%`; },
       (q) => { st.progres = teksProgres(q); render(); });
     siapMic = null;
     if (st.fase !== 'muat') { await s.stop(); return; }
@@ -137,7 +186,11 @@ function klik(e: Event) {
   else if (a === 'henti') void henti();
   else if (a === 'uji') void uji();
   else if (a === 'tutup-uji' || a === 'buang') { st = { fase: 'diam' }; render(); }
-  else if (a === 'pakai') { const u = st.usulan || []; if (u.length) ctx!.terapkan(u.map((g) => ({ ...g }))); st = { fase: 'diam' }; render(); }
+  else if (a === 'pakai' || a === 'pakai-nilai') {
+    const u = st.usulan || [];
+    if (u.length) { ctx!.terapkan(u.map((g) => ({ ...g }))); if (a === 'pakai-nilai') ctx!.nilai?.(saranNilai().huruf); }
+    st = { fase: 'diam' }; render();
+  }
 }
 const sembunyi = () => { if (document.visibilityState === 'hidden' && sesi) void henti(); };
 

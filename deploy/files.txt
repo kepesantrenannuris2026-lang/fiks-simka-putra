@@ -1,5 +1,6 @@
 /_patch/mutabaah.json
 /apps.js
+/ikuti-bacaan/quran-uthmani.json
 /infrastruktur/index.html
 /logo-app/beranda.svg
 /logo-app/infrastruktur.svg

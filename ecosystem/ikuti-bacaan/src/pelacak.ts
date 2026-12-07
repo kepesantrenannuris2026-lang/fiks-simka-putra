@@ -17,7 +17,7 @@ export type EventPosisi = {
 export type Segmen = { n: number; a: number; m: number; b: number };
 export type Keadaan = {
   status: 'mencari' | 'stabil' | 'ragu';
-  stabil: { surah: number; ayah: number } | null;
+  stabil: { surah: number; ayah: number; kata: number } | null;
   dibaca: number; // jumlah ayat yang tercatat dibaca
 };
 
@@ -37,7 +37,7 @@ export class Pelacak {
   constructor(o: Opsi = {}) { this.bukti = o.bukti ?? 4; this.minYakin = o.minYakin ?? 0.6; this.maksMaju = o.maksMaju ?? 1; }
 
   get keadaan(): Keadaan {
-    return { status: this.status, stabil: this.stabilG >= 0 ? dariIdx(this.stabilG) : null, dibaca: this.set.size };
+    return { status: this.status, stabil: this.stabilG >= 0 ? { ...dariIdx(this.stabilG), kata: this.stabilKata } : null, dibaca: this.set.size };
   }
   /** Masukkan satu event; true bila tampilan perlu diperbarui. */
   feed(e: EventPosisi): boolean {
@@ -81,6 +81,8 @@ export class Pelacak {
     this.run = { g0: keG, g: keG, w: kata, n: Math.max(this.run?.n || 1, this.bukti) };
   }
   /** Usulan per surat: rangkaian ayat yang benar-benar terdengar, urut mushaf, dipisah per surat. */
+  /** Apakah ayat (indeks global) tercatat dibaca. */
+  terbaca(g: number) { return this.set.has(g); }
   usulan(): Segmen[] {
     const l = [...this.set].sort((x, y) => x - y), out: Segmen[] = [];
     for (const g of l) {

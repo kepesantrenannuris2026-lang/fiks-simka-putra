@@ -10,6 +10,11 @@ function skenario() {
   baca(112, 3, 4); baca(112, 4, 6);
   [5, 4, 5, 5, 5].forEach((n, i) => baca(113, i + 1, n));
   ev.push(L(2, 255, 3)); // satu kata ambigu
+  ev.push({ type: 'checker', id: 'c1', state: 'suspected', errorClass: 'wrong_word', location: { surah: 113, ayah: 2, word: 2 } });
+  ev.push({ type: 'checker', id: 'c1', state: 'confirmed', errorClass: 'wrong_word', location: { surah: 113, ayah: 2, word: 2 } });
+  ev.push({ type: 'checker', id: 'c2', state: 'suspected', errorClass: 'omitted_word', location: { surah: 113, ayah: 3, word: 1 } });
+  ev.push({ type: 'checker', id: 'c2', state: 'resolved', errorClass: 'omitted_word', location: { surah: 113, ayah: 3, word: 1 } });
+  ev.push({ type: 'checker', id: 'c3', state: 'confirmed', errorClass: 'omitted_word', location: { surah: 112, ayah: 4, word: 3 } });
   baca(114, 1, 5); baca(114, 2, 2); baca(114, 5, 4); baca(114, 6, 3); // lompat 114:3–4
   return ev;
 }
@@ -20,7 +25,7 @@ export async function dengar(siap, onEvent, onLevel, onProgres) {
   onProgres?.({ tahap: 'model', persen: 50, dariCache: false });
   await siap.stream;
   const ev = skenario(); let i = 0, mati = false;
-  const t = setInterval(() => { if (mati) return; onLevel?.(-30); if (i < ev.length) onEvent(ev[i++]); }, 15);
+  const t = setInterval(() => { if (mati) return; onLevel?.(-30); if (i < ev.length) onEvent(ev[i++]); }, 25);
   window.__langkahUjiSelesai = () => i >= ev.length;
   return { stop: async () => { mati = true; clearInterval(t); siap.release(); } };
 }

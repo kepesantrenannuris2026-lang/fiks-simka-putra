@@ -42,14 +42,14 @@ const hasil = {};
   await pg.click('[data-nsp-buka=m]'); await pg.waitForTimeout(700); await pg.click('[data-tab=surat]');
   await pg.screenshot({ path: 'i1.png' });
   await pg.click('[data-nik=mulai]');
-  const jejak = new Set(); for (let k = 0; k < 120; k++) { const t = await pg.$eval('.nik', (e) => e.innerText.split('\n').slice(0, 2).join(' ')).catch(() => ''); jejak.add(t); if (await pg.evaluate(() => window.__langkahUjiSelesai?.())) break; await pg.waitForTimeout(40); }
+  const jejak = new Set(); for (let k = 0; k < 120; k++) { const t = await pg.$eval('.nik', (e) => e.innerText.split('\n').slice(0, 2).join(' ')).catch(() => ''); jejak.add(t); if (k === 25) await pg.screenshot({ path: 'i-live.png' }); if (await pg.evaluate(() => window.__langkahUjiSelesai?.())) break; await pg.waitForTimeout(40); }
   await pg.screenshot({ path: 'i2.png' });
   const tulisSaatDengar = tulis.length;
   await pg.click('[data-nik=henti]'); await pg.waitForTimeout(300);
   const usulan = await pg.$$eval('.nik-usulan li', (a) => a.map((x) => x.textContent));
   const trekSetelahHenti = await pg.evaluate(() => window.__streams.flatMap((s) => s.getTracks().map((t) => t.readyState)));
   await pg.screenshot({ path: 'i3.png' });
-  await pg.click('[data-nik=pakai]'); await pg.waitForTimeout(200);
+  const saran = await pg.$eval('.nik-saran', (e) => e.innerText).catch(() => '-'); await pg.click('[data-nik=pakai-nilai]'); await pg.waitForTimeout(200); const nilaiDipilih = await pg.$eval('.nsp-nilai [aria-pressed=true]', (e) => e.dataset.nilai).catch(() => '-');
   const ringkas = await pg.textContent('.nsp-sum'); const segs = await pg.$$eval('.nsp-seg b', (a) => a.map((x) => x.textContent));
   await pg.screenshot({ path: 'i4.png' });
   const formSebelumOK = await pg.textContent('#st');
@@ -63,7 +63,7 @@ const hasil = {};
   // Uji HP ini
   await pg.click('[data-nsp-buka=z]'); await pg.waitForTimeout(400); await pg.click('[data-nik=uji]'); await pg.waitForTimeout(800);
   const uji = await pg.$eval('.nik', (e) => e.innerText); await pg.screenshot({ path: 'i5.png' });
-  hasil.muhyiddin = { jejak: [...jejak].filter(Boolean), tulisSaatDengar, usulan, trekSetelahHenti, ringkas, segs, formSebelumOK, formSesudahOK, aktif, setelahTutup, uji, panggilan: [...new Set(log)], galat: err.filter((e) => !/404|Failed to load/.test(e)) };
+  hasil.muhyiddin = { saran, nilaiDipilih, jejak: [...jejak].filter(Boolean), tulisSaatDengar, usulan, trekSetelahHenti, ringkas, segs, formSebelumOK, formSesudahOK, aktif, setelahTutup, uji, panggilan: [...new Set(log)], galat: err.filter((e) => !/404|Failed to load/.test(e)) };
   await pg.context().close(); }
 // 4) Izin mikrofon ditolak
 { const { pg } = await jalan('sesi-muhyiddin', { izinMic: false }); await pg.click('[data-nsp-buka=z]'); await pg.waitForTimeout(600); await pg.click('[data-nik=mulai]'); await pg.waitForTimeout(500);

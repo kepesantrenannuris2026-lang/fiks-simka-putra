@@ -15,3 +15,13 @@
 .nik-putar{width:14px;height:14px;border:2px solid #b9dccb;border-top-color:#0b6b45;border-radius:50%;animation:nik-p .8s linear infinite}
 @keyframes nik-k{50%{opacity:.35}}@keyframes nik-p{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.nik-rec,.nik-putar{animation:none}}
+.nik-henti-besar{margin-left:0!important;background:#14261c!important;color:#fff!important;border:0!important}
+.nik-baris .nik-level{flex:1;margin-top:0}
+.nik-kartu{margin-top:10px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #d7ebe1}
+.nik-kartu.ragu{border-color:#f0d3a8}
+.nik-pos{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0;font-size:13px;color:#14261c}.nik-pos b{font-size:14px}
+.nik-arab{margin:8px 0 2px;font-family:"Amiri Quran","KFGQPC Uthmanic Script HAFS","Scheherazade New","Noto Naskh Arabic",serif;font-size:24px;line-height:2.1;text-align:right;color:#14261c}
+.nik-arab span{padding:0 2px;border-radius:6px}.nik-arab span.kini{background:#e8b45a;color:#14261c}
+.nik-arab span.salah{text-decoration:underline wavy #c0392b;text-underline-offset:6px;color:#a3271b}
+.nik-saran{margin:8px 0;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #d7ebe1}.nik-saran>p:first-child{margin:0 0 4px;font-size:15px}.nik-saran span{color:#4b6b5b;font-size:13px}
+.nik-salah{margin:4px 0;padding-left:18px;font-size:12.5px}.nik-salah i{font-style:normal;color:#a3271b;font-weight:700}

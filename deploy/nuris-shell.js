@@ -684,6 +684,7 @@
         halaman: (n, a) => (MUSHAF ? Math.floor(MUSHAF.mulai[idxAyat(n, a)] / 15) + 1 : null),
         segsKini: () => (sp && sp.tab === 'surat' ? sp.segs : []),
         terapkan: (segs) => { if (!sp) return; sp.tab = 'surat'; sp.lama = ''; sp.segs = segs; sp.pick = !segs.length; sp.rgMulai = 0; spRender(); },
+        nilai: (h) => { if (!sp || !NILAI_H.includes(h)) return; sp.nilai = h; spRender(); },
       });
     });
   }
