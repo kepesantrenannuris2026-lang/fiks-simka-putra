@@ -93,6 +93,7 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       pindahkanSantri: () => C.pindahkanSantri(u, a[0], a[1], ctx),
       batalkanStatusSantri: () => C.batalkanStatusSantri(u, a[0], ctx),
       getKelola: () => C.getKelola(u),
+      ubahNamaMusyrif: () => C.ubahNamaMusyrif(u, a[0], a[1], ctx),
       getHM: () => HM.getHM(u),
       getHMForm: () => HM.getHMForm(u, a[0], a[1], a[2]),
       saveHM: () => HM.saveHM(u, a[0], a[1], a[2], a[3], ctx),

@@ -1648,6 +1648,27 @@ export async function hapusMusyrif(u: User, username: any, pengganti: any, ctx: 
   await antreMaster(ctx);
   return { ok: true, santri_dipindah: n, pengganti: baru };
 }
+/** Pimpinan: ubah nama musyrif/ah (7 Des 2026). Nama di akun, halaqah, santri binaan, dan seluruh riwayat
+ *  (setoran, ujian, sertifikasi, arbain, tajwid, halaqah musyrif, wali kamar rapor) ikut diganti lewat fungsi
+ *  database public.ganti_nama_musyrif dalam satu transaksi; sesi yang sedang login ikut diperbarui. */
+export async function ubahNamaMusyrif(u: User, username: any, nama: any, ctx: Ctx) {
+  if (!isPimpinan(u)) throw new Error("Hanya pimpinan.");
+  const un = String(username || "").trim(), baru = String(nama || "").replace(/\s+/g, " ").trim();
+  if (baru.length < 4) throw new Error("Nama musyrif/ah minimal 4 huruf (contoh: Ust. Ahmad Fauzi).");
+  if (baru.length > 120) throw new Error("Nama terlalu panjang (maksimal 120 karakter).");
+  let hasil: any = null;
+  await tx(async (run) => {
+    const a = (await run("SELECT * FROM akun WHERE username=$1 AND role='musyrif'", [un]))[0];
+    if (!a) throw new Error("Akun musyrif/ah tidak ditemukan.");
+    if (a.nama === baru && (a.musyrif_master || "") === baru) throw new Error("Nama baru sama dengan nama sekarang.");
+    hasil = (await run("SELECT public.ganti_nama_musyrif($1,$2) AS r", [a.username, baru]))[0].r;
+    await enqueue(run, "Akun", "upsert", akunSheetRow({ ...a, nama: baru, musyrif_master: baru }));
+    await audit(run, u, "UBAH NAMA MUSYRIF", "Akun", a.username, { nama: a.nama, musyrif_master: a.musyrif_master }, { nama: baru, musyrif_master: baru, diubah: hasil });
+  });
+  masterCache = null; sessCache.clear();
+  await antreMaster(ctx);
+  return { ok: true, ...hasil };
+}
 /** Pimpinan: kirim ulang seluruh data master & akun ke Spreadsheet (cadangan). */
 export async function kirimMasterSpreadsheet(u: User, ctx: Ctx) {
   if (!isPimpinan(u)) throw new Error("Hanya pimpinan.");

@@ -427,7 +427,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -1427,6 +1427,76 @@
     if (!nsh.muat && !nsh.pesan && ((!nsh.data && !nsh.perluHq) || nsh.hk !== hk) && (window.__nspSetorArgs || Date.now() - nsh.mulai > 1500)) nshMuat(nsh.tanggal);
     else nshRender();
   }
+  /* ---------- Mutabaah › Kelola: ubah nama musyrif/ah (7 Des 2026) ----------
+     Tombol "Ubah nama" di samping "Hapus" pada daftar Musyrif/ah (khusus pimpinan; server tetap memeriksa peran).
+     Nama di akun, halaqah, santri binaan, dan riwayat ikut diganti oleh server dalam satu transaksi. */
+  function kelolaNama() {
+    if (APP !== 'mutabaah') return;
+    for (const b of document.querySelectorAll('button')) {
+      if (b.dataset.knSkip || (b.textContent || '').trim() !== 'Hapus') continue;
+      const row = b.parentElement, info = row?.querySelector('p.truncate.text-\\[12px\\]'), nm = row?.querySelector('p.truncate.font-semibold');
+      const m = /^@(\S+) · \d+ halaqah · \d+ santri/.exec(info?.textContent || '');
+      if (!m || !nm) { b.dataset.knSkip = '1'; continue; }
+      if (b.previousElementSibling?.dataset?.knUbah) { b.previousElementSibling.dataset.knUbah = m[1]; b.previousElementSibling.dataset.knNama = nm.textContent.trim(); continue; }
+      const u = document.createElement('button'); u.type = 'button'; u.className = 'kn-ubah'; u.dataset.knUbah = m[1]; u.dataset.knNama = nm.textContent.trim();
+      u.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Ubah nama</span>';
+      b.before(u);
+    }
+  }
+  let kn = null;
+  function knTutup() { document.querySelector('.kn-root')?.remove(); document.documentElement.classList.remove('nsp-kunci'); kn = null; }
+  function knRender() {
+    const root = document.querySelector('.kn-root'); if (!root || !kn) return;
+    const foot = root.querySelector('.nsp-foot'), body = root.querySelector('.nsp-body');
+    if (kn.hasil) {
+      const h = kn.hasil, n = (k) => Number(h[k]) || 0;
+      body.innerHTML = `<p class="kn-ok">Nama berhasil diganti:<br><b>${esc(h.lama)}</b> → <b>${esc(h.baru)}</b></p><ul class="kn-ringkas"><li>${n('santri')} santri binaan · ${n('halaqah')} halaqah</li><li>${n('setoran')} setoran · ${n('histori')} riwayat keanggotaan</li><li>${n('ujian_semester')} ujian · ${n('sertifikasi')} sertifikasi · ${n('arbain')} hadis arbain · ${n('tajwid')} penilaian tajwid</li></ul><p class="kn-ket">Musyrif/ah yang sedang login tetap bisa bekerja; namanya diperbarui dalam ±1 menit.</p>`;
+      foot.innerHTML = '<div class="nsp-btns"><button type="button" class="pri" data-kn="tutup">Selesai</button></div>';
+      return;
+    }
+    const sama = kn.baru.replace(/\s+/g, ' ').trim() === kn.lama, pendek = kn.baru.replace(/\s+/g, ' ').trim().length < 4;
+    body.innerHTML = `<label class="kn-f"><span>Nama baru</span><input type="text" data-kn="baru" maxlength="120" autocomplete="off" value="${esc(kn.baru)}" placeholder="mis. Ust. Ahmad Fauzi, Lc."></label>
+      <p class="kn-ket">Nama ikut diganti di akun, daftar halaqah, santri binaan, dan seluruh riwayat (setoran, ujian, sertifikasi, hadis arbain, penilaian tajwid, halaqah musyrif, wali kamar rapor). Username dan password tidak berubah.</p>${kn.pesan ? `<p class="nsp-warn">${esc(kn.pesan)}</p>` : ''}`;
+    foot.innerHTML = `<div class="nsp-btns"><button type="button" data-kn="tutup">Batal</button><button type="button" class="pri" data-kn="simpan"${kn.simpan || sama || pendek ? ' disabled' : ''}>${kn.simpan ? 'Menyimpan…' : 'Simpan nama'}</button></div>`;
+    const inp = body.querySelector('input'); if (inp && !kn.fokus) { kn.fokus = true; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  }
+  function knPerbaruiReact(btn, username, baru) {
+    // Perbarui daftar di halaman Kelola tanpa memuat ulang (state React {musyrif: [...]}).
+    for (let f = fiberDari(btn.closest('.divide-y') || btn); f; f = f.return) {
+      if (typeof f.type !== 'function') continue;
+      for (let h = f.memoizedState; h; h = h.next) {
+        const v = st(h);
+        if (v && typeof v === 'object' && Array.isArray(v.musyrif) && Array.isArray(v.menunggu) && h.queue?.dispatch) {
+          h.queue.dispatch({ ...v, musyrif: v.musyrif.map((m) => (m.username === username ? { ...m, nama: baru, musyrif_master: baru } : m)) }); return;
+        }
+      }
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const ub = e.target.closest?.('[data-kn-ubah]');
+    if (ub) {
+      kn = { username: ub.dataset.knUbah, lama: ub.dataset.knNama, baru: ub.dataset.knNama, simpan: false, pesan: '', hasil: null, btn: ub };
+      const root = document.createElement('div'); root.className = 'kn-root nsp-root';
+      root.innerHTML = `<div class="nsp-scrim" data-kn="tutup"></div><section class="nsp-sheet kn-sheet" role="dialog" aria-modal="true" aria-label="Ubah nama musyrif/ah"><header class="nsp-head"><div class="nsp-grip"></div><h2>Ubah nama musyrif/ah</h2><p>${esc(kn.lama)} · @${esc(kn.username)}</p></header><div class="nsp-body"></div><footer class="nsp-foot"></footer></section>`;
+      document.body.append(root); document.documentElement.classList.add('nsp-kunci'); knRender(); return;
+    }
+    const b = e.target.closest?.('[data-kn]'); if (!b || !kn || !b.closest('.kn-root')) return;
+    if (b.dataset.kn === 'tutup') return knTutup();
+    if (b.dataset.kn === 'simpan' && !kn.simpan) {
+      const baru = kn.baru.replace(/\s+/g, ' ').trim(), un = kn.username, btn = kn.btn;
+      kn.simpan = true; kn.pesan = ''; knRender();
+      mutApi('ubahNamaMusyrif', [un, baru]).then((h) => {
+        knPerbaruiReact(btn, un, h.baru || baru);
+        if (kn && kn.username === un) { kn.simpan = false; kn.hasil = h; knRender(); }
+      }).catch((err) => { if (kn) { kn.simpan = false; kn.pesan = err.message; knRender(); } });
+    }
+  });
+  document.addEventListener('input', (e) => { if (kn && e.target.dataset?.kn === 'baru') { kn.baru = e.target.value; const s = document.querySelector('.kn-root [data-kn="simpan"]'); if (s) { const v = kn.baru.replace(/\s+/g, ' ').trim(); s.disabled = kn.simpan || v === kn.lama || v.length < 4; } } });
+  document.addEventListener('keydown', (e) => {
+    if (!kn) return;
+    if (e.key === 'Escape') knTutup();
+    if (e.key === 'Enter' && e.target.dataset?.kn === 'baru') document.querySelector('.kn-root [data-kn="simpan"]:not(:disabled)')?.click();
+  });
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   // Isi kartu Setor berganti tanpa mutasi DOM (mis. pindah pekan/halaqah hanya mengubah value input): segarkan berkala.

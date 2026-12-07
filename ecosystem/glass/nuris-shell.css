@@ -385,3 +385,15 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsh-simpan-in button:disabled{opacity:.5;cursor:default}
 .nsh-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:80;background:#082E1A;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 10px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
 @media print{.nsh-root{display:none}}
+
+/* ---- Mutabaah › Kelola: ubah nama musyrif/ah (7 Des 2026) ---- */
+.kn-ubah{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#0D4A28;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.kn-ubah:hover{background:#E3F2E8}
+@media (max-width:420px){.kn-ubah span{display:none}.kn-ubah{padding:0 8px}}
+.kn-sheet{max-height:min(520px,88vh)}
+.kn-f{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#55645b}
+.kn-f input{height:46px;border:1px solid #dfe7e2;border-radius:12px;padding:0 14px;font:inherit;font-size:16px;color:#082E1A}
+.kn-f input:focus{outline:2px solid #EE8A35;outline-offset:1px}
+.kn-ket{font-size:12px;line-height:1.45;color:#6b7a71;margin:10px 0 0}
+.kn-ok{font-size:14px;margin:0 0 8px}
+.kn-ringkas{margin:0;padding-left:18px;font-size:13px;color:#33433a;line-height:1.6}
