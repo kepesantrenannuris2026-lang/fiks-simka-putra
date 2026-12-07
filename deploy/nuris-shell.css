@@ -331,3 +331,57 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nuj-aksi{display:flex;gap:8px}.nuj-aksi button{min-height:44px;border-radius:12px;font:inherit;font-weight:800;cursor:pointer}
 .nuj-batal{flex:0 0 auto;padding:0 16px;border:1px solid #dfe7e2;background:#fff;color:#14261c}
 .nuj-simpan{flex:1;border:0;background:#0b6b45;color:#fff}.nuj-simpan:disabled{opacity:.6}
+
+/* ---- Mutabaah: setoran harian & pilihan cara isi di menu (7 Des 2026) ---- */
+.nsh-menu{margin:10px 0 4px;padding:10px 12px;border-radius:14px}
+.nsh-menu-terang{background:#f3f7f4;border:1px solid #e1e9e3}
+.nsh-menu-gelap{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;margin:12px 8px 4px}
+.nsh-menu-t{margin:0 0 6px;font-size:11px;font-weight:800;letter-spacing:.02em;opacity:.75}
+.nsh-menu-k{margin:6px 0 0;font-size:11px;line-height:1.35;opacity:.7}
+.nsh-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:11px;background:rgba(8,46,26,.07)}
+.nsh-menu-gelap .nsh-seg{background:rgba(0,0,0,.22)}
+.nsh-seg button{border:0;border-radius:9px;padding:7px 6px;font:inherit;font-size:13px;font-weight:700;background:transparent;color:inherit;cursor:pointer}
+.nsh-seg button[aria-checked="true"]{background:#fff;color:#082E1A;box-shadow:0 1px 3px rgba(8,46,26,.18)}
+.nsh-asli{display:none!important}
+.nsh-root{display:flex;flex-direction:column;gap:12px;padding-bottom:96px}
+.nsh-kepala{background:#fff;border:1px solid #e1e9e3;border-radius:18px;padding:14px}
+.nsh-tgl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nsh-tgl>button{width:38px;height:38px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;font-size:20px;line-height:1;cursor:pointer;color:#082E1A}
+.nsh-tgl>button:disabled{opacity:.35;cursor:default}
+.nsh-tgl>.nsh-kini{width:auto;padding:0 12px;font-size:13px;font-weight:700}
+.nsh-tgl label{position:relative;flex:1;min-width:170px;height:38px;display:flex;align-items:center;padding:0 12px;border-radius:12px;background:#082E1A;color:#fff;font-weight:800;font-size:14px;cursor:pointer}
+.nsh-tgl label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.nsh-pk{margin:10px 0 6px;font-size:13px;color:#33433a}
+.nsh-bar{height:6px;border-radius:9px;background:#e7eee9;overflow:hidden}.nsh-bar i{display:block;height:100%;background:#17873F;border-radius:9px}
+.nsh-ket{margin:8px 0 0;font-size:11.5px;color:#6b7a71}
+.nsh-info{padding:18px;border-radius:16px;background:#fff;border:1px dashed #d5e0d9;color:#55645b;font-size:13px;text-align:center}
+.nsh-info.err{color:#b4232a}.nsh-info button{margin-left:6px;font:inherit;font-weight:700;border:0;background:none;color:#17873F;text-decoration:underline;cursor:pointer}
+.nsh-cari{width:100%;height:42px;border-radius:12px;border:1px solid #dfe7e2;padding:0 14px;font:inherit;font-size:14px;background:#fff}
+.nsh-list{display:grid;gap:12px}
+@media (min-width:900px){.nsh-list{grid-template-columns:1fr 1fr}}
+.nsh-kartu{background:#fff;border:1px solid #e1e9e3;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.nsh-top{display:flex;align-items:flex-start;gap:8px}.nsh-nm{flex:1;min-width:0}
+.nsh-nm p{margin:0;font-size:14px;color:#082E1A}.nsh-nm small{color:#6b7a71;font-size:11.5px}
+.nsh-st{flex:none;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:99px;background:#eef2ef;color:#6b7a71}
+.nsh-st.ok{background:#E3F2E8;color:#0D4A28}.nsh-st.ubah{background:#FDEEDF;color:#b45f17}.nsh-st.del{background:#fbe9ea;color:#b4232a}
+.nsh-hari{display:flex;gap:4px}.nsh-hari i{flex:1;font-style:normal;text-align:center;font-size:10.5px;font-weight:700;padding:3px 0;border-radius:8px;background:#f2f5f3;color:#9aa8a0}
+.nsh-hari i.on{background:#E3F2E8;color:#0D4A28}.nsh-hari i.kini{outline:2px solid #EE8A35;outline-offset:-2px}
+.nsh-warn{margin:0;font-size:11.5px;padding:7px 9px;border-radius:10px;background:#FDEEDF;color:#8a4a12}
+.nsh-absen{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.nsh-ab{display:flex;flex-direction:column;gap:3px;font-size:10.5px;font-weight:700;color:#55645b}
+.nsh-num{display:flex;align-items:center;border:1px solid #dfe7e2;border-radius:10px;overflow:hidden;background:#fff}
+.nsh-num button{width:24px;height:32px;border:0;background:#f5f8f6;font-size:15px;cursor:pointer;color:#082E1A;flex:none}
+.nsh-num input{width:100%;min-width:0;border:0;text-align:center;font:inherit;font-size:14px;font-weight:800;padding:0;height:32px;background:transparent;color:#082E1A}
+.nsh-ab-sakit .nsh-num{border-color:#f3dcc6}.nsh-ab-izin .nsh-num{border-color:#cfe0f6}.nsh-ab-alfa .nsh-num{border-color:#f2c9cb}
+.nsh-picks{display:flex;flex-direction:column;gap:7px}
+.nsh-cat{display:flex;flex-direction:column;gap:3px;font-size:10.5px;font-weight:700;color:#55645b}
+.nsh-cat textarea{border:1px solid #dfe7e2;border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;resize:vertical;min-height:36px}
+.nsh-hapus{align-self:flex-start;border:0;background:none;color:#b4232a;font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:2px 0}
+.nsh-simpan{position:fixed;left:0;right:0;bottom:calc(var(--nav-h,64px) + 30px);z-index:20;padding:0 16px}
+@media (min-width:768px){.nsh-simpan{bottom:16px;left:84px}}@media (min-width:1024px){.nsh-simpan{left:248px}}
+.nsh-simpan-in{max-width:1132px;margin:0 auto;display:flex;align-items:center;gap:12px;border-radius:16px;background:#082E1A;color:#fff;padding:8px 8px 8px 16px;box-shadow:0 12px 28px rgba(8,46,26,.25);font-size:13px}
+.nsh-simpan-in>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nsh-simpan-in .err{color:#ffb4b4}
+.nsh-simpan-in button{border:0;border-radius:12px;background:#EE8A35;color:#082E1A;font:inherit;font-weight:800;font-size:14px;padding:10px 16px;cursor:pointer;white-space:nowrap}
+.nsh-simpan-in button:disabled{opacity:.5;cursor:default}
+.nsh-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:80;background:#082E1A;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 10px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
+@media print{.nsh-root{display:none}}

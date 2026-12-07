@@ -427,7 +427,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -767,12 +767,14 @@
     kartu._nspBuka = Date.now(); tg.click();
   }
   function nilaiKini(kartu, mode) {
+    if (kartu._nsh) return kartu._nsh.nilai(mode);
     const l = LABEL[mode], g = kartu.querySelector(`[role="group"][aria-label="Nilai ${l}"]`);
     if (g) return g.querySelector('button[aria-pressed="true"]')?.textContent.trim() || '';
     const b = togelBagian(kartu)?.querySelector(`span[title="${l}"]`);
     return b ? b.textContent.trim().replace(/^\S+\s+/, '') : '';
   }
   function nilaiTulis(kartu, mode, h) {
+    if (kartu._nsh) return kartu._nsh.setNilai(mode, h);
     let n = 0;
     const coba = () => {
       const g = kartu.querySelector(`[role="group"][aria-label="Nilai ${LABEL[mode]}"]`);
@@ -790,6 +792,7 @@
    *  jadi teks tersimpan dibaca dari props komponen kartu. Antara fiber dan alternatenya dipilih yang halaman/barisnya
    *  sama dengan stepper yang tampil (paling mutakhir). */
   function rowKartu(kartu) {
+    if (kartu._nsh) return kartu._nsh.row();
     const el = kartu.querySelector('input[aria-label$=" halaman"]') || kartu.querySelector('input, button'); if (!el) return null;
     const cocok = (v) => ['tahsin', 'ziyadah', 'murajaah'].every((k) => { const h = kartu.querySelector(`input[aria-label="${LABEL[k[0]]} halaman"]`); return !h || String(v[k + '_hal'] ?? '') === h.value || (Number(v[k + '_hal']) || 0) === (Number(h.value) || 0); });
     let cadangan = null;
@@ -822,6 +825,7 @@
   }
   /** Teks surat/juz tersimpan untuk kartu ini (kolom asli bila terbuka, selain itu dari state React). */
   function teksKartu(kartu, mode) {
+    if (kartu._nsh) return kartu._nsh.teks(mode);
     if (mode === 't') { const r = rowKartu(kartu); return r && r.santri_id in tahsinTeks ? tahsinTeks[r.santri_id] : (kartu.dataset.nspt || ''); }
     const inp = teksInput(kartu, mode); if (inp) return inp.value;
     const r = rowKartu(kartu); if (r) return String(r[mode === 'z' ? 'ziyadah_surat' : 'murajaah_juz'] ?? '');
@@ -848,6 +852,7 @@
   }
   // Tulis hasil ke kartu Setor: halaman & baris (stepper asli) + teks surat/juz (kolom asli di "Nilai, surat, dan catatan").
   function spTulis(kartu, mode, teks, hal, baris) {
+    if (kartu._nsh) return kartu._nsh.tulis(mode, teks, hal, baris);
     const h = stepper(kartu, mode, 'halaman'), b = stepper(kartu, mode, 'baris');
     if (h) setInput(h, String(hal)); if (b) setInput(b, String(baris));
     kartu.dataset['nsp' + mode] = teks;
@@ -1206,6 +1211,221 @@
         if (td.innerHTML !== html) td.innerHTML = html;
       }
     }
+  }
+  /* ---------- Mutabaah › Setor: penulisan HARIAN atau PEKANAN (7 Des 2026) ----------
+     Pilihan cara menulis ada di menu (laci "Lainnya" di HP, menu samping di komputer) dan disimpan per perangkat.
+     Mode harian: formulir pekanan asli disembunyikan; tiap hari disimpan lewat RPC saveSetoranHarian, lalu server
+     menghitung ulang catatan pekanan dari semua hari di pekan itu (rekap, rapor, dan spreadsheet tetap memakai catatan pekanan). */
+  const NSH_KUNCI = 'nuris-setor-mode';
+  const nshMode = () => { try { return localStorage.getItem(NSH_KUNCI) === 'harian' ? 'harian' : 'pekanan'; } catch { return 'pekanan'; } };
+  const HARI_P = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  let nsh = null; // { tanggal, data, rows: Map, dirty: Set, muat, simpan, pesan, sig }
+  function nshSetMode(m) {
+    if (m === nshMode()) return;
+    if (m === 'pekanan' && nsh?.dirty.size && !confirm('Ada isian harian yang belum disimpan. Pindah ke penulisan pekanan dan buang perubahan?')) return;
+    try { localStorage.setItem(NSH_KUNCI, m); } catch {}
+    if (m === 'pekanan') { document.querySelector('.nsh-root')?.remove(); document.querySelector('.nsh-asli')?.classList.remove('nsh-asli'); nsh = null; }
+    window.__nspSetorUlang?.(); // muat ulang data pekanan agar hasil rekap harian terbaru tampil
+    jadwal();
+  }
+  /** Muat ulang formulir pekanan React (pekan diganti lalu dikembalikan) agar tidak menyimpan data lama di atas rekap harian. */
+  window.__nspSetorUlang = () => {
+    const sel = document.querySelector('select[aria-label="Bulan"]'); const H = sel && hookSetor(sel); if (!H) return;
+    const p = H.p; H.h2.queue.dispatch(p === 1 ? 2 : 1); setTimeout(() => H.h2.queue.dispatch(p), 30);
+  };
+  function nshMenu() {
+    if (APP !== 'mutabaah') return;
+    const m = nshMode();
+    const isi = (tema) => `<div class="nsh-menu nsh-menu-${tema}" data-nsh-menu><p class="nsh-menu-t">Cara isi setoran</p><div class="nsh-seg" role="radiogroup" aria-label="Cara isi setoran">`
+      + [['pekanan', 'Pekanan'], ['harian', 'Harian']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${m === v}" data-nsh-set="${v}">${l}</button>`).join('')
+      + `</div><p class="nsh-menu-k">${m === 'harian' ? 'Setoran ditulis per hari; rekap pekanan dihitung otomatis.' : 'Setoran ditulis sekali per pekan.'}</p></div>`;
+    const taruh = (host, tema) => {
+      if (!host) return;
+      let box = host.querySelector(':scope > [data-nsh-menu]'); const h = isi(tema);
+      if (box && box.dataset.sig === h) return;
+      const t = document.createElement('div'); t.innerHTML = h; const baru = t.firstElementChild; baru.dataset.sig = h;
+      const ref = host.querySelector(':scope > [data-nuris-pindah-list]');
+      if (box) box.replaceWith(baru); else if (ref) ref.before(baru); else host.append(baru);
+    };
+    taruh(document.querySelector('aside.kufi-pattern > nav'), 'gelap');
+    taruh(document.querySelector(SHEET + ' > div.rounded-t-3xl'), 'terang');
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-nsh-set]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const m = b.dataset.nshSet; nshSetMode(m);
+    if (m === 'harian') { // langsung ke halaman Setor
+      tutupLaci();
+      const ke = [...document.querySelectorAll('nav button, aside button')].find((x) => /Isi setoran|^\s*Setor\s*$/.test(x.textContent || ''));
+      if (ke && !document.querySelector('select[aria-label="Bulan"]')) setTimeout(() => ke.click(), 50);
+    }
+    jadwal();
+  }, true);
+
+  const nshTgl = (iso) => { const [t, b, h] = iso.split('-').map(Number); return new Date(Date.UTC(t, b - 1, h)); };
+  const nshIso = (d) => d.toISOString().slice(0, 10);
+  const nshGeser = (iso, n) => nshIso(new Date(nshTgl(iso).getTime() + n * 864e5));
+  const nshLabel = (iso) => { const d = nshTgl(iso); return `${HARI_P[d.getUTCDay()]}, ${d.getUTCDate()} ${BULAN_P[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  function nshForm(r) {
+    const v = (x) => (x === '' || x == null ? '' : String(x));
+    return { id: r.santri_id, nama: r.nama, meta: [r.unit, r.tingkat ? 'tingkat ' + r.tingkat : '', r.program].filter(Boolean).join(' · '), pertemuan: r.pertemuan, ada: r.ada,
+      hadir: v(r.hadir), sakit: v(r.sakit), izin: v(r.izin), alfa: v(r.alfa),
+      t: { teks: r.tahsin_teks || '', L: r.tahsin.baris_total }, z: { teks: r.ziyadah_surat || '', L: r.ziyadah.baris_total }, m: { teks: r.murajaah_juz || '', L: r.murajaah.baris_total },
+      nilai: { t: r.nilai_tahsin || '', z: r.nilai_ziyadah || '', m: r.nilai_murajaah || '' }, catatan: r.catatan || '', hari: r.hari_terisi || [], manual: r.pekan_manual, kosong: false };
+  }
+  function nshHk() { const a = window.__nspSetorArgs; return a ? a[3] : undefined; }
+  async function nshMuat(tgl) {
+    const hk = nshHk();
+    nsh.muat = true; nsh.pesan = ''; nshRender();
+    try {
+      const d = await mutApi('getSetoranHarian', hk ? [tgl, hk] : [tgl]);
+      if (!nsh || nsh.tanggal !== tgl) return;
+      if (d.perlu_halaqah) { nsh.perluHq = true; nsh.hk = hk; nsh.data = null; nsh.rows = new Map(); }
+      else { nsh.perluHq = false; nsh.data = d; nsh.rows = new Map(d.rows.map((r) => [r.santri_id, nshForm(r)])); nsh.dirty = new Set(); nsh.hk = hk; }
+    } catch (err) { if (nsh) nsh.pesan = err.message; }
+    if (nsh) { nsh.muat = false; nsh.sig = ''; nshRender(); }
+  }
+  function nshAdapter(id) {
+    const r = () => nsh?.rows.get(id), ubah = () => { nsh.dirty.add(id); const x = r(); if (x) x.kosong = false; nshRender(); };
+    return {
+      row: () => ({ santri_id: id, santri_nama: r()?.nama || '' }),
+      nilai: (mode) => r()?.nilai[mode] || '',
+      setNilai: (mode, h) => { const x = r(); if (!x) return; x.nilai[mode] = h || ''; ubah(); },
+      teks: (mode) => r()?.[mode].teks || '',
+      tulis: (mode, teks, hal, baris) => { const x = r(); if (!x) return; x[mode] = { teks, L: hal * 15 + baris }; ubah(); },
+    };
+  }
+  function nshPick(mode, x) {
+    const L = x[mode].L, teks = x[mode].teks, nl = x.nilai[mode];
+    const isi = L ? `${teksHB(L)}${teks ? ' · ' + teks : ''}` : teks;
+    return `<button type="button" class="nsp-pick nsp-pick-${mode}" data-nsp-buka="${mode}"><span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${LABEL[mode]} · ${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span></span>${nl ? `<span class="nsp-nl h-${nl === 'B+' ? 'bp' : nl.toLowerCase()}" title="Nilai ${LABEL[mode]}">${esc(nl)}</span>` : ''}<span class="nsp-go">›</span></button>`;
+  }
+  function nshKartu(x) {
+    const d = nsh.data, senin = nshTgl(d.dari), ubah = nsh.dirty.has(x.id);
+    const hari = Array.from({ length: 7 }, (_, i) => { const iso = nshIso(new Date(senin.getTime() + i * 864e5)); return `<i class="${x.hari.includes(iso) ? 'on' : ''}${iso === nsh.tanggal ? ' kini' : ''}" title="${nshLabel(iso)}">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Ahd'][i]}</i>`; }).join('');
+    const ab = [['hadir', 'Hadir'], ['sakit', 'Sakit'], ['izin', 'Izin'], ['alfa', 'Alfa']].map(([k, l]) => `<label class="nsh-ab nsh-ab-${k}"><span>${l}</span><span class="nsh-num"><button type="button" data-nsh-st="-1" data-k="${k}" aria-label="Kurangi ${l}">−</button><input inputmode="numeric" data-nsh-in="${k}" value="${esc(x[k])}" placeholder="0" aria-label="${l}"><button type="button" data-nsh-st="1" data-k="${k}" aria-label="Tambah ${l}">+</button></span></label>`).join('');
+    const status = x.kosong ? '<span class="nsh-st del">Akan dikosongkan</span>' : ubah ? '<span class="nsh-st ubah">Belum disimpan</span>' : x.ada ? '<span class="nsh-st ok">Tersimpan</span>' : '<span class="nsh-st">Belum diisi</span>';
+    return `<div class="nsh-kartu rounded-2xl" data-nsh-sid="${esc(x.id)}"><div class="nsh-top"><div class="nsh-nm"><p class="font-bold">${esc(x.nama)}</p><small>${esc(x.meta)}</small></div>${status}</div>
+      <div class="nsh-hari" aria-label="Hari yang sudah diisi pekan ini">${hari}</div>
+      ${x.manual ? '<p class="nsh-warn">Pekan ini sudah ditulis lewat mode pekanan. Menyimpan hari ini akan mengganti catatan pekanan dengan rekap harian.</p>' : ''}
+      <div class="nsh-absen">${ab}</div>
+      <div class="nsh-picks">${nshPick('t', x)}${nshPick('z', x)}${nshPick('m', x)}</div>
+      <label class="nsh-cat"><span>Catatan</span><textarea rows="1" data-nsh-in="catatan" maxlength="1000" placeholder="Catatan hari ini (opsional)">${esc(x.catatan)}</textarea></label>
+      ${x.ada && !x.kosong ? '<button type="button" class="nsh-hapus" data-nsh="kosong">Kosongkan hari ini</button>' : ''}</div>`;
+  }
+  function nshRender() {
+    const root = document.querySelector('.nsh-root'); if (!root || !nsh) return;
+    const d = nsh.data, hariIni = tglHariIni(), q = normNm(nsh.q || '');
+    const rows = d ? [...nsh.rows.values()].filter((x) => !q || normNm(x.nama).includes(q)) : [];
+    const terisi = d ? [...nsh.rows.values()].filter((x) => x.ada).length : 0, total = nsh.rows?.size || 0;
+    const kepala = `<div class="nsh-kepala"><div class="nsh-tgl"><button type="button" data-nsh="mundur" aria-label="Hari sebelumnya">‹</button>
+        <label><span>${nshLabel(nsh.tanggal)}</span><input type="date" data-nsh-in="tanggal" value="${nsh.tanggal}" max="${hariIni}" aria-label="Tanggal setoran"></label>
+        <button type="button" data-nsh="maju" aria-label="Hari berikutnya"${nsh.tanggal >= hariIni ? ' disabled' : ''}>›</button>${nsh.tanggal !== hariIni ? '<button type="button" class="nsh-kini" data-nsh="hariini">Hari ini</button>' : ''}</div>
+        ${d ? `<p class="nsh-pk">Masuk rekap <b>Pekan ${d.periode.pekan} ${BULAN_P[d.periode.bulan - 1]}</b> (${esc(d.rentang)}) · ${terisi} dari ${total} santri sudah diisi hari ini</p><div class="nsh-bar"><i style="width:${total ? (terisi / total) * 100 : 0}%"></i></div>` : ''}
+        <p class="nsh-ket">Mode <b>harian</b>: rekap pekanan dihitung otomatis dari semua hari dalam pekan. Ganti cara isi di menu <b>Lainnya</b>.</p></div>`;
+    let isi;
+    if (nsh.perluHq) isi = '<p class="nsh-info">Pilih halaqah terlebih dahulu (pilihan halaqah di bagian atas halaman).</p>';
+    else if (nsh.muat && !d) isi = '<p class="nsh-info">Memuat…</p>';
+    else if (nsh.pesan && !d) isi = `<p class="nsh-info err">${esc(nsh.pesan)} <button type="button" data-nsh="ulang">Coba lagi</button></p>`;
+    else if (!total) isi = '<p class="nsh-info">Belum ada santri binaan.</p>';
+    else isi = `${total > 6 ? `<input class="nsh-cari" type="search" data-nsh-in="cari" placeholder="Cari santri…" value="${esc(nsh.q || '')}">` : ''}<div class="nsh-list">${rows.map(nshKartu).join('') || '<p class="nsh-info">Santri tidak ditemukan.</p>'}</div>`;
+    const n = nsh.dirty.size, belum = d ? [...nsh.rows.values()].filter((x) => !x.ada && !nsh.dirty.has(x.id)).length : 0;
+    const bar = d && total ? `<div class="nsh-simpan" data-nuris-simpan-bar><div class="nsh-simpan-in"><span>${nsh.pesan && d ? `<b class="err">${esc(nsh.pesan)}</b>` : n ? `<b>${n}</b> santri berubah${belum ? ` · ${belum} belum diisi (tersimpan hadir)` : ''}` : belum ? `${belum} santri belum diisi hari ini` : 'Tidak ada perubahan'}</span>
+      <button type="button" data-nsh="simpan"${nsh.simpan || (!n && !belum) ? ' disabled' : ''}>${nsh.simpan ? 'Menyimpan…' : 'Simpan ' + HARI_P[nshTgl(nsh.tanggal).getUTCDay()]}</button></div></div>` : '';
+    const sig = kepala + isi + bar; if (sig === nsh.sig) return; nsh.sig = sig;
+    const fokus = document.activeElement && root.contains(document.activeElement) ? { sel: document.activeElement.closest('[data-nsh-sid]')?.dataset.nshSid, k: document.activeElement.dataset.nshIn, a: document.activeElement.selectionStart } : null;
+    root.innerHTML = kepala + isi + bar;
+    for (const k of root.querySelectorAll('[data-nsh-sid]')) k._nsh = nshAdapter(k.dataset.nshSid);
+    for (const m of root.querySelectorAll('[data-nsp-buka="m"]')) nujPasang(m, kartuDari(m));
+    if (fokus?.k) { const el = root.querySelector(`${fokus.sel ? `[data-nsh-sid="${CSS.escape(fokus.sel)}"] ` : ''}[data-nsh-in="${fokus.k}"]`); if (el) { el.focus(); try { if (fokus.a != null) el.setSelectionRange(fokus.a, fokus.a); } catch {} } }
+    if (root.querySelector('[data-nsp-buka]')) muatMushaf();
+  }
+  async function nshSimpan(timpa) {
+    if (!nsh?.data || nsh.simpan) return;
+    const items = [];
+    for (const x of nsh.rows.values()) {
+      if (!nsh.dirty.has(x.id) && x.ada) continue;
+      if (x.kosong) { items.push({ santri_id: x.id, kosong: true }); continue; }
+      const hb = (m) => ({ [`${m}_hal`]: Math.floor(x[m[0]].L / 15), [`${m}_baris`]: x[m[0]].L % 15 });
+      items.push({ santri_id: x.id, hadir: x.hadir, sakit: x.sakit, izin: x.izin, alfa: x.alfa, ...hb('tahsin'), ...hb('ziyadah'), ...hb('murajaah'),
+        nilai_tahsin: x.nilai.t, nilai_ziyadah: x.nilai.z, nilai_murajaah: x.nilai.m, tahsin_teks: x.t.teks, ziyadah_surat: x.z.teks, murajaah_juz: x.m.teks, catatan: x.catatan });
+    }
+    if (!items.length) return;
+    nsh.simpan = true; nsh.pesan = ''; nshRender();
+    const tgl = nsh.tanggal;
+    try {
+      const h = await mutApi('saveSetoranHarian', [tgl, items, timpa ? { timpa: true } : {}]);
+      if (!nsh || nsh.tanggal !== tgl) return;
+      nsh.simpan = false;
+      if (h && h.perlu_konfirmasi) {
+        const nm = h.perlu_konfirmasi;
+        if (confirm(`Catatan pekan ini untuk ${nm.slice(0, 5).join(', ')}${nm.length > 5 ? ` dan ${nm.length - 5} santri lain` : ''} sudah ditulis lewat mode pekanan.\n\nJika dilanjutkan, catatan pekanan mereka diganti dengan rekap dari setoran harian. Lanjutkan?`)) return nshSimpan(true);
+        nshRender(); return;
+      }
+      nsh.dirty = new Set(); window.__nspSetorUlang?.();
+      await nshMuat(tgl);
+      nsh.pesan = ''; nshToast(`Setoran ${nshLabel(tgl)} tersimpan · rekap Pekan ${h.periode.pekan} (${h.rentang}) diperbarui`);
+    } catch (err) { if (nsh) { nsh.simpan = false; nsh.pesan = err.message; nshRender(); } }
+  }
+  function nshToast(t) {
+    document.querySelector('.nsh-toast')?.remove();
+    const el = document.createElement('div'); el.className = 'nsh-toast'; el.setAttribute('role', 'status'); el.textContent = t; document.body.append(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+  function nshGanti(tgl) {
+    const hariIni = tglHariIni(); if (!tgl || tgl > hariIni) tgl = hariIni;
+    if (tgl === nsh.tanggal) return;
+    if (nsh.dirty.size && !confirm('Ada isian yang belum disimpan. Pindah tanggal dan buang perubahan?')) { nsh.sig = ''; nshRender(); return; }
+    nsh.tanggal = tgl; nsh.data = null; nsh.rows = new Map(); nsh.dirty = new Set(); nshMuat(tgl);
+  }
+  document.addEventListener('click', (e) => {
+    const root = e.target.closest?.('.nsh-root'); if (!root || !nsh) return;
+    const b = e.target.closest('button'); if (!b) return;
+    const kartu = b.closest('[data-nsh-sid]'), x = kartu && nsh.rows.get(kartu.dataset.nshSid);
+    if (b.dataset.nshSt && x) {
+      const k = b.dataset.k, v = Math.max(0, Math.min(20, (Number(x[k]) || 0) + Number(b.dataset.nshSt)));
+      x[k] = String(v); x.kosong = false;
+      // Sakit/izin/alfa bertambah → hadir berkurang agar jumlahnya tetap sama dengan pertemuan hari itu.
+      if (k !== 'hadir' && +b.dataset.nshSt > 0) { const tot = ['hadir', 'sakit', 'izin', 'alfa'].reduce((t, q) => t + (Number(x[q]) || 0), 0); if (tot > x.pertemuan && Number(x.hadir) > 0) x.hadir = String(Number(x.hadir) - 1); }
+      nsh.dirty.add(x.id); nshRender(); return;
+    }
+    const a = b.dataset.nsh;
+    if (a === 'kosong' && x) { x.kosong = true; nsh.dirty.add(x.id); nshRender(); }
+    else if (a === 'mundur') nshGanti(nshGeser(nsh.tanggal, -1));
+    else if (a === 'maju') nshGanti(nshGeser(nsh.tanggal, 1));
+    else if (a === 'hariini') nshGanti(tglHariIni());
+    else if (a === 'ulang') nshMuat(nsh.tanggal);
+    else if (a === 'simpan') nshSimpan(false);
+  });
+  document.addEventListener('input', (e) => {
+    const el = e.target; if (!nsh || !el.closest?.('.nsh-root') || !el.dataset.nshIn) return;
+    const k = el.dataset.nshIn;
+    if (k === 'cari') { nsh.q = el.value; nshRender(); return; }
+    if (k === 'tanggal') return;
+    const kartu = el.closest('[data-nsh-sid]'), x = kartu && nsh.rows.get(kartu.dataset.nshSid); if (!x) return;
+    x[k] = k === 'catatan' ? el.value : el.value.replace(/\D/g, '').slice(0, 2); x.kosong = false; nsh.dirty.add(x.id); nshRender();
+  });
+  document.addEventListener('change', (e) => { if (nsh && e.target.dataset?.nshIn === 'tanggal' && e.target.closest('.nsh-root')) nshGanti(e.target.value); });
+  addEventListener('beforeunload', (e) => { if (nshMode() === 'harian' && nsh?.dirty.size) { e.preventDefault(); e.returnValue = ''; } });
+  /** Halaman Setor dalam mode harian: sembunyikan formulir pekanan React, tampilkan formulir harian. */
+  function setorHarian() {
+    if (APP !== 'mutabaah') return;
+    const sel = document.querySelector('select[aria-label="Bulan"]');
+    const panel = sel?.closest('.space-y-4');
+    for (const h of document.querySelectorAll('h1')) { const t = h.dataset.npSalin ? null : h; if (t && /^Setoran (pekanan|harian)$/.test(t.textContent.trim())) salinTeks(t, nshMode() === 'harian' ? 'Setoran harian' : null); }
+    if (nshMode() !== 'harian' || !panel) {
+      const r = document.querySelector('.nsh-root');
+      if (r && (!panel || nshMode() !== 'harian')) { r.remove(); document.querySelector('.nsh-asli')?.classList.remove('nsh-asli'); if (!panel) nsh = null; }
+      return;
+    }
+    panel.classList.add('nsh-asli');
+    let root = panel.previousElementSibling?.classList?.contains('nsh-root') ? panel.previousElementSibling : null;
+    if (!root) { root = document.createElement('div'); root.className = 'nsh-root'; panel.before(root); if (nsh) nsh.sig = ''; }
+    if (!nsh) { nsh = { tanggal: tglHariIni(), data: null, rows: new Map(), dirty: new Set(), muat: false, simpan: false, pesan: '', sig: '', q: '', mulai: Date.now() }; setTimeout(jadwal, 1600); }
+    // Pimpinan/koordinator: santri mengikuti halaqah yang dipilih (argumen getSetoranFormData terakhir dari formulir pekanan).
+    const hk = nshHk();
+    if (!nsh.muat && !nsh.pesan && ((!nsh.data && !nsh.perluHq) || nsh.hk !== hk) && (window.__nspSetorArgs || Date.now() - nsh.mulai > 1500)) nshMuat(nsh.tanggal);
+    else nshRender();
   }
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
