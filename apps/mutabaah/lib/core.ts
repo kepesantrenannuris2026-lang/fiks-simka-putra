@@ -1,6 +1,7 @@
 import { waFor, setDirektoriWa, direktoriWaTerisi } from "./waDirectory";
 import { ARBAIN_TOTAL } from "./arbain";
 import * as T from "./target";
+import * as JZ from "./juzZiyadah";
 import { q, tx } from "./db";
 import * as U from "./util";
 import { usernameFromName } from "./sync";
@@ -320,6 +321,8 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
       await audit(run, u, old ? "UPDATE" : "CREATE", "Setoran", rec.id, old || null, rec);
     }
   });
+  // Juz yang tuntas lewat ziyadah otomatis ditandai "juz selesai" (tanda manual tidak pernah dihapus).
+  try { await rekapJuzZiyadah(valid.filter((v) => v.f.ziyadah_surat).map((v) => v.x.id), u, ctx); } catch (e) { console.error("rekap juz ziyadah", e); }
   await ctx.kick();
   return { ok: true, count: valid.length, periode: { tahun, bulan, pekan } };
 }
@@ -470,6 +473,81 @@ export async function saveJuzHafalan(u: User, santri_id: any, juzList: any, diuj
   if (diujiList != null) { diuji = cek(diujiList).filter((j) => juz.includes(j)); patch.juz_diuji = diuji.join(","); }
   await upsertHafalan(u, s, patch, "UPDATE_JUZ", ctx);
   return { ok: true, juz_selesai: juz, juz_diuji: diuji, jumlah: juz.length };
+}
+
+/* ============ juz selesai lewat ziyadah & ujian kenaikan juz (7 Des 2026) ============ */
+export const USER_SISTEM: User = { username: "sistem", nama: "Sistem (rekap ziyadah)", role: "pimpinan", musyrif_master: "" };
+/** Tambahkan juz yang seluruh ayatnya tercatat di ziyadah santri ke peta juz selesai. Hanya menambah, tidak menghapus. */
+export async function rekapJuzZiyadah(ids: string[], u: User, ctx: Ctx) {
+  ids = [...new Set(ids.filter(Boolean))];
+  if (!ids.length) return 0;
+  const per: Record<string, string[]> = {};
+  (await q("SELECT santri_id, ziyadah_surat FROM setoran WHERE santri_id = ANY($1) AND coalesce(ziyadah_surat,'') <> ''", [ids])).forEach((r: any) => (per[r.santri_id] ??= []).push(r.ziyadah_surat));
+  const haf: Record<string, any> = {};
+  (await q("SELECT santri_id, juz_selesai FROM hafalan WHERE santri_id = ANY($1)", [Object.keys(per)])).forEach((r: any) => (haf[r.santri_id] = r));
+  const san: Record<string, any> = {};
+  (await q("SELECT id, nama FROM santri WHERE id = ANY($1)", [Object.keys(per)])).forEach((r: any) => (san[r.id] = r));
+  let n = 0;
+  for (const id of Object.keys(per)) {
+    const jz = JZ.juzSelesaiDariZiyadah(per[id]); if (!jz.length || !san[id]) continue;
+    const lama = U.parseJuzList(haf[id]?.juz_selesai), baru = U.parseJuzList([...lama, ...jz]);
+    if (baru.join() === lama.join()) continue;
+    await upsertHafalan(u, san[id], { juz_selesai: baru.join(","), diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "ZIYADAH_JUZ", ctx);
+    n++;
+  }
+  return n;
+}
+/** Rekap sekali untuk seluruh santri aktif (dijalankan otomatis oleh pekerjaan latar). */
+export async function rekapJuzZiyadahSemua(ctx: Ctx) {
+  const ids = (await q("SELECT DISTINCT s.id FROM santri s JOIN setoran t ON t.santri_id=s.id WHERE s.aktif AND coalesce(t.ziyadah_surat,'') <> ''")).map((r: any) => r.id);
+  return rekapJuzZiyadah(ids, USER_SISTEM, ctx);
+}
+const POT_UJ = ["khafi", "jali", "lupa", "tidak"] as const;
+export async function getUjianJuz(u: User, santriId: any) {
+  const s = await findSantri(u, santriId);
+  const h = (await q("SELECT juz_selesai, juz_diuji FROM hafalan WHERE santri_id=$1", [s.id]))[0] || {};
+  const sel = U.parseJuzList(h.juz_selesai), uji = U.parseJuzList(h.juz_diuji).filter((j: number) => sel.includes(j));
+  const riwayat = await q("SELECT id, juz, metode, rincian, nilai, lulus, catatan, penguji, to_char(tanggal,'YYYY-MM-DD') AS tanggal FROM ujian_juz WHERE santri_id=$1 ORDER BY tanggal DESC, dibuat_pada DESC LIMIT 60", [s.id]);
+  const dariZiyadah = JZ.juzSelesaiDariZiyadah((await q("SELECT ziyadah_surat FROM setoran WHERE santri_id=$1 AND coalesce(ziyadah_surat,'') <> ''", [s.id])).map((r: any) => r.ziyadah_surat));
+  return { santri: { id: s.id, nama: s.nama }, juz_selesai: sel, juz_diuji: uji, juz_ziyadah: dariZiyadah, kkm: T.KKM, potongan: T.POTONGAN_V2, riwayat: riwayat.map((r: any) => ({ ...r, nilai: Number(r.nilai) })) };
+}
+/** Simpan ujian kenaikan juz: 5 pertanyaan (metode "soal") atau baca per 5 halaman (metode "halaman", 1–8 bagian).
+ *  Nilai = 100 − potongan (khafi 0,5 · jali 1 · lupa 3 · tidak lanjut 10); lulus bila ≥ KKM. Juz ditandai selesai,
+ *  dan bila lulus juga ditandai sudah diuji pada peta juz santri. */
+export async function saveUjianJuz(u: User, santriId: any, d: any, ctx: Ctx) {
+  const s = await findSantri(u, santriId);
+  d = d || {};
+  const juz = U.requiredInt(d.juz, "Juz", 1, 30);
+  const metode = d.metode === "halaman" ? "halaman" : d.metode === "soal" ? "soal" : null;
+  if (!metode) throw new Error("Pilih metode ujian.");
+  if (!Array.isArray(d.items)) throw new Error("Rincian ujian tidak valid.");
+  if (metode === "soal" && d.items.length !== T.SOAL_PER_JUZ) throw new Error(`Ujian per pertanyaan harus ${T.SOAL_PER_JUZ} soal.`);
+  if (metode === "halaman" && (d.items.length < 1 || d.items.length > 8)) throw new Error("Jumlah bagian bacaan tidak valid.");
+  const items = d.items.map((it: any, i: number) => {
+    const o: any = { label: U.clip(U.safeText(it?.label || (metode === "soal" ? `Soal ${i + 1}` : `Bagian ${i + 1}`), 60), 60) };
+    for (const k of POT_UJ) o[k] = U.requiredInt(it?.[k] ?? 0, `${o.label} ${k}`, 0, 99);
+    return o;
+  });
+  const nilai = T.nilaiItem({ soal: items }), lulus = nilai >= T.KKM;
+  const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal || "")) ? String(d.tanggal) : U.todayWib();
+  if (tanggal > U.todayWib()) throw new Error("Tanggal ujian tidak boleh melebihi hari ini.");
+  const rec: any = {
+    id: U.uid(), santri_id: s.id, santri_nama: U.clip(s.nama, 200), unit: U.clip(s.unit || "", 100), tingkat: U.clip(s.tingkat || "", 30), halaqah: U.clip(s.halaqah || "", 100),
+    musyrif: U.clip(s.musyrif || "", 200), juz, metode, rincian: JSON.stringify(items), nilai, lulus, catatan: U.safeText(d.catatan, 600),
+    penguji: U.clip(u.nama, 120), penguji_username: U.clip(u.username, 100), tanggal,
+  };
+  await tx(async (run) => {
+    const cols = Object.keys(rec);
+    await run(`INSERT INTO ujian_juz (${cols.join(",")}) VALUES (${cols.map((_, i) => "$" + (i + 1)).join(",")})`, cols.map((c) => rec[c]));
+    await audit(run, u, "UJIAN_KENAIKAN_JUZ", "UjianJuz", rec.id, null, { ...rec, rincian: items });
+  });
+  const h = (await q("SELECT juz_selesai, juz_diuji FROM hafalan WHERE santri_id=$1", [s.id]))[0] || {};
+  const sel = U.parseJuzList(h.juz_selesai), uji = U.parseJuzList(h.juz_diuji);
+  const ns = U.parseJuzList([...sel, juz]), nu = lulus ? U.parseJuzList([...uji, juz]) : uji;
+  if (ns.join() !== sel.join() || nu.join() !== uji.join())
+    await upsertHafalan(u, s, { juz_selesai: ns.join(","), juz_diuji: nu.join(","), diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "UJIAN_JUZ", ctx);
+  await ctx.kick();
+  return { ok: true, nilai, lulus, kkm: T.KKM, juz, juz_selesai: ns, juz_diuji: nu.filter((j: number) => ns.includes(j)) };
 }
 
 /* ============ dashboard ============ */

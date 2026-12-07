@@ -306,3 +306,28 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsp-nilai button[aria-pressed="true"].h-b,.nsp-nl.h-b{background:#f2b632;border-color:#f2b632;color:#0b3d2e}
 .nsp-nilai button[aria-pressed="true"].h-c,.nsp-nl.h-c{background:#c2414b;border-color:#c2414b;color:#fff}
 .nsp-nl{flex:none;min-width:30px;padding:3px 7px;border-radius:8px;font-size:12.5px;font-weight:800;text-align:center}
+/* Ujian tahfidz kenaikan juz (7 Des 2026) */
+.nuj-buka{margin-top:8px}.nuj-ic{background:#fdf3e2!important;color:#b8650f!important;font-weight:800}
+.nuj-lbl{margin:4px 0 6px;font-size:12.5px;font-weight:800;color:#14261c}.nuj-lbl small{font-weight:600;color:#5b6b63}
+.nuj-peta{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-bottom:12px}
+.nuj-juz{height:32px;border:1px solid #dfe7e2;border-radius:9px;background:#f6f8f7;font:inherit;font-size:12.5px;font-weight:700;color:#7a8a82;cursor:pointer}
+.nuj-juz.sel{background:#e3f4ea;border-color:#9fd3b4;color:#17673a}.nuj-juz.uji{background:#fdebd6;border-color:#f0b878;color:#a2560d}
+.nuj-juz.on{outline:2px solid #1d5fa8;outline-offset:1px;color:#0d3f78}
+.nuj-items{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
+.nuj-item{padding:8px 10px;border:1px solid #e6ece8;border-radius:12px;background:#fbfcfb}.nuj-item>b{display:block;margin-bottom:6px;font-size:13px}
+.nuj-pots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.nuj-pot{display:flex;flex-direction:column;align-items:center;gap:3px}.nuj-pot small{font-size:10.5px;color:#5b6b63;text-align:center;line-height:1.15}.nuj-pot i{font-style:normal;color:#b23a2b}
+.nuj-pot span{display:flex;align-items:center;border:1px solid #dfe7e2;border-radius:9px;background:#fff;overflow:hidden}
+.nuj-pot button{width:26px;height:30px;border:0;background:none;font:inherit;font-size:16px;color:#14261c;cursor:pointer}.nuj-pot output{min-width:18px;text-align:center;font-weight:800;font-size:13px}
+.nuj-rekap{display:flex;align-items:baseline;gap:8px;margin-bottom:12px;padding:10px 12px;border-radius:12px;background:#e9f5ee;color:#17673a}
+.nuj-rekap span{font-size:12.5px;font-weight:700}.nuj-rekap b{font-size:22px}.nuj-rekap em{margin-left:auto;font-style:normal;font-weight:800;font-size:13px}
+.nuj-rekap.ulang{background:#fdecea;color:#a3271b}
+.nuj-f{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:12.5px;font-weight:700;color:#5b6b63}
+.nuj-f input,.nuj-f textarea{padding:8px 10px;border:1px solid #dfe7e2;border-radius:10px;font:inherit;font-size:14px;color:#14261c;background:#fff}
+.nuj-riwayat{margin:0 0 8px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.nuj-riwayat li{padding:7px 10px;border-radius:10px;background:#f6f8f7;font-size:13px}.nuj-riwayat small{display:block;color:#5b6b63;font-size:11.5px}
+.nuj-riwayat .ok,.nuj-hasil.ok{color:#17673a;font-weight:800}.nuj-riwayat .ulang,.nuj-hasil.ulang{color:#a3271b;font-weight:800}
+.nuj-hasil{margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#f3f7f4;font-size:13px}
+.nuj-aksi{display:flex;gap:8px}.nuj-aksi button{min-height:44px;border-radius:12px;font:inherit;font-weight:800;cursor:pointer}
+.nuj-batal{flex:0 0 auto;padding:0 16px;border:1px solid #dfe7e2;background:#fff;color:#14261c}
+.nuj-simpan{flex:1;border:0;background:#0b6b45;color:#fff}.nuj-simpan:disabled{opacity:.6}

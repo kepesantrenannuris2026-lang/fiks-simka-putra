@@ -940,6 +940,7 @@
       const nl = nilaiKini(kartu, mode);
       const sig = isi + '|' + mode + '|' + nl;
       if (btn.dataset.sig !== sig) { btn.dataset.sig = sig; btn.innerHTML = `<span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span></span>${nl ? `<span class="nsp-nl h-${nl === 'B+' ? 'bp' : nl.toLowerCase()}" title="Nilai ${LABEL[mode]}">${esc(nl)}</span>` : ''}<span class="nsp-go">›</span>`; }
+      if (mode === 'm') nujPasang(btn, kartu);
     }
     // 2) Kolom teks surat/juz di "Nilai, surat, dan catatan" disembunyikan (sudah diisi lewat pemilih di atas).
     for (const inp of document.querySelectorAll('input[placeholder^="Surat/ayat ziyadah"], input[placeholder^="Juz murajaah"]')) {
@@ -954,6 +955,114 @@
       const t = tg.firstChild; if (t && t.nodeType === 3 && /Nilai, surat, dan catatan/.test(t.nodeValue)) t.nodeValue = 'Catatan';
     }
     if (document.querySelector('[data-nsp-buka]')) muatMushaf();
+  }
+
+  /* ---------- Mutabaah › Setor: Ujian tahfidz kenaikan juz (7 Des 2026) ----------
+     Di bawah Murajaah tiap kartu santri. Juz yang selesai dihafal diuji dengan 5 pertanyaan atau dibaca per 5 halaman;
+     nilai = 100 − potongan (khafi 0,5 · jali 1 · lupa 3 · tidak lanjut 10), lulus bila ≥ KKM 75. Hasil langsung tersimpan
+     di server (riwayat ujian) dan juz ditandai selesai + sudah diuji pada peta "Tandai juz selesai". */
+  const POT_UJ = [['khafi', 'Khafi', 0.5], ['jali', 'Jali', 1], ['lupa', 'Lupa', 3], ['tidak', 'Tidak lanjut', 10]];
+  let nuj = null;
+  async function mutApi(fn, args) {
+    const token = ujToken(); if (!token) throw new Error('Sesi berakhir. Silakan masuk kembali.');
+    const f = window.__nspFetchAsli || window.fetch;
+    const r = await f('https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'x-region': 'ap-southeast-1' }, body: JSON.stringify({ fn, args }) });
+    const j = await r.json().catch(() => null);
+    if (!j || !j.ok) throw new Error(j?.error || 'Server tidak dapat dihubungi.');
+    return j.data;
+  }
+  const halAyat = (n, a) => (MUSHAF ? Math.floor(MUSHAF.mulai[idxAyat(n, a)] / 15) + 1 : null);
+  function halJuz(j) {
+    const [s, a] = AWAL_JUZ[j - 1], awal = halAyat(s, a);
+    let akhir = null; if (j === 30) akhir = 604; else { const [s2, a2] = AWAL_JUZ[j]; const g = idxAyat(s2, a2) - 1; let n = 114; while (n > 1 && idxAyat(n, 1) > g) n--; akhir = halAyat(n, g - idxAyat(n, 1) + 1); }
+    if (awal == null || akhir == null) { const p0 = j === 1 ? 1 : (j - 1) * 20 + 2; return [p0, j === 30 ? 604 : p0 + 19]; }
+    return [awal, akhir];
+  }
+  function itemsBaru(metode, juz) {
+    if (metode === 'soal') return Array.from({ length: 5 }, (_, i) => ({ label: `Soal ${i + 1}`, khafi: 0, jali: 0, lupa: 0, tidak: 0 }));
+    const [a, b] = halJuz(juz), out = [];
+    for (let p = a; p <= b; p += 5) out.push({ label: `Hal. ${p}–${Math.min(p + 4, b)}`, khafi: 0, jali: 0, lupa: 0, tidak: 0 });
+    return out.slice(0, 8);
+  }
+  const nilaiUj = (items) => Math.max(0, Math.round((100 - items.reduce((t, it) => t + POT_UJ.reduce((x, [k, , p]) => x + (it[k] || 0) * p, 0), 0)) * 10) / 10);
+  const tglHariIni = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  function nujBuka(kartu) {
+    const r = rowKartu(kartu); if (!r?.santri_id) return;
+    const nama = kartu.querySelector('p.font-bold, p')?.textContent?.trim() || r.santri_nama || '';
+    muatMushaf();
+    nuj = { kartu, sid: r.santri_id, nama, info: null, juz: null, metode: 'soal', items: itemsBaru('soal', 30), catatan: '', tanggal: tglHariIni(), simpan: false, pesan: '', hasil: null };
+    const root = document.createElement('div'); root.className = 'nuj-root nsp-root';
+    root.innerHTML = `<div class="nsp-scrim" data-nuj="tutup"></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="Ujian kenaikan juz">
+      <header class="nsp-head"><div class="nsp-grip"></div><h2>Ujian kenaikan juz</h2><p>${esc(nama)} · 5 pertanyaan atau baca per 5 halaman</p></header>
+      <div class="nsp-body nuj-body"></div>
+      <footer class="nsp-foot nuj-foot"></footer></section>`;
+    document.body.append(root); document.documentElement.classList.add('nsp-kunci');
+    nujRender();
+    mutApi('getUjianJuz', [nuj.sid]).then((info) => {
+      if (!nuj || nuj.sid !== info.santri.id) return;
+      nuj.info = info;
+      const urut = URUT_JUZ.filter((j) => (info.juz_selesai.includes(j) || info.juz_ziyadah.includes(j)) && !info.juz_diuji.includes(j));
+      nuj.juz = urut[0] || URUT_JUZ.find((j) => !info.juz_selesai.includes(j)) || 30;
+      nuj.items = itemsBaru(nuj.metode, nuj.juz); nujRender();
+    }).catch((e) => { if (nuj) { nuj.pesan = e.message; nujRender(); } });
+  }
+  function nujTutup() { document.querySelector('.nuj-root')?.remove(); if (!document.querySelector('.nsp-root')) document.documentElement.classList.remove('nsp-kunci'); nuj = null; }
+  function nujRender() {
+    const body = document.querySelector('.nuj-body'), foot = document.querySelector('.nuj-foot'); if (!body || !nuj) return;
+    const i = nuj.info;
+    if (!i) { body.innerHTML = nuj.pesan ? `<p class="nsp-warn">${esc(nuj.pesan)}</p>` : '<p class="nsp-ket">Memuat data hafalan…</p>'; foot.innerHTML = '<div class="nuj-aksi"><button type="button" class="nuj-batal" data-nuj="tutup">Tutup</button></div>'; return; }
+    const sel = new Set([...i.juz_selesai, ...i.juz_ziyadah]), uji = new Set(i.juz_diuji);
+    const peta = URUT_JUZ.map((j) => `<button type="button" class="nuj-juz${uji.has(j) ? ' uji' : sel.has(j) ? ' sel' : ''}${nuj.juz === j ? ' on' : ''}" data-nuj="juz" data-j="${j}" aria-pressed="${nuj.juz === j}" title="Juz ${j}${uji.has(j) ? ' · sudah diuji' : sel.has(j) ? ' · selesai dihafal' : ''}">${j}</button>`).join('');
+    const n = nilaiUj(nuj.items), lulus = n >= (i.kkm || 75);
+    const baris = nuj.items.map((it, x) => `<div class="nuj-item"><b>${esc(it.label)}</b><div class="nuj-pots">${POT_UJ.map(([k, l, p]) => `<div class="nuj-pot"><small>${l} <i>−${String(p).replace('.', ',')}</i></small><span><button type="button" data-nuj="kurang" data-i="${x}" data-k="${k}" aria-label="Kurangi ${l} ${esc(it.label)}">−</button><output>${it[k]}</output><button type="button" data-nuj="tambah" data-i="${x}" data-k="${k}" aria-label="Tambah ${l} ${esc(it.label)}">+</button></span></div>`).join('')}</div></div>`).join('');
+    const riwayat = (i.riwayat || []).slice(0, 8).map((r) => `<li><b>Juz ${r.juz}</b> · ${r.metode === 'soal' ? '5 pertanyaan' : 'per 5 halaman'} · ${String(r.nilai).replace('.', ',')} <span class="${r.lulus ? 'ok' : 'ulang'}">${r.lulus ? 'Lulus' : 'Mengulang'}</span><small>${esc(r.tanggal)} · ${esc(r.penguji)}</small></li>`).join('');
+    body.innerHTML = `${nuj.hasil ? `<p class="nuj-hasil ${nuj.hasil.lulus ? 'ok' : 'ulang'}" role="status">Tersimpan: Juz ${nuj.hasil.juz} · nilai ${String(nuj.hasil.nilai).replace('.', ',')} · ${nuj.hasil.lulus ? 'Lulus — ditandai sudah diuji' : 'Mengulang — juz ditandai selesai, belum lulus ujian'}.</p>` : ''}
+      <p class="nuj-lbl">Pilih juz <small>hijau = selesai dihafal · oranye = sudah diuji</small></p><div class="nuj-peta">${peta}</div>
+      <div class="nsp-tabs" role="tablist" aria-label="Metode ujian"><button type="button" role="tab" data-nuj="metode" data-m="soal" aria-selected="${nuj.metode === 'soal'}">5 pertanyaan</button><button type="button" role="tab" data-nuj="metode" data-m="halaman" aria-selected="${nuj.metode === 'halaman'}">Baca per 5 halaman</button></div>
+      <p class="nsp-ket">Juz ${nuj.juz} · ${nuj.metode === 'soal' ? 'penguji memberi 5 pertanyaan sambung ayat' : `halaman ${halJuz(nuj.juz).join('–')} dibaca per 5 halaman`}. Catat kesalahan tiap bagian.</p>
+      <div class="nuj-items">${baris}</div>
+      <div class="nuj-rekap ${lulus ? 'ok' : 'ulang'}"><span>Nilai</span><b>${String(n).replace('.', ',')}</b><em>${lulus ? 'Lulus' : 'Mengulang'} (KKM ${i.kkm || 75})</em></div>
+      <label class="nuj-f"><span>Tanggal ujian</span><input type="date" data-nuj="tanggal" value="${esc(nuj.tanggal)}" max="${tglHariIni()}"></label>
+      <label class="nuj-f"><span>Catatan (opsional)</span><textarea data-nuj="catatan" rows="2" maxlength="600" placeholder="mis. lancar, perlu perbaikan di halaman 590">${esc(nuj.catatan)}</textarea></label>
+      ${riwayat ? `<p class="nuj-lbl">Riwayat ujian kenaikan juz</p><ul class="nuj-riwayat">${riwayat}</ul>` : ''}
+      ${nuj.pesan ? `<p class="nsp-warn" role="alert">${esc(nuj.pesan)}</p>` : ''}`;
+    foot.innerHTML = `<div class="nuj-aksi"><button type="button" class="nuj-batal" data-nuj="tutup">Tutup</button><button type="button" class="nuj-simpan" data-nuj="simpan" ${nuj.simpan ? 'disabled' : ''}>${nuj.simpan ? 'Menyimpan…' : `Simpan ujian Juz ${nuj.juz}`}</button></div>`;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-nuj]');
+    const buka = e.target.closest?.('.nuj-buka');
+    if (buka) { const k = kartuDari(buka); if (k) nujBuka(k); return; }
+    if (!b || !nuj || !b.closest('.nuj-root')) return;
+    const a = b.dataset.nuj;
+    if (a === 'tutup') return nujTutup();
+    if (a === 'juz') { nuj.juz = +b.dataset.j; nuj.items = itemsBaru(nuj.metode, nuj.juz); nuj.hasil = null; }
+    else if (a === 'metode') { nuj.metode = b.dataset.m; nuj.items = itemsBaru(nuj.metode, nuj.juz); }
+    else if (a === 'tambah' || a === 'kurang') { const it = nuj.items[+b.dataset.i]; it[b.dataset.k] = Math.max(0, Math.min(99, (it[b.dataset.k] || 0) + (a === 'tambah' ? 1 : -1))); }
+    else if (a === 'simpan') {
+      if (nuj.simpan) return;
+      nuj.simpan = true; nuj.pesan = ''; nujRender();
+      const kirim = { juz: nuj.juz, metode: nuj.metode, items: nuj.items, catatan: nuj.catatan, tanggal: nuj.tanggal }, sid = nuj.sid;
+      mutApi('saveUjianJuz', [sid, kirim]).then((h) => mutApi('getUjianJuz', [sid]).then((info) => {
+        if (!nuj || nuj.sid !== sid) return;
+        nuj.info = info; nuj.hasil = h; nuj.simpan = false; nuj.catatan = ''; nuj.items = itemsBaru(nuj.metode, nuj.juz); nujRender();
+        document.querySelector('.nuj-body')?.scrollTo({ top: 0, behavior: 'smooth' });
+      })).catch((err) => { if (nuj) { nuj.simpan = false; nuj.pesan = err.message; nujRender(); } });
+      return;
+    }
+    else return;
+    nujRender();
+  });
+  document.addEventListener('input', (e) => {
+    if (!nuj || !e.target.closest?.('.nuj-root')) return;
+    if (e.target.dataset.nuj === 'catatan') nuj.catatan = e.target.value;
+    if (e.target.dataset.nuj === 'tanggal') nuj.tanggal = e.target.value;
+  });
+  document.addEventListener('keydown', (e) => { if (nuj && e.key === 'Escape') nujTutup(); });
+  function nujPasang(btnM, kartu) {
+    if (btnM.nextElementSibling?.classList?.contains('nuj-buka')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'nsp-pick nuj-buka';
+    b.innerHTML = '<span class="nsp-ic nuj-ic" aria-hidden="true">✓</span><span class="nsp-val"><small>Ujian kenaikan juz</small><span>Uji juz yang selesai dihafal</span></span><span class="nsp-go" aria-hidden="true">›</span>';
+    btnM.after(b);
   }
 
   /* ---- Pekan setoran Senin–Ahad (Mutabaah) ----

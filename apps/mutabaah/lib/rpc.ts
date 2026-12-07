@@ -6,14 +6,22 @@ import { q } from "./db";
 
 export type Job = "drain" | "import";
 const CACHE_FN = new Set(["getDashboard", "getNotifikasi", "getMonitoringPekan", "getPekanRiwayat"]);
-const READ_FN = new Set(["getHM", "getHMForm", "getHMRiwayat", "hmAkun", "getKelola", "me", "getHalaqahList", "getSetoranFormData", "getRekap", "getRaport", "getSertifikasi", "getArbain", "getUjian", "getUjianDaftar", "getUjianSantri", "getRaporSemester", "getRaporHalaqah", "getPenilaianTajwid", "getAkunList", "getMusyrifNames", "getSyncStatus"]);
+const READ_FN = new Set(["getHM", "getHMForm", "getHMRiwayat", "hmAkun", "getKelola", "me", "getHalaqahList", "getSetoranFormData", "getRekap", "getRaport", "getSertifikasi", "getArbain", "getUjian", "getUjianDaftar", "getUjianSantri", "getRaporSemester", "getRaporHalaqah", "getPenilaianTajwid", "getAkunList", "getMusyrifNames", "getSyncStatus", "getUjianJuz"]);
 export type Runner = (job: Job) => void; // menjalankan pekerjaan latar (EdgeRuntime.waitUntil / promise biasa)
 
 export function makeCtx(run: Runner): C.Ctx {
   return { kick: async (job?: string) => { if (gasConfigured()) run(job === "import" ? "import" : "drain"); } };
 }
 export async function runJob(job: Job) {
-  try { if (job === "import") await importAll(); await drainQueue(job === "import" ? 120000 : 50000); }
+  try {
+    if (job === "import") await importAll();
+    // Sekali saja: tandai juz yang sudah tuntas lewat ziyadah untuk seluruh santri (7 Des 2026).
+    if (!(await getMeta("rekap_juz_ziyadah_v1")) && (await q("INSERT INTO meta (key, value, updated_at) VALUES ('rekap_juz_ziyadah_v1', '{\"status\":\"berjalan\"}', now()) ON CONFLICT (key) DO NOTHING RETURNING key")).length) {
+      const n = await C.rekapJuzZiyadahSemua({ kick: async () => {} });
+      await q("UPDATE meta SET value=$1, updated_at=now() WHERE key='rekap_juz_ziyadah_v1'", [JSON.stringify({ status: "selesai", santri: n })]);
+    }
+    await drainQueue(job === "import" ? 120000 : 50000);
+  }
   catch (e) { console.error("job", job, e); }
 }
 
@@ -68,6 +76,8 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       saveHafalanAwal: () => C.saveHafalanAwal(u, a[0], a[1], a[2], a[3], a[4], a[5], ctx),
       saveHafalanTerverifikasi: () => C.saveHafalanTerverifikasi(u, a[0], a[1], a[2], a[3], a[4], a[5], ctx),
       saveJuzHafalan: () => C.saveJuzHafalan(u, a[0], a[1], a[2], ctx),
+      getUjianJuz: () => C.getUjianJuz(u, a[0]),
+      saveUjianJuz: () => C.saveUjianJuz(u, a[0], a[1], ctx),
       getAkunList: () => C.getAkunList(u),
       saveAkun: () => C.saveAkun(u, a[0], ctx),
       setAkunAktif: () => C.setAkunAktif(u, a[0], a[1], ctx),
