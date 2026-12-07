@@ -2279,6 +2279,8 @@ export async function getSetoranHarian(u: User, tanggal: any, hk?: string) {
   const P = U.periodeTanggal(D.t, D.b, D.h), R = U.rentangPekan(P.tahun, P.bulan, P.pekan);
   let santri = await santriForUser(u);
   if (hk) santri = santri.filter((s) => s.halaqah_key === hk);
+  // Pimpinan/koordinator tanpa halaqah terpilih: minta pilih halaqah dulu (tidak memuat seluruh pesantren).
+  if (!hk && santri.length > 60) return { perlu_halaqah: true, tanggal: D.s };
   const ids = santri.map((s) => s.id);
   const S = await statusHarian(ids, P.ym, P.pekan);
   const rows = santri.map((x) => {

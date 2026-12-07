@@ -23,6 +23,7 @@
         const url = typeof input === 'string' ? input : input?.url || '';
         if (/supabase\.co\/functions\/v1\//.test(url) && init && typeof init.body === 'string' && init.body.startsWith('{"fn":"')) {
           const b = JSON.parse(init.body); fn = b.fn;
+          if (fn === 'getSetoranFormData') window.__nspSetorArgs = b.args || [];
           if (fn === 'saveSetoranBatch' && Array.isArray(b.args?.[1])) {
             b.args[1] = b.args[1].map((it) => (it && it.santri_id in peta ? { ...it, tahsin_teks: peta[it.santri_id] } : it));
             init = { ...init, body: JSON.stringify(b) };
