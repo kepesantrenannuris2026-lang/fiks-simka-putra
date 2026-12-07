@@ -1072,7 +1072,7 @@ export async function semesterStatus(u: User, hk?: string) {
     total: items.length, bertarget, aman, persen_aman: bertarget ? Math.round((aman / bertarget) * 100) : null, counts,
     status_info: T.STATUS_INFO,
     per_jenjang: ["SMP", "SMA", "MA"].filter((j) => jen[j]).map((j) => jen[j]).concat(Object.keys(jen).filter((j) => !["SMP", "SMA", "MA"].includes(j)).map((j) => jen[j])),
-    per_unit: Object.values(unitG).sort((a: any, b: any) => (T.UNIT_ORDER.indexOf(a.unit_asli) + 99) % 99 - (T.UNIT_ORDER.indexOf(b.unit_asli) + 99) % 99 || String(a.unit).localeCompare(String(b.unit))),
+    per_unit: Object.values(unitG).sort((a: any, b: any) => (T.UNIT_ORDER.indexOf(a.unit_asli) + 99) % 99 - (T.UNIT_ORDER.indexOf(b.unit_asli) + 99) % 99 || String(a.unit_asli).localeCompare(String(b.unit_asli)) || Number(String(a.unit).endsWith("~pk")) - Number(String(b.unit).endsWith("~pk"))),
     target_lulusan: { santri: items.length, tercapai: items.filter((i) => i.lulus_target).length, default: T.TARGET_LULUSAN },
     perlu_perhatian: items.filter((i) => i.status === "jauh").sort((a, b) => (a.persen ?? 0) - (b.persen ?? 0)).slice(0, 8),
     makhraj_tajwid: makhrajTajwidRekap(list, uj),
