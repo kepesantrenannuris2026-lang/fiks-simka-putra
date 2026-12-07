@@ -2233,3 +2233,133 @@ export async function saveRaporSemester(u: User, santriId: any, ta: any, sem: an
   await ctx.kick();
   return hasil;
 }
+
+/* ============ setoran harian (7 Des 2026) ============
+ * Pengampu dapat memilih menulis setoran per hari. Setiap hari disimpan di setoran_harian, lalu
+ * catatan pekanan (tabel setoran — dipakai rekap, rapor, spreadsheet) dihitung ulang dari semua hari
+ * di pekan tersebut lewat saveSetoranBatch, sehingga seluruh rekap tetap memakai satu sumber. */
+const HARI_SG = ["Ahad", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+/** Pertemuan per hari: reguler 10/pekan → 2, tahfidz/PK SMP 18/pekan → 3. */
+export const pertemuanHarian = (x: any) => (T.pertemuanPekan(x) >= 18 ? 3 : 2);
+function cekTanggal(v: any) {
+  const s = String(v || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error("Tanggal tidak valid.");
+  const [t, b, h] = s.split("-").map(Number), d = new Date(Date.UTC(t, b - 1, h));
+  if (d.getUTCMonth() !== b - 1 || d.getUTCDate() !== h || t < 2025) throw new Error("Tanggal tidak valid.");
+  if (s > U.todayWib()) throw new Error("Setoran untuk tanggal yang belum tiba tidak dapat disimpan.");
+  return { s, t, b, h, dow: d.getUTCDay() };
+}
+const hurufRata = (vals: string[]) => {
+  const n = vals.map((v) => (T.NILAI_HURUF as any)[v]).filter((x) => x != null);
+  if (!n.length) return "";
+  const r = n.reduce((a, b) => a + b, 0) / n.length;
+  return r >= 90 ? "A" : r >= 80 ? "B+" : r >= 70 ? "B" : "C";
+};
+const gabung = (xs: string[], maks: number) => U.clip([...new Set(xs.map((x) => String(x || "").trim()).filter(Boolean))].join("; "), maks);
+const tglPendek = (iso: string) => { const [t, b, h] = iso.split("-").map(Number); return `${HARI_SG[new Date(Date.UTC(t, b - 1, h)).getUTCDay()]} ${h}/${b}`; };
+
+/** Status pekan per santri: hari yang sudah terisi & apakah catatan pekanannya ditulis manual (mode pekanan). */
+async function statusHarian(ids: string[], ym: string, pekan: number) {
+  const harian = await q("SELECT *, to_char(tanggal,'YYYY-MM-DD') AS tgl FROM setoran_harian WHERE ym=$1 AND pekan=$2 AND santri_id = ANY($3) ORDER BY tanggal", [ym, pekan, ids]);
+  const pekanan = await q("SELECT santri_id, dicatat_pada FROM setoran WHERE ym=$1 AND pekan=$2 AND santri_id = ANY($3)", [ym, pekan, ids]);
+  const per: Record<string, any[]> = {};
+  harian.forEach((r: any) => (per[r.santri_id] ||= []).push(r));
+  const manual: Record<string, boolean> = {};
+  pekanan.forEach((p: any) => {
+    const h = per[p.santri_id] || [];
+    const akhir = h.reduce((m, r) => Math.max(m, new Date(r.dicatat_pada).getTime()), 0);
+    // Catatan pekanan tanpa hari, atau diubah lewat mode pekanan setelah hari terakhir disimpan.
+    manual[p.santri_id] = !h.length || new Date(p.dicatat_pada).getTime() > akhir + 60000;
+  });
+  return { per, manual, adaPekan: new Set(pekanan.map((p: any) => p.santri_id)) };
+}
+
+export async function getSetoranHarian(u: User, tanggal: any, hk?: string) {
+  const D = cekTanggal(tanggal || U.todayWib());
+  const P = U.periodeTanggal(D.t, D.b, D.h), R = U.rentangPekan(P.tahun, P.bulan, P.pekan);
+  let santri = await santriForUser(u);
+  if (hk) santri = santri.filter((s) => s.halaqah_key === hk);
+  const ids = santri.map((s) => s.id);
+  const S = await statusHarian(ids, P.ym, P.pekan);
+  const rows = santri.map((x) => {
+    const hs = S.per[x.id] || [], r = hs.find((h) => h.tgl === D.s);
+    return {
+      santri_id: x.id, nama: x.nama, program: x.program, keterangan: x.keterangan, unit: x.unit, tingkat: x.tingkat, halaqah: x.halaqah,
+      pertemuan: pertemuanHarian(x), ada: !!r,
+      hadir: r ? r.hadir : pertemuanHarian(x), sakit: r ? r.sakit || "" : "", izin: r ? r.izin || "" : "", alfa: r ? r.alfa || "" : "",
+      tahsin: barisToHal(r ? r.tahsin_baris : 0), ziyadah: barisToHal(r ? r.ziyadah_baris : 0), murajaah: barisToHal(r ? r.murajaah_baris : 0),
+      nilai_tahsin: r?.nilai_tahsin || "", nilai_ziyadah: r?.nilai_ziyadah || "", nilai_murajaah: r?.nilai_murajaah || "",
+      tahsin_teks: r?.tahsin_teks || "", ziyadah_surat: r?.ziyadah_surat || "", murajaah_juz: r?.murajaah_juz || "", catatan: r?.catatan || "",
+      hari_terisi: hs.map((h) => h.tgl), pekan_ada: S.adaPekan.has(x.id), pekan_manual: !!S.manual[x.id],
+    };
+  });
+  return { tanggal: D.s, hari: HARI_SG[D.dow], hari_ini: U.todayWib(), periode: { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, rentang: U.labelPekan(P.tahun, P.bulan, P.pekan), dari: R.dari, sampai: R.sampai, rows };
+}
+
+/** Simpan setoran satu hari lalu rekap ulang catatan pekanan santri yang bersangkutan.
+ *  Santri yang catatan pekanannya ditulis manual (mode pekanan) tidak ditimpa tanpa opsi.timpa. */
+export async function saveSetoranHarian(u: User, tanggal: any, items: any[], opsi: any, ctx: Ctx) {
+  const D = cekTanggal(tanggal);
+  const P = U.periodeTanggal(D.t, D.b, D.h);
+  if (!Array.isArray(items) || !items.length || items.length > 500) throw new Error("Jumlah data yang disimpan tidak valid.");
+  const sm: Record<string, any> = {};
+  (await santriForUser(u)).forEach((x) => (sm[x.id] = x));
+  const seen: Record<string, boolean> = {};
+  const valid = items.map((d) => {
+    const id = String(d?.santri_id || ""), x = sm[id];
+    if (!x) throw new Error("Ada santri yang bukan binaan Anda atau sudah tidak aktif. Muat ulang halaman.");
+    if (seen[id]) throw new Error("Santri " + x.nama + " dikirim lebih dari sekali.");
+    seen[id] = true;
+    if (d.kosong) return { x, hapus: true, f: null as any };
+    const L = x.nama + ": ", H = U.MAKS_KEHADIRAN;
+    const nl = (v: any, l: string) => { if (v === "" || v == null) return null; const h = String(v).trim().toUpperCase(); if (!(h in T.NILAI_HURUF)) throw new Error(l + " harus A, B+, B, atau C."); return h; };
+    const f: any = {
+      hadir: U.optionalInt(d.hadir, L + "hadir", 0, H), sakit: U.optionalInt(d.sakit, L + "sakit", 0, H), izin: U.optionalInt(d.izin, L + "izin", 0, H), alfa: U.optionalInt(d.alfa, L + "alfa", 0, H),
+      tahsin_baris: validateAmount(d, "tahsin", L + "tahsin"), ziyadah_baris: validateAmount(d, "ziyadah", L + "ziyadah"), murajaah_baris: validateAmount(d, "murajaah", L + "murajaah"),
+      nilai_tahsin: nl(d.nilai_tahsin, L + "nilai tahsin"), nilai_ziyadah: nl(d.nilai_ziyadah, L + "nilai ziyadah"), nilai_murajaah: nl(d.nilai_murajaah, L + "nilai murajaah"),
+      tahsin_teks: U.safeText(d.tahsin_teks, 200), ziyadah_surat: U.safeText(d.ziyadah_surat, 300), murajaah_juz: U.safeText(d.murajaah_juz, 200), catatan: U.safeText(d.catatan, 1000),
+    };
+    ["hadir", "sakit", "izin", "alfa"].forEach((k) => (f[k] = f[k] ?? 0));
+    if (["hadir", "sakit", "izin", "alfa"].every((k) => d[k] === "" || d[k] == null)) f.hadir = pertemuanHarian(x);
+    return { x, hapus: false, f };
+  });
+  const ids = valid.map((v) => v.x.id);
+  const S0 = await statusHarian(ids, P.ym, P.pekan);
+  const bentrok = valid.filter((v) => !v.hapus && S0.manual[v.x.id]).map((v) => v.x.nama);
+  if (bentrok.length && !opsi?.timpa) return { ok: false, perlu_konfirmasi: bentrok };
+  const now = new Date().toISOString();
+  await tx(async (run) => {
+    const olds = await run("SELECT * FROM setoran_harian WHERE tanggal=$1 AND santri_id = ANY($2)", [D.s, ids]);
+    const om: Record<string, any> = {}; olds.forEach((o: any) => (om[o.santri_id] = o));
+    for (const v of valid) {
+      const old = om[v.x.id];
+      if (v.hapus) {
+        if (old) { await run("DELETE FROM setoran_harian WHERE id=$1", [old.id]); await audit(run, u, "DELETE", "SetoranHarian", old.id, old, null); }
+        continue;
+      }
+      const rec: any = { id: old ? old.id : U.uid(), tanggal: D.s, ym: P.ym, pekan: P.pekan, santri_id: v.x.id, dicatat_oleh: U.clip(u.username, 100), dicatat_pada: now, ...v.f };
+      const cols = Object.keys(rec);
+      await run(`INSERT INTO setoran_harian (${cols.join(",")}) VALUES (${cols.map((_, i) => "$" + (i + 1)).join(",")})
+        ON CONFLICT (santri_id, tanggal) DO UPDATE SET ${cols.filter((c) => !["id", "santri_id", "tanggal"].includes(c)).map((c) => c + "=EXCLUDED." + c).join(",")}`, cols.map((c) => rec[c]));
+      await audit(run, u, old ? "UPDATE" : "CREATE", "SetoranHarian", rec.id, old || null, rec);
+    }
+  });
+  // Rekap pekanan dari semua hari di pekan ini (santri yang masih punya catatan harian).
+  const S1 = await statusHarian(ids, P.ym, P.pekan);
+  const agg: any[] = [];
+  for (const id of ids) {
+    const hs = S1.per[id] || [];
+    if (!hs.length) continue; // semua hari dihapus → catatan pekanan dibiarkan apa adanya
+    const sum = (k: string) => hs.reduce((a, r) => a + (Number(r[k]) || 0), 0), hb = (k: string) => { const t = Math.min(sum(k + "_baris"), U.MAX_HAFALAN_BARIS); return { [k + "_hal"]: Math.floor(t / U.BARIS_PER_HAL), [k + "_baris"]: t % U.BARIS_PER_HAL }; };
+    const cap = (n: number) => Math.min(n, U.MAKS_KEHADIRAN);
+    agg.push({
+      santri_id: id, hadir: cap(sum("hadir")), sakit: cap(sum("sakit")), izin: cap(sum("izin")), alfa: cap(sum("alfa")),
+      ...hb("tahsin"), ...hb("ziyadah"), ...hb("murajaah"),
+      nilai_tahsin: hurufRata(hs.map((r) => r.nilai_tahsin)), nilai_ziyadah: hurufRata(hs.map((r) => r.nilai_ziyadah)), nilai_murajaah: hurufRata(hs.map((r) => r.nilai_murajaah)),
+      tahsin_teks: gabung(hs.map((r) => r.tahsin_teks), 200), ziyadah_surat: gabung(hs.map((r) => r.ziyadah_surat), 300), murajaah_juz: gabung(hs.map((r) => r.murajaah_juz), 200),
+      catatan: U.clip(hs.filter((r) => String(r.catatan || "").trim()).map((r) => tglPendek(r.tgl) + ": " + String(r.catatan).trim()).join(" · "), 1000),
+    });
+  }
+  if (agg.length) await saveSetoranBatch(u, { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, agg, ctx);
+  return { ok: true, count: valid.length, direkap: agg.length, periode: { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, rentang: U.labelPekan(P.tahun, P.bulan, P.pekan) };
+}

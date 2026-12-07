@@ -6,7 +6,7 @@ import { q } from "./db";
 
 export type Job = "drain" | "import";
 const CACHE_FN = new Set(["getDashboard", "getNotifikasi", "getMonitoringPekan", "getPekanRiwayat"]);
-const READ_FN = new Set(["getHM", "getHMForm", "getHMRiwayat", "hmAkun", "getKelola", "me", "getHalaqahList", "getSetoranFormData", "getRekap", "getRaport", "getSertifikasi", "getArbain", "getUjian", "getUjianDaftar", "getUjianSantri", "getRaporSemester", "getRaporHalaqah", "getPenilaianTajwid", "getAkunList", "getMusyrifNames", "getSyncStatus", "getUjianJuz"]);
+const READ_FN = new Set(["getHM", "getHMForm", "getHMRiwayat", "hmAkun", "getKelola", "me", "getHalaqahList", "getSetoranFormData", "getRekap", "getRaport", "getSertifikasi", "getArbain", "getUjian", "getUjianDaftar", "getUjianSantri", "getRaporSemester", "getRaporHalaqah", "getPenilaianTajwid", "getAkunList", "getMusyrifNames", "getSyncStatus", "getUjianJuz", "getSetoranHarian"]);
 export type Runner = (job: Job) => void; // menjalankan pekerjaan latar (EdgeRuntime.waitUntil / promise biasa)
 
 export function makeCtx(run: Runner): C.Ctx {
@@ -78,6 +78,8 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       saveJuzHafalan: () => C.saveJuzHafalan(u, a[0], a[1], a[2], ctx),
       getUjianJuz: () => C.getUjianJuz(u, a[0]),
       saveUjianJuz: () => C.saveUjianJuz(u, a[0], a[1], ctx),
+      getSetoranHarian: () => C.getSetoranHarian(u, a[0], a[1]),
+      saveSetoranHarian: () => C.saveSetoranHarian(u, a[0], a[1], a[2], ctx),
       getAkunList: () => C.getAkunList(u),
       saveAkun: () => C.saveAkun(u, a[0], ctx),
       setAkunAktif: () => C.setAkunAktif(u, a[0], a[1], ctx),
