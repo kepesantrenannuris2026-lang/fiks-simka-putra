@@ -427,7 +427,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -1497,6 +1497,28 @@
     if (e.key === 'Escape') knTutup();
     if (e.key === 'Enter' && e.target.dataset?.kn === 'baru') document.querySelector('.kn-root [data-kn="simpan"]:not(:disabled)')?.click();
   });
+  /* ---------- Nama halaqah ringkas di tampilan (7 Des 2026) ----------
+     Halaqah SMP Ikhwan kelas 7 masih bernama panjang ("HALAQAH • Grade B • Iqra 5–6"). Di layar cukup "HALAQAH n";
+     data asli (nama & kunci halaqah di database) tidak diubah. Urutan nomor mengikuti urutan daftar halaqah. */
+  const HQ_RINGKAS = [
+    ['HALAQAH • Al Fatih 5 & 6', 'HALAQAH 1'],
+    ['HALAQAH • Al Fatih 7 & *', 'HALAQAH 2'],
+    ['HALAQAH • Grade A • Tahsin • Al Fatih 11', 'HALAQAH 3'],
+    ['HALAQAH • Grade B • Iqra 5–6', 'HALAQAH 4'],
+    ['HALAQAH • Grade C • Iqra 1–4', 'HALAQAH 5'],
+  ];
+  const HQ_NORM = (t) => t.replace(/[\u2013\u2014-]/g, '-').replace(/\s+/g, ' ').toLowerCase();
+  const HQ_RE = new RegExp(HQ_RINGKAS.map(([a]) => HQ_NORM(a).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '[\\u2013\\u2014-]').replace(/ /g, '\\s+')).join('|'), 'gi');
+  const HQ_MAP = new Map(HQ_RINGKAS.map(([a, b]) => [HQ_NORM(a), b]));
+  const hqRingkas = (t) => t.replace(HQ_RE, (m) => HQ_MAP.get(HQ_NORM(m)) || m);
+  function namaHalaqah() {
+    if (!document.body) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue && n.nodeValue.indexOf('•') >= 0 && /halaqah/i.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+    const ubah = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) { const b = hqRingkas(n.nodeValue); if (b !== n.nodeValue) ubah.push([n, b]); }
+    for (const [n, b] of ubah) n.nodeValue = b;
+    for (const el of document.querySelectorAll('[title*="•"]')) { const b = hqRingkas(el.title); if (b !== el.title) el.title = b; }
+  }
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   // Isi kartu Setor berganti tanpa mutasi DOM (mis. pindah pekan/halaqah hanya mengubah value input): segarkan berkala.
