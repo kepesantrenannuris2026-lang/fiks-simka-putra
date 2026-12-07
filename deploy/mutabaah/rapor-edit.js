@@ -18,7 +18,7 @@
     <div><p>&nbsp;</p><p>${b(a.ttd.kepala.jabatan)}</p><div class="rt-sah"><img class="rt-cap" src="${ta}" alt=""><img class="rt-ttdimg" src="${ea}" alt=""></div><p class="rt-nama">${b(a.ttd.kepala.nama)}</p></div>
     <div><p${n("tanggal","tanggal rapor")}>${b(a.ttd.tempat)}, ${b(aa(a.ttd.tanggal))}</p><p>${b(a.ttd.label_muhaffiz)}</p><div class="rt-sah"></div><p class="rt-nama">${b(a.ttd.muhaffiz||"........................................")}</p></div>
   </footer>
-  <div class="rt-kaki"><span>Rapor Al-Qur'an \xB7 ${b(String(a.santri.nama).slice(0,48))} \xB7 ${b(a.periode.label)}</span><span>F4 \xB7 1 lembar</span></div>
+  <div class="rt-kaki"><span>Rapor Al-Qur'an \xB7 ${b(String(a.santri.nama).slice(0,48))} \xB7 ${b(a.periode.label)}</span></div>
 </article>`}var H=`
 .rt-page{box-sizing:border-box;width:215mm;height:330mm;padding:11.7mm 11.7mm 9mm;background:#fff;color:#122219;font-family:NurisJakarta,"Plus Jakarta Sans",Helvetica,Arial,sans-serif;font-size:var(--rt-fs,10pt);line-height:1.3;display:flex;flex-direction:column;overflow:hidden}
 .rt-page *{box-sizing:border-box}

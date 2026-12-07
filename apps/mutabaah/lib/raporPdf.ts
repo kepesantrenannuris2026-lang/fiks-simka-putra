@@ -202,7 +202,6 @@ function halaman(d: JsPDF, r: any, lg: string | null, rapat = 0) {
   // ---------- Kaki ----------
   d.setDrawColor(...PINE); d.setLineWidth(0.4); d.line(M.l, F5.h - M.b + 1.5, F5.w - M.r, F5.h - M.b + 1.5);
   teks(d, `Rapor Al-Qur'an · ${String(r.santri.nama).slice(0, 48)} · ${r.periode.label}`, M.l, F5.h - M.b + 4.6, { size: 6, color: MUTED });
-  teks(d, "F4 · 1 lembar", F5.w - M.r, F5.h - M.b + 4.6, { size: 6, color: MUTED, align: "right" });
   return y;
 }
 

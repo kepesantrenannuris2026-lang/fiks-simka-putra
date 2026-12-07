@@ -40,7 +40,7 @@ export function raporHTML(r: any, logo: string, edit = false) {
     <div><p>&nbsp;</p><p>${esc(r.ttd.kepala.jabatan)}</p><div class="rt-sah"><img class="rt-cap" src="${CAP}" alt=""><img class="rt-ttdimg" src="${TTD_KABID}" alt=""></div><p class="rt-nama">${esc(r.ttd.kepala.nama)}</p></div>
     <div><p${e('tanggal', 'tanggal rapor')}>${esc(r.ttd.tempat)}, ${esc(tanggalPanjang(r.ttd.tanggal))}</p><p>${esc(r.ttd.label_muhaffiz)}</p><div class="rt-sah"></div><p class="rt-nama">${esc(r.ttd.muhaffiz || '........................................')}</p></div>
   </footer>
-  <div class="rt-kaki"><span>Rapor Al-Qur'an · ${esc(String(r.santri.nama).slice(0, 48))} · ${esc(r.periode.label)}</span><span>F4 · 1 lembar</span></div>
+  <div class="rt-kaki"><span>Rapor Al-Qur'an · ${esc(String(r.santri.nama).slice(0, 48))} · ${esc(r.periode.label)}</span></div>
 </article>`;
 }
 
