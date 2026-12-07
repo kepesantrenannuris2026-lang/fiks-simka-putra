@@ -91,17 +91,25 @@ async function santriForUser(u: User) {
 export async function getHalaqahList(u: User) {
   const map: Record<string, any> = {};
   (await santriForUser(u)).forEach((s) => {
-    if (!map[s.halaqah_key]) map[s.halaqah_key] = { key: s.halaqah_key, unit: s.unit, tingkat: s.tingkat, halaqah: s.halaqah, musyrif: s.musyrif, jumlah: 0 };
+    if (!map[s.halaqah_key]) map[s.halaqah_key] = { key: s.halaqah_key, unit: s.unit, tingkat: s.tingkat, halaqah: s.halaqah, musyrif: s.musyrif, jumlah: 0, pk: 0 };
     map[s.halaqah_key].jumlah++;
+    if (U.tahfidzRow(s)) map[s.halaqah_key].pk++;
   });
   const my = norm(u.musyrif_master || u.nama);
   (await q("SELECT key, unit, tingkat, halaqah, musyrif FROM halaqah_def")).forEach((d: any) => {
     if (map[d.key] || (!isPimpinan(u) && norm(d.musyrif) !== my)) return;
     map[d.key] = { key: d.key, unit: d.unit, tingkat: d.tingkat, halaqah: d.halaqah, musyrif: d.musyrif, jumlah: 0 };
   });
-  return Object.values(map).sort((a: any, b: any) => {
-    const oa = U.UNIT_ORDER.indexOf(a.unit), ob = U.UNIT_ORDER.indexOf(b.unit);
+  // SMP yang punya kelas tahfidz: unit di daftar halaqah dipisah "… Reguler" / "… Tahfidz" agar pilihan unit bisa memisahkannya
+  // (7 Des 2026). Hanya label tampilan & cakupan filter; data santri tidak berubah. Lihat U.parseScope.
+  const list: any[] = Object.values(map);
+  list.forEach((h) => { h.tahfidz = h.jumlah ? h.pk * 2 > h.jumlah : U.tahfidzRow(h); h.unit_asli = h.unit; delete h.pk; });
+  const pisah = new Set(list.filter((h) => h.tahfidz && /^SMP\b/i.test(String(h.unit))).map((h) => h.unit));
+  list.forEach((h) => { if (pisah.has(h.unit)) h.unit = `${h.unit} ${h.tahfidz ? "Tahfidz" : "Reguler"}`; });
+  return list.sort((a: any, b: any) => {
+    const oa = U.UNIT_ORDER.indexOf(a.unit_asli), ob = U.UNIT_ORDER.indexOf(b.unit_asli);
     if (oa !== ob) return (oa < 0 ? 99 : oa) - (ob < 0 ? 99 : ob);
+    if (a.tahfidz !== b.tahfidz) return a.tahfidz ? 1 : -1;
     if (Number(a.tingkat) !== Number(b.tingkat)) return Number(a.tingkat) - Number(b.tingkat);
     return String(a.halaqah).localeCompare(String(b.halaqah), "id", { numeric: true });
   });
@@ -135,6 +143,7 @@ async function loadRows(u: User, f: Filter) {
   if (sc?.jenjang) add("upper(split_part(trim(unit), ' ', 1)) = ?", sc.jenjang);
   if (sc?.tingkat) add("tingkat = ?", sc.tingkat);
   if (sc?.gender) add("unit ILIKE ?", "%" + sc.gender + "%");
+  if (sc?.program) where.push(U.sqlSetoranProgram(sc.program));
   if (!isPimpinan(u)) {
     const own = (await santriForUser(u)).map((s: any) => s.id);
     p.push(own); const i1 = p.length; p.push(norm(u.username)); const i2 = p.length; p.push(norm(u.musyrif_master || u.nama)); const i3 = p.length;
@@ -187,6 +196,7 @@ async function memberMapByMonth(u: User, months: string[], hk: string | undefine
     if (sc?.jenjang) hadd("upper(split_part(trim(unit), ' ', 1)) = ?", sc.jenjang);
     if (sc?.tingkat) hadd("tingkat = ?", sc.tingkat);
     if (sc?.gender) hadd("unit ILIKE ?", "%" + sc.gender + "%");
+    if (sc?.program) hw.push((sc.program === "pk" ? "" : "NOT ") + U.sqlTahfidz());
   }
   const HG = "unit, tingkat, halaqah, halaqah_key, musyrif";
   const hsql = `SELECT ym, santri_id, nama, program, keterangan, dense_rank() OVER (ORDER BY ${HG}) AS g_,
@@ -573,6 +583,7 @@ function whereSetoranCakupan(dari: string, sampai: string, hk?: string) {
   if (sc?.jenjang) add("upper(split_part(trim(unit), ' ', 1)) = ?", sc.jenjang);
   if (sc?.tingkat) add("tingkat = ?", sc.tingkat);
   if (sc?.gender) add("unit ILIKE ?", "%" + sc.gender + "%");
+  if (sc?.program) where.push(U.sqlSetoranProgram(sc.program));
   return { W: " WHERE " + where.join(" AND "), p };
 }
 /** Dashboard pimpinan: setoran dijumlahkan di database (hemat egress) dengan aturan yang sama seperti perhitungan per baris. */
@@ -1021,9 +1032,12 @@ export async function semesterStatus(u: User, hk?: string) {
   const items = list.map((s) => statusSantri(s, haf[s.id], prog[s.id], sert[s.id] || 0, sem, frac, pekanWajib));
   const blank = () => Object.fromEntries(Object.keys(T.STATUS_INFO).map((k) => [k, 0])) as Record<T.StatusSem, number>;
   const counts = blank(), jen: Record<string, any> = {}, unitG: Record<string, any> = {};
+  const adaTahfidz = new Set(items.filter((it: any) => it.tahfidz && /^SMP\b/i.test(String(it.unit))).map((it: any) => it.unit));
   items.forEach((it) => {
     counts[it.status]++;
-    const ug = (unitG[it.unit] = unitG[it.unit] || { unit: it.unit, label: T.unitLabel(it.unit), jenjang: it.jenjang, gender: T.genderOf(it.unit), total: 0, counts: blank(), lulusan: { santri: 0, lulus_target: 0 } });
+    // SMP: kelas reguler dan kelas tahfidz dipisah barisnya (bila unit itu punya kelas tahfidz).
+    const pisah = adaTahfidz.has(it.unit), uk = pisah ? it.unit + (it.tahfidz ? "~pk" : "~reg") : it.unit;
+    const ug = (unitG[uk] = unitG[uk] || { unit: uk, unit_asli: it.unit, label: T.unitLabel(it.unit) + (pisah ? (it.tahfidz ? " Tahfidz" : " Reguler") : ""), jenjang: it.jenjang, gender: T.genderOf(it.unit), total: 0, counts: blank(), lulusan: { santri: 0, lulus_target: 0 } });
     ug.total++; ug.counts[it.status]++;
     if (it.semester_ke >= 5) { ug.lulusan.santri++; if (it.lulus_target) ug.lulusan.lulus_target++; }
     const g = (jen[it.jenjang] = jen[it.jenjang] || { jenjang: it.jenjang, total: 0, counts: blank(), lulusan: { santri: 0, lulus_target: 0 } });
@@ -1058,7 +1072,7 @@ export async function semesterStatus(u: User, hk?: string) {
     total: items.length, bertarget, aman, persen_aman: bertarget ? Math.round((aman / bertarget) * 100) : null, counts,
     status_info: T.STATUS_INFO,
     per_jenjang: ["SMP", "SMA", "MA"].filter((j) => jen[j]).map((j) => jen[j]).concat(Object.keys(jen).filter((j) => !["SMP", "SMA", "MA"].includes(j)).map((j) => jen[j])),
-    per_unit: Object.values(unitG).sort((a: any, b: any) => (T.UNIT_ORDER.indexOf(a.unit) + 99) % 99 - (T.UNIT_ORDER.indexOf(b.unit) + 99) % 99 || a.unit.localeCompare(b.unit)),
+    per_unit: Object.values(unitG).sort((a: any, b: any) => (T.UNIT_ORDER.indexOf(a.unit_asli) + 99) % 99 - (T.UNIT_ORDER.indexOf(b.unit_asli) + 99) % 99 || String(a.unit).localeCompare(String(b.unit))),
     target_lulusan: { santri: items.length, tercapai: items.filter((i) => i.lulus_target).length, default: T.TARGET_LULUSAN },
     perlu_perhatian: items.filter((i) => i.status === "jauh").sort((a, b) => (a.persen ?? 0) - (b.persen ?? 0)).slice(0, 8),
     makhraj_tajwid: makhrajTajwidRekap(list, uj),
@@ -1204,6 +1218,7 @@ function filterSantriSql(u: User, hk: string | undefined, al: string, start: num
     if (sc?.jenjang) add(`upper(split_part(trim(${al}.unit), ' ', 1)) = ?`, sc.jenjang);
     if (sc?.tingkat) add(`${al}.tingkat = ?`, sc.tingkat);
     if (sc?.gender) add(`lower(${al}.unit) LIKE ?`, "%" + sc.gender.toLowerCase() + "%");
+    if (sc?.program) parts.push((sc.program === "pk" ? "" : "NOT ") + U.sqlTahfidz(al + "."));
   }
   return { sql: parts.length ? " AND " + parts.join(" AND ") : "", params };
 }

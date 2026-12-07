@@ -427,7 +427,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -1518,6 +1518,22 @@
     for (let n = w.nextNode(); n; n = w.nextNode()) { const b = hqRingkas(n.nodeValue); if (b !== n.nodeValue) ubah.push([n, b]); }
     for (const [n, b] of ubah) n.nodeValue = b;
     for (const el of document.querySelectorAll('[title*="•"]')) { const b = hqRingkas(el.title); if (b !== el.title) el.title = b; }
+  }
+  /* ---------- Pilihan unit: SMP Ikhwan/Akhwat (semua) di atas pemisah Reguler/Tahfidz (7 Des 2026) ----------
+     Server memisah unit SMP yang punya kelas tahfidz menjadi "… Reguler" & "… Tahfidz" di daftar halaqah; opsi "(semua)"
+     memakai cakupan "g:<unit>" (unit mengandung teks itu) sehingga mencakup keduanya. */
+  function unitSemua() {
+    if (APP !== 'mutabaah') return;
+    for (const sel of document.querySelectorAll('select[aria-label="Unit"]')) {
+      const grp = [...sel.querySelectorAll('optgroup')].find((g) => g.label === 'Per unit'); if (!grp) continue;
+      for (const o of [...grp.querySelectorAll('option')]) {
+        const m = /^(.+?) (Reguler|Tahfidz)$/.exec(o.value); if (!m || o.dataset.nuSemua) continue;
+        const v = 'g:' + m[1];
+        if (sel.querySelector(`option[value="${CSS.escape(v)}"]`)) continue;
+        const n = document.createElement('option'); n.value = v; n.textContent = m[1] + ' (semua)'; n.dataset.nuSemua = '1';
+        o.before(n);
+      }
+    }
   }
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };

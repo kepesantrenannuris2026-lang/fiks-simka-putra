@@ -217,11 +217,24 @@ export const uid = () => (globalThis.crypto as any).randomUUID();
 
 /* ===== Cakupan filter pimpinan: halaqah_key biasa, atau "scope:<jenjang|unit>|<tingkat>" ===== */
 export const jenjangOf = (unit: any) => String(unit || "").trim().split(/\s+/)[0].toUpperCase();
-export function parseScope(hk?: string): { hk?: string; jenjang?: string; unit?: string; tingkat?: string; gender?: string } | null {
+/** Kelas tahfidz = program "PK" atau kata tahfidz/tahfiz di program/halaqah (sama dengan target.isTahfidz). */
+export const tahfidzRow = (x: any) => String(x?.program || "").trim().toUpperCase() === "PK" || /tahfi[dz]/i.test(`${x?.program || ""} ${x?.halaqah || ""}`);
+/** Syarat SQL tahfidz untuk tabel ber-kolom program & halaqah (prefix alias, mis. "s."). */
+export const sqlTahfidz = (al = "") => `(upper(trim(coalesce(${al}program, ''))) = 'PK' OR (coalesce(${al}program, '') || ' ' || coalesce(${al}halaqah, '')) ~* 'tahfi[dz]')`;
+/** Syarat SQL untuk tabel setoran (tanpa kolom program): santri_id milik santri tahfidz / reguler (program saat ini). */
+export const sqlSetoranProgram = (program: string, al = "") =>
+  `${program === "pk" ? "" : "NOT "}(${al}santri_id IN (SELECT id FROM santri WHERE ${sqlTahfidz()}))`;
+/** Cakupan: "<unit>~pk" = kelas tahfidz unit itu, "<unit>~reg" = kelas reguler (7 Des 2026). */
+export function parseScope(hk?: string): { hk?: string; jenjang?: string; unit?: string; tingkat?: string; gender?: string; program?: "pk" | "reg" } | null {
   if (!hk) return null;
   if (!String(hk).startsWith("scope:")) return { hk };
-  const [a = "", t = ""] = String(hk).slice(6).split("|");
+  let [a = "", t = ""] = String(hk).slice(6).split("|");
   const out: any = {};
+  const pm = /~(pk|reg)$/i.exec(a);
+  if (pm) { out.program = pm[1].toLowerCase(); a = a.slice(0, pm.index); }
+  // Unit dari daftar halaqah yang dipisah: "SMP Ikhwan Tahfidz" / "SMP Ikhwan Reguler".
+  const pu = !a.includes(":") && /\s+(Tahfidz|Reguler)$/i.exec(a);
+  if (pu) { out.program = /^t/i.test(pu[1]) ? "pk" : "reg"; a = a.slice(0, pu.index); }
   if (a.startsWith("j:")) out.jenjang = a.slice(2).toUpperCase();
   else if (a.startsWith("g:")) out.gender = a.slice(2);
   else if (a) out.unit = a;
@@ -237,5 +250,7 @@ export function inScope(x: any, hk?: string) {
   if (s.unit && String(x.unit) !== s.unit) return false;
   if (s.gender && !String(x.unit).toLowerCase().includes(s.gender.toLowerCase())) return false;
   if (s.tingkat && String(x.tingkat) !== s.tingkat) return false;
+  // Baris setoran tidak membawa program (sudah disaring di SQL); santri & riwayat keanggotaan membawa program.
+  if (s.program && x.program !== undefined && tahfidzRow(x) !== (s.program === "pk")) return false;
   return true;
 }
