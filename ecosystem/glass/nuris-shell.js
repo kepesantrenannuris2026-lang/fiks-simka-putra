@@ -1535,6 +1535,62 @@
       }
     }
   }
+  /* ---------- Mutabaah › Setor pekanan: santri yang belum diisi tidak lagi tertinggal diam-diam (8 Des 2026) ----------
+     Formulir asli hanya menyimpan kartu yang diubah; santri yang tidak disentuh (mis. hadir penuh tanpa setoran) tidak
+     tersimpan sehingga kehadirannya hilang. Saat "Simpan pekan" ditekan dan masih ada santri kosong, pengampu diminta
+     memilih: simpan semua (yang kosong = hadir penuh), simpan yang terisi saja, atau kembali mengisi. Juga: peringatan
+     bila halaman ditutup padahal ada isian yang belum disimpan. */
+  const SV_FIELDS = ['hadir', 'sakit', 'izin', 'alfa', 'tahsin_hal', 'tahsin_baris', 'ziyadah_hal', 'ziyadah_baris', 'murajaah_hal', 'murajaah_baris', 'nilai_tahsin', 'nilai_ziyadah', 'nilai_murajaah', 'ziyadah_surat', 'murajaah_juz', 'catatan'];
+  function setorRows(el) {
+    for (let f = fiberDari(el); f; f = f.return) {
+      if (typeof f.type !== 'function') continue;
+      let rowsH = null, data = null;
+      for (let h = f.memoizedState; h; h = h.next) {
+        const v = st(h);
+        if (!rowsH && Array.isArray(v) && v.length && v[0] && 'santri_id' in v[0] && '_dirty' in v[0] && h.queue?.dispatch) rowsH = h;
+        if (!data && v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.rows) && 'hari_pekan' in v) data = v;
+      }
+      if (rowsH) return { h: rowsH, rows: st(rowsH), hari: data?.hari_pekan || 7 };
+    }
+    return null;
+  }
+  const svKosong = (r) => !r.ada && !r._dirty && SV_FIELDS.every((k) => !String(r[k] ?? '').trim());
+  let svLewat = false;
+  document.addEventListener('click', (e) => {
+    if (APP !== 'mutabaah' || svLewat) return;
+    const b = e.target.closest?.('button'); if (!b || !/^\s*Simpan pekan \d/.test(b.textContent || '') || b.disabled) return;
+    const S = setorRows(b); if (!S) return;
+    const kosong = S.rows.filter(svKosong); if (!kosong.length) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    svDialog(b, S, kosong);
+  }, true);
+  function svKlik(b) { svLewat = true; try { b.click(); } finally { svLewat = false; } }
+  function svDialog(btn, S, kosong) {
+    document.querySelector('.sv-root')?.remove();
+    const nama = kosong.map((r) => r.nama), daftar = nama.slice(0, 8).map((n) => `<li>${esc(n)}</li>`).join('') + (nama.length > 8 ? `<li>dan ${nama.length - 8} santri lain</li>` : '');
+    const root = document.createElement('div'); root.className = 'sv-root nsp-root';
+    root.innerHTML = `<div class="nsp-scrim" data-sv="batal"></div><section class="nsp-sheet sv-sheet" role="dialog" aria-modal="true" aria-label="Santri belum diisi">
+      <header class="nsp-head"><div class="nsp-grip"></div><h2>${kosong.length} santri belum diisi</h2><p>Kartu ini belum diubah, sehingga tidak ikut tersimpan bila dibiarkan.</p></header>
+      <div class="nsp-body"><ul class="sv-list">${daftar}</ul><p class="kn-ket">Pilih <b>Simpan semua</b> bila mereka hadir penuh pekan ini (hadir ${S.hari} pertemuan, setoran 0). Kehadiran tetap bisa diubah lalu disimpan lagi.</p></div>
+      <footer class="nsp-foot"><div class="sv-btns"><button type="button" class="pri" data-sv="semua">Simpan semua (hadir ${S.hari})</button><button type="button" data-sv="terisi">Simpan yang terisi saja</button><button type="button" data-sv="batal">Kembali mengisi</button></div></footer></section>`;
+    document.body.append(root); document.documentElement.classList.add('nsp-kunci');
+    const tutup = () => { root.remove(); document.documentElement.classList.remove('nsp-kunci'); };
+    root.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-sv]')?.dataset.sv; if (!a) return;
+      tutup();
+      if (a === 'batal') { const k = [...document.querySelectorAll('p.font-bold, p.font-semibold')].find((p) => p.textContent.trim() === kosong[0].nama); k?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (a === 'terisi') return svKlik(btn);
+      const ids = new Set(kosong.map((r) => r.santri_id));
+      S.h.queue.dispatch((rs) => rs.map((r) => (ids.has(r.santri_id) && svKosong(r) ? { ...r, hadir: String(S.hari), _dirty: true } : r)));
+      setTimeout(() => { const b2 = [...document.querySelectorAll('button')].find((x) => /^\s*Simpan pekan \d/.test(x.textContent || '')); if (b2) svKlik(b2); }, 120);
+    });
+  }
+  addEventListener('beforeunload', (e) => {
+    if (APP !== 'mutabaah') return;
+    const b = [...document.querySelectorAll('button')].find((x) => /^\s*Simpan pekan \d/.test(x.textContent || ''));
+    const S = b && setorRows(b);
+    if (S && S.rows.some((r) => r._dirty)) { e.preventDefault(); e.returnValue = ''; }
+  });
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   // Isi kartu Setor berganti tanpa mutasi DOM (mis. pindah pekan/halaqah hanya mengubah value input): segarkan berkala.

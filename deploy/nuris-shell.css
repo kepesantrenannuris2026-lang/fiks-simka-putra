@@ -397,3 +397,10 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .kn-ket{font-size:12px;line-height:1.45;color:#6b7a71;margin:10px 0 0}
 .kn-ok{font-size:14px;margin:0 0 8px}
 .kn-ringkas{margin:0;padding-left:18px;font-size:13px;color:#33433a;line-height:1.6}
+
+/* ---- Mutabaah › Setor: konfirmasi santri yang belum diisi (8 Des 2026) ---- */
+.sv-sheet{max-height:min(560px,90vh)}
+.sv-list{margin:0;padding-left:18px;font-size:14px;line-height:1.6;color:#082E1A;font-weight:600}
+.sv-btns{display:flex;flex-direction:column;gap:8px;width:100%}
+.sv-btns button{height:46px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;font:inherit;font-size:14px;font-weight:700;color:#082E1A;cursor:pointer}
+.sv-btns button.pri{background:#082E1A;color:#fff;border-color:#082E1A}
