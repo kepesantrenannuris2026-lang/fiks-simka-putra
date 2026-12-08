@@ -17,6 +17,7 @@ export function nilaiButir(bagian: string, k: string, data: any, auto: any): { v
   if (bagian === 'ibadah' && auto?.yaumiyyah?.skor?.[k] != null) return { v: predikatAngka(auto.yaumiyyah.skor[k]), auto: true };
   if (bagian === 'praktik' && auto?.praktik?.nilai?.[k] != null) return { v: Number(auto.praktik.nilai[k]), auto: true };
   if (bagian === 'akhlak') { const j = jumlahAkhlak(data, k); if (j.jumlah != null) return { v: hurufAkhlakJumlah(j.jumlah), auto: true }; }
+  if (bagian === 'hadis' && k === 'nilai' && auto?.hadis?.rata != null) return { v: Math.round(Number(auto.hadis.rata)), auto: true };
   if (bagian === 'hadis' && k === 'jumlah' && auto?.hadis?.hafal != null) return { v: auto.hadis.hafal, auto: true };
   return { v: null, auto: false };
 }
@@ -48,14 +49,27 @@ export function hadisAr(n: number | string) {
   return `${a} حَدِيثٍ`;
 }
 const taqdirTeks = (h: string) => (TAQDIR[h] ? TAQDIR[h].ar : '');
-export function keterangan(bagian: string, v: any, s: Santri, settings: any) {
+/** Target hafalan Hadis Arbain kumulatif per kelas & semester (8 Des 2026): kelas 7 semester 1 = 10 hadis, naik bertahap
+ *  hingga 42 hadis di kelas 11 semester 2; kelas 12 = 42. Dapat diubah di Pengaturan (umum.hadis_target_smt["7-1"], …). */
+export const HADIS_TARGET_SMT: Record<string, number> = {
+  '7-1': 10, '7-2': 14, '8-1': 17, '8-2': 21, '9-1': 24, '9-2': 28, '10-1': 31, '10-2': 35, '11-1': 38, '11-2': 42, '12-1': 42, '12-2': 42,
+};
+export function targetHadis(tingkat: any, sem: number, settings: any) {
+  const k = `${String(tingkat ?? '').trim()}-${sem === 2 ? 2 : 1}`;
+  const v = Number(settings?.umum?.hadis_target_smt?.[k]);
+  return Number.isFinite(v) && v > 0 ? Math.min(42, v) : HADIS_TARGET_SMT[k] || 0;
+}
+/** Jumlah hadis hafal (setoran Mutabaah; isian lama "jumlah" hanya cadangan). */
+export const jumlahHadis = (data: any, auto: any) => (auto?.hadis?.hafal != null ? Number(auto.hadis.hafal) : Number(data?.hadis?.jumlah) || 0);
+export function keterangan(bagian: string, v: any, s: Santri, settings: any, extra?: { data?: any; auto?: any; sem?: number }) {
+  if (bagian === 'hadis') {
+    // Keterangan hadis: jumlah hadis yang disetorkan / target semester ini (Arab), mis. ١٥/٢٠ حديثًا.
+    const target = targetHadis(s.tingkat, extra?.sem || 1, settings);
+    const j = jumlahHadis(extra?.data, extra?.auto);
+    return target ? `${angkaArab(j)}/${hadisAr(target)}` : hadisAr(j);
+  }
   if (v == null || v === '') return '';
   const kkm = Number(settings?.umum?.kkm) || 75;
-  if (bagian === 'hadis') {
-    const target = Number(settings?.umum?.hadis_target?.[s.tingkat]) || 0;
-    // Keterangan hadis berbahasa Arab: tamm / lam yatimm beserta target hafalan.
-    return target ? `${Number(v) >= target ? 'تَامٌّ' : 'لَمْ يَتِمَّ'} (الهَدَفُ ${hadisAr(target)})` : '';
-  }
   // Nilai angka & predikat huruf: keterangan memakai taqdir Arab (Mumtaz · Jayyid Jiddan · Jayyid · Maqbul).
   void kkm; void makna;
   if (typeof v === 'number') return taqdirTeks(predikatAngka(v));
@@ -65,7 +79,7 @@ export function keterangan(bagian: string, v: any, s: Santri, settings: any) {
 export function kelengkapan(s: Santri, data: any, auto: any, kur: any) {
   let isi = 0, total = 0;
   for (const b of BAGIAN) {
-    const items = b.key === 'hadis' ? [{ k: 'jumlah' }] : itemsFor(b.key, s, kur);
+    const items = b.key === 'hadis' ? [{ k: 'nilai' }] : itemsFor(b.key, s, kur);
     for (const it of items) { total++; if (nilaiButir(b.key, it.k, data, auto).v != null) isi++; }
   }
   return { isi, total, pct: total ? Math.round((isi / total) * 100) : 0 };
@@ -82,14 +96,14 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   const kamar = `${s.tingkat}${c.kamar?.nama ? ' / ' + c.kamar.nama : ''}`;
   const cell = (b: string, k: string) => {
     const { v, auto: a } = nilaiButir(b, k, data, auto);
-    const text = b === 'hadis' ? (v == null ? '' : hadisAr(v)) : typeof v === 'number' ? angkaArab(fmt(v)) : fmt(v);
-    const isi = text && b === 'hadis' ? `<bdi class="rp-ar" lang="ar" dir="rtl">${esc(text)}</bdi>` : esc(text);
-    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${isi || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket">${ketHTML(keterangan(b, v, s, c.settings))}</td>`;
+    const text = typeof v === 'number' ? angkaArab(fmt(v)) : fmt(v);
+    const isi = esc(text);
+    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${isi || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket">${ketHTML(keterangan(b, v, s, c.settings, { data, auto, sem: c.sem }))}</td>`;
   };
   let rows = '';
   for (const b of BAGIAN) {
     if (b.key === 'hadis') {
-      rows += `<tr class="rp-bag"><td class="rp-no">${b.kode}</td><td>${esc(b.judul)}</td><td class="rp-ar" dir="rtl" lang="ar">${b.ar}</td>${cell('hadis', 'jumlah')}</tr>`;
+      rows += `<tr class="rp-bag"><td class="rp-no">${b.kode}</td><td>${esc(b.judul)}</td><td class="rp-ar" dir="rtl" lang="ar">${b.ar}</td>${cell('hadis', 'nilai')}</tr>`;
       continue;
     }
     const items = itemsFor(b.key, s, kur);

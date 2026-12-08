@@ -427,7 +427,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -1590,6 +1590,58 @@
     const b = [...document.querySelectorAll('button')].find((x) => /^\s*Simpan pekan \d/.test(x.textContent || ''));
     const S = b && setorRows(b);
     if (S && S.rows.some((r) => r._dirty)) { e.preventDefault(); e.returnValue = ''; }
+  });
+  /* ---------- Mutabaah › Hadis Arbain: nilai per hadis A/B+/B/C (8 Des 2026) ----------
+     Setelah nomor hadis diketuk di dialog "Isi hafalan", muncul pilihan nilai untuk hadis itu. Hadis yang sudah tersimpan
+     langsung disimpan nilainya; hadis yang baru ditandai ikut terkirim saat "Simpan" (lewat penyadap fetch di nuris-glass).
+     Hadis hafal tanpa nilai = B+ (standar server). Rapor Pesantren memakai rata-rata nilai ini. */
+  const NH_HURUF = ['A', 'B+', 'B', 'C'];
+  const nhHuruf = (v) => { if (v == null || v === '') return ''; const n = Number(v); return n >= 90 ? 'A' : n >= 80 ? 'B+' : n >= 70 ? 'B' : 'C'; };
+  window.__nhNilai = window.__nhNilai || {};
+  function nhSantri(el) {
+    for (let f = fiberDari(el); f; f = f.return) { const p = f.memoizedProps; if (p && p.santri && p.santri.hadis && p.santri.id) return p.santri; }
+    return null;
+  }
+  function nilaiHadis() {
+    if (APP !== 'mutabaah') return;
+    const ket = [...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('Ketuk nomor untuk mengubah'));
+    const grid = ket?.nextElementSibling, info = grid?.nextElementSibling;
+    if (!grid || !info) return;
+    const s = nhSantri(grid.querySelector('button') || grid); if (!s) return;
+    const m = /^Hadis (\d+) ·/.exec(info.textContent.trim());
+    let box = info.nextElementSibling?.classList?.contains('nh-nilai') ? info.nextElementSibling : null;
+    if (!m) { box?.remove(); return; }
+    const n = Number(m[1]), stat = /— hafal$/.test(info.textContent.trim()) ? 'hafal' : /perlu diulang$/.test(info.textContent.trim()) ? 'mengulang' : '';
+    const pend = window.__nhNilai[s.id]?.[n], tersimpan = s.hadis[n] || null;
+    const kini = pend || nhHuruf(tersimpan?.nilai) || (stat === 'hafal' ? 'B+' : '');
+    const sig = [s.id, n, stat, kini, pend ? 1 : 0, nhSimpan ? 1 : 0].join('|');
+    if (box && box.dataset.sig === sig) return;
+    if (!box) { box = document.createElement('div'); box.className = 'nh-nilai'; info.after(box); }
+    box.dataset.sig = sig; box.dataset.n = n; box.dataset.s = s.id;
+    box.innerHTML = stat === 'hafal'
+      ? `<span>Nilai hadis ${n}</span><div class="nh-pil" role="radiogroup" aria-label="Nilai hadis ${n}">${NH_HURUF.map((h) => `<button type="button" role="radio" aria-checked="${kini === h}" data-nh="${h}">${h}</button>`).join('')}</div>${nhSimpan ? '<small>Menyimpan…</small>' : pend ? '<small>Ikut tersimpan saat menekan Simpan</small>' : !nhHuruf(tersimpan?.nilai) ? '<small>Belum dinilai: dipakai B+</small>' : ''}`
+      : `<span class="nh-redup">Nilai dapat dipilih setelah hadis ${n} ditandai hafal.</span>`;
+  }
+  let nhSimpan = false;
+  // Teks info React berubah tanpa menambah elemen (MutationObserver tidak terpicu) → periksa ulang setelah ketukan.
+  document.addEventListener('click', () => { if (APP === 'mutabaah') setTimeout(nilaiHadis, 40); }, true);
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest?.('[data-nh]'); if (!b) return;
+    const box = b.closest('.nh-nilai'); const n = Number(box.dataset.n), sid = box.dataset.s, h = b.dataset.nh;
+    const s = nhSantri(box.previousElementSibling?.previousElementSibling?.querySelector('button') || box); if (!s || s.id !== sid) return;
+    const tersimpan = s.hadis[n];
+    if (tersimpan && tersimpan.status === 'hafal') {
+      // Hadis sudah tersimpan sebagai hafal → nilai langsung disimpan.
+      if (nhSimpan) return; nhSimpan = true; jadwal();
+      try {
+        await mutApi('saveArbain', [sid, [{ nomor: n, status: 'hafal', tanggal: tersimpan.tanggal || tglHariIni(), nilai: h, catatan: tersimpan.catatan || '' }]]);
+        tersimpan.nilai = { A: 95, 'B+': 85, B: 75, C: 65 }[h];
+        if (window.__nhNilai[sid]) delete window.__nhNilai[sid][n];
+        nshToast(`Nilai hadis ${n}: ${h} tersimpan`);
+      } catch (err) { nshToast('Gagal menyimpan nilai: ' + err.message); }
+      nhSimpan = false; jadwal(); return;
+    }
+    (window.__nhNilai[sid] ||= {})[n] = h; jadwal();
   });
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };

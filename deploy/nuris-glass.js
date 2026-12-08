@@ -24,6 +24,12 @@
         if (/supabase\.co\/functions\/v1\//.test(url) && init && typeof init.body === 'string' && init.body.startsWith('{"fn":"')) {
           const b = JSON.parse(init.body); fn = b.fn;
           if (fn === 'getSetoranFormData') window.__nspSetorArgs = b.args || [];
+          // Nilai hadis Arbain yang dipilih lewat nuris-shell untuk hadis yang baru ditandai (lihat nilaiHadis di nuris-shell).
+          if (fn === 'saveArbain' && Array.isArray(b.args?.[1]) && window.__nhNilai?.[b.args[0]]) {
+            const m = window.__nhNilai[b.args[0]];
+            b.args[1] = b.args[1].map((it) => (it && m[it.nomor] && it.status === 'hafal' ? { ...it, nilai: m[it.nomor] } : it));
+            init = { ...init, body: JSON.stringify(b) };
+          }
           if (fn === 'saveSetoranBatch' && Array.isArray(b.args?.[1])) {
             b.args[1] = b.args[1].map((it) => (it && it.santri_id in peta ? { ...it, tahsin_teks: peta[it.santri_id] } : it));
             init = { ...init, body: JSON.stringify(b) };

@@ -133,9 +133,11 @@ async function autoSources(ids: string[], ta: string, sem: number) {
       WHERE p.tahun_ajaran=$1 AND p.semester=$2 AND n.santri_id=ANY($3::text[]) ORDER BY p.dibuat_pada`, [ta, sem, ids])).rows;
   for (const e of ent) out[e.santri_id].praktik = { nilai: { ...(out[e.santri_id].praktik?.nilai || {}), ...(e.nilai || {}) }, periode: e.nama };
   // Hadis Arbain (Mutabaah) → jumlah hadis yang sudah disetorkan hafal.
+  // Nilai hadis rapor = rata-rata nilai hadis hafal (hadis tanpa nilai dihitung B+ = 85).
   const hadis = (await q(`SELECT santri_id,count(*) FILTER (WHERE status='hafal')::int AS hafal,
+      round(avg(coalesce(nilai,85)) FILTER (WHERE status='hafal'),1)::float AS rata,
       array_agg(nomor ORDER BY nomor) FILTER (WHERE status='hafal') AS nomor FROM public.hadis_arbain WHERE santri_id=ANY($1::text[]) GROUP BY 1`, [ids])).rows;
-  for (const h of hadis) out[h.santri_id].hadis = { hafal: h.hafal, nomor: h.nomor || [] };
+  for (const h of hadis) out[h.santri_id].hadis = { hafal: h.hafal, rata: h.rata, nomor: h.nomor || [] };
   return out;
 }
 
@@ -338,7 +340,7 @@ async function handle(path: string, a: Actor, body: any) {
         WHERE $3 OR ${KAMAR_UNIT}=ANY($4::text[])`, [ta, sem, a.admin, a.koordinator])).rows;
     const auto = await autoSources(rows.map((r: any) => r.id), ta, sem);
     // Kirim hanya penanda keberadaan nilai otomatis agar ringan.
-    const ringkas = (x: any) => ({ ...(x.yaumiyyah ? { yaumiyyah: { skor: x.yaumiyyah.skor } } : {}), ...(x.praktik ? { praktik: { nilai: x.praktik.nilai } } : {}), ...(x.hadis ? { hadis: { hafal: x.hadis.hafal } } : {}) });
+    const ringkas = (x: any) => ({ ...(x.yaumiyyah ? { yaumiyyah: { skor: x.yaumiyyah.skor } } : {}), ...(x.praktik ? { praktik: { nilai: x.praktik.nilai } } : {}), ...(x.hadis ? { hadis: { hafal: x.hadis.hafal, rata: x.hadis.rata } } : {}) });
     return { santri: rows.map((r: any) => ({ id: r.id, unit: r.unit, tingkat: r.tingkat, kamar_id: r.kamar_id, data: r.data || {}, auto: ringkas(auto[r.id] || {}) })) };
   }
   if (path === 'kamar') {

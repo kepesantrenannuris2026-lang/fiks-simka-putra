@@ -1,6 +1,6 @@
 import { BAGIAN, KITAB, KITAB_KELAS, AKHLAK, INDIKATOR_AKHLAK, itemsFor, Santri, Item } from './kurikulum';
 import { HURUF, normHuruf, hurufAkhlakJumlah, RUBRIK_AKHLAK } from '../../shared/skala';
-import { raporHTML, RAPOR_CSS, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx } from './rapor';
+import { raporHTML, RAPOR_CSS, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis } from './rapor';
 import { unduhPdf } from '../../shared/pdf';
 import { shell as nsShell } from '../../shared/ui';
 
@@ -115,7 +115,7 @@ function kamarView() {
 }
 
 function columns(bagian: string): Item[] {
-  if (bagian === 'hadis') return [{ k: 'jumlah', id: 'Jumlah hadis hafal', ar: '' }];
+  if (bagian === 'hadis') return [{ k: 'nilai', id: 'Nilai hadis (rata-rata setoran)', ar: '' }];
   const seen = new Map<string, Item>();
   for (const s of st.students) for (const it of itemsFor(bagian, s, kurikulum())) if (!seen.has(it.k)) seen.set(it.k, it);
   return [...seen.values()];
@@ -143,7 +143,8 @@ function inputView() {
         const saran = nilaiButir(st.tab, c.k, {}, auto).v;
         const hint = saran != null && (isi == null || isi === '') ? `<em title="Saran otomatis">${esc(saran)}</em>` : '';
         const extra = st.tab === 'ibadah' && auto.yaumiyyah?.skor?.[c.k] != null ? ` title="Yaumiyyah: ${auto.yaumiyyah.skor[c.k]}%"` : '';
-        return `<td${extra}><input class="${huruf ? 'huruf' : 'angka'}" data-cell="${st.tab}.${c.k}" data-s="${esc(s.id)}" data-r="${r}" data-c="${ci}" value="${esc(isi ?? '')}" ${huruf ? 'maxlength="2" inputmode="text" autocapitalize="characters"' : 'inputmode="decimal"'} aria-label="${esc(c.id)} ${esc(s.nama)}" autocomplete="off"${ro ? ' readonly' : ''}>${hint}</td>`;
+        const hj = st.tab === 'hadis' ? `<small class="rp-hj">${jumlahHadis(s.data, auto)}/${targetHadis(s.tingkat, st.sem, st.settings)} hadis</small>` : '';
+        return `<td${extra}><input class="${huruf ? 'huruf' : 'angka'}" data-cell="${st.tab}.${c.k}" data-s="${esc(s.id)}" data-r="${r}" data-c="${ci}" value="${esc(isi ?? '')}" ${huruf ? 'maxlength="2" inputmode="text" autocapitalize="characters"' : 'inputmode="decimal"'} aria-label="${esc(c.id)} ${esc(s.nama)}" autocomplete="off"${ro ? ' readonly' : ''}>${hint}${hj}</td>`;
       }).join('');
     const kl = kelengkapan(s, s.data, auto, kurikulum());
     return `<tr><th scope="row"><span class="rp-nm">${esc(s.nama)}</span><small class="rp-rowmeta" data-s="${esc(s.id)}">${rowMeta(s)}</small></th>${cells}</tr>`;
@@ -295,7 +296,7 @@ function setValue(s: Student, key: string, raw: string): boolean {
   d[b] ??= {};
   if (v === '') delete d[b][k];
   else if (bag.jenis === 'huruf') { const h = normHuruf(v); if (!h) { toast('Predikat hanya A, B+, B, atau C.', 'err'); return false; } d[b][k] = h; }
-  else { const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 100 || (b === 'hadis' && (!Number.isInteger(n) || n > 42))) { toast(b === 'hadis' ? 'Jumlah hadis 0–42.' : 'Nilai harus 0–100.', 'err'); return false; } d[b][k] = n; }
+  else { const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 100 || (b === 'hadis' && k === 'jumlah' && (!Number.isInteger(n) || n > 42))) { toast(b === 'hadis' && k === 'jumlah' ? 'Jumlah hadis 0–42.' : 'Nilai harus 0–100.', 'err'); return false; } d[b][k] = n; }
   markDirty(s.id); return true;
 }
 let saveTimer = 0;
@@ -331,7 +332,7 @@ function applyAuto() {
   let n = 0;
   for (const s of st.students) {
     const auto = st.auto[s.id] || {};
-    const cols = st.tab === 'hadis' ? [{ k: 'jumlah' }] : itemsFor(st.tab, s, kurikulum());
+    const cols = st.tab === 'hadis' ? [{ k: 'nilai' }] : itemsFor(st.tab, s, kurikulum());
     for (const c of cols) {
       const isi = s.data?.[st.tab]?.[c.k];
       const v = nilaiButir(st.tab, c.k, {}, auto).v;
@@ -344,7 +345,7 @@ function applyAuto() {
 function fillEmpty(v: string) {
   let n = 0;
   for (const s of st.students) {
-    const cols = st.tab === 'hadis' ? [{ k: 'jumlah' }] : itemsFor(st.tab, s, kurikulum());
+    const cols = st.tab === 'hadis' ? [{ k: 'nilai' }] : itemsFor(st.tab, s, kurikulum());
     for (const c of cols) { const isi = s.data?.[st.tab]?.[c.k]; if (isi == null || isi === '') { if (setValue(s, `${st.tab}.${c.k}`, v)) n++; } }
   }
   toast(`${n} kotak kosong diisi ${v}.`); render();
@@ -424,7 +425,8 @@ function aturView() {
     <label>Nama Kabid Kepesantrenan<input name="kabid_nama" value="${esc(u.kabid_nama)}"></label><label>Jabatan<input name="kabid_jabatan" value="${esc(u.kabid_jabatan)}"></label>
     <label>Sekolah SMP<input name="sekolah.SMP" value="${esc(u.sekolah?.SMP)}"></label><label>Sekolah SMA<input name="sekolah.SMA" value="${esc(u.sekolah?.SMA)}"></label><label>Sekolah MA<input name="sekolah.MA" value="${esc(u.sekolah?.MA)}"></label>
     <h3>Ketuntasan</h3><label>KKM nilai angka<input type="number" name="kkm" min="0" max="100" value="${esc(u.kkm)}"></label>
-    ${[7, 8, 9, 10, 11, 12].map((t) => `<label>Target hadis kelas ${t}<input type="number" min="0" max="42" name="hadis.${t}" value="${esc(u.hadis_target?.[t] ?? '')}"></label>`).join('')}
+    <p class="rp-muted span">Target Hadis Arbain kumulatif per semester (keterangan rapor: jumlah hadis hafal / target).</p>
+    ${[7, 8, 9, 10, 11, 12].flatMap((t) => [1, 2].map((m) => `<label>Target hadis kelas ${t} smt ${m}<input type="number" min="0" max="42" name="hadis.${t}-${m}" value="${esc(targetHadis(t, m, { umum: u }))}"></label>`)).join('')}
     <p class="rp-muted span">Predikat mengikuti Mutabaah Tahfidz dan Ujian Praktik Ibadah: A 90–100, B+ 80–89, B 70–79, C &lt; 70. Saran Ibadah dari Mutabaah Yaumiyyah memakai batas yang sama atas persentase capaian. Akhlak memakai rubrik 20 indikator (skor 1–4).</p>
     <h3>Koordinator unit</h3><p class="rp-muted span">Koordinator dapat membuka dan menilai seluruh kamar di unitnya (juga di Ujian Praktik dan Rapor Tahfidz).</p>
     ${KOOR_UNITS.map((un) => `<label>${un.replace('Ikhwan', 'Putra').replace('Akhwat', 'Putri')}<select name="koor.${un}"><option value="">— belum ditetapkan —</option>${st.akun.map((a: any) => `<option value="${esc(a.username)}" ${(st.settings.koordinator?.[a.username] || []).includes(un) ? 'selected' : ''}>${esc(a.nama)}</option>`).join('')}</select></label>`).join('')}
@@ -573,10 +575,10 @@ document.addEventListener('submit', async (e) => {
     if (f.dataset.form === 'kamar') {
       await api('kamar-save', { kamar: Object.fromEntries(fd) }); f.reset(); await reloadBoot(); toast('Kamar disimpan.'); render();
     } else if (f.dataset.form === 'umum') {
-      const u: any = { sekolah: {}, hadis_target: {} };
+      const u: any = { sekolah: {}, hadis_target_smt: {} };
       for (const [k, v] of fd) {
         if (k.startsWith('kitab:') || k.startsWith('koor.')) continue;
-        if (k.startsWith('sekolah.')) u.sekolah[k.slice(8)] = v; else if (k.startsWith('hadis.')) u.hadis_target[k.slice(6)] = Number(v) || 0;
+        if (k.startsWith('sekolah.')) u.sekolah[k.slice(8)] = v; else if (k.startsWith('hadis.')) u.hadis_target_smt[k.slice(6)] = Math.max(0, Math.min(42, Number(v) || 0));
         else u[k] = k === 'kkm' ? Number(v) || 75 : v;
       }
       const kitab: Record<string, string[]> = {};

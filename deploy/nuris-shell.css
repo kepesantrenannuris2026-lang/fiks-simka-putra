@@ -404,3 +404,11 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .sv-btns{display:flex;flex-direction:column;gap:8px;width:100%}
 .sv-btns button{height:46px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;font:inherit;font-size:14px;font-weight:700;color:#082E1A;cursor:pointer}
 .sv-btns button.pri{background:#082E1A;color:#fff;border-color:#082E1A}
+
+/* ---- Mutabaah › Hadis Arbain: nilai per hadis (8 Des 2026) ---- */
+.nh-nilai{margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #dfe7e2;font-size:13px}
+.nh-nilai>span{font-weight:700;color:#082E1A}.nh-nilai .nh-redup{font-weight:500;color:#6b7a71}
+.nh-nilai small{flex-basis:100%;color:#6b7a71;font-size:11.5px}
+.nh-pil{display:flex;gap:6px}
+.nh-pil button{min-width:44px;height:36px;border-radius:10px;border:1px solid #dfe7e2;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#082E1A;cursor:pointer}
+.nh-pil button[aria-checked="true"]{background:#082E1A;border-color:#082E1A;color:#fff}

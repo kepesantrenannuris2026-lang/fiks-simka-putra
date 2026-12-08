@@ -1749,7 +1749,11 @@ export async function saveArbain(u: User, santriId: any, items: any, ctx: Ctx) {
     const tanggal = String(it?.tanggal || today).trim();
     if (status && !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error("Tanggal harus berformat yyyy-MM-dd.");
     if (status && tanggal > today) throw new Error("Tanggal setoran hadis tidak boleh melebihi hari ini.");
-    return { nomor, status, tanggal, nilai: status ? U.optionalScore(it?.nilai, "Nilai hadis " + nomor) : null, catatan: U.safeText(it?.catatan, 500) };
+    // Nilai per hadis: huruf A/B+/B/C atau angka 0–100. Hadis hafal tanpa nilai = B+ (85), standar sejak 8 Des 2026.
+    const hv = String(it?.nilai ?? "").trim().toUpperCase();
+    let nilai = !status ? null : hv in T.NILAI_HURUF ? (T.NILAI_HURUF as any)[hv] : U.optionalScore(it?.nilai, "Nilai hadis " + nomor);
+    if (status === "hafal" && nilai == null) nilai = (T.NILAI_HURUF as any)["B+"];
+    return { nomor, status, tanggal, nilai, catatan: U.safeText(it?.catatan, 500) };
   });
   const res = await tx(async (run) => {
     let saved = 0, removed = 0;
