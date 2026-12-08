@@ -1125,7 +1125,7 @@
   }
   const kelasAktif = ['border-pine', 'bg-pine', 'text-white'], kelasPasif = ['border-line', 'bg-white', 'hover:border-leaf'];
   function setorPekan() {
-    const sel = document.querySelector('select[aria-label="Bulan"]'); if (!sel) return;
+    const sel = document.querySelector('select[aria-label="Tahun"]'); if (!sel) return;
     const wrap = sel.closest('.grid'); if (!wrap) return;
     const grup = [...wrap.children].find((d) => d.tagName === 'DIV' && d.querySelector(':scope > button') && /^Pekan 1/.test(d.firstElementChild?.textContent || '')); if (!grup) return;
     const asli = [...grup.querySelectorAll(':scope > button:not([data-np5])')]; if (asli.length !== 4) return;
@@ -1230,7 +1230,7 @@
   }
   /** Muat ulang formulir pekanan React (pekan diganti lalu dikembalikan) agar tidak menyimpan data lama di atas rekap harian. */
   window.__nspSetorUlang = () => {
-    const sel = document.querySelector('select[aria-label="Bulan"]'); const H = sel && hookSetor(sel); if (!H) return;
+    const sel = document.querySelector('select[aria-label="Tahun"]'); const H = sel && hookSetor(sel); if (!H) return;
     const p = H.p; H.h2.queue.dispatch(p === 1 ? 2 : 1); setTimeout(() => H.h2.queue.dispatch(p), 30);
   };
   function nshMenu() {
@@ -1257,7 +1257,7 @@
     if (m === 'harian') { // langsung ke halaman Setor
       tutupLaci();
       const ke = [...document.querySelectorAll('nav button, aside button')].find((x) => /Isi setoran|^\s*Setor\s*$/.test(x.textContent || ''));
-      if (ke && !document.querySelector('select[aria-label="Bulan"]')) setTimeout(() => ke.click(), 50);
+      if (ke && !document.querySelector('select[aria-label="Tahun"]')) setTimeout(() => ke.click(), 50);
     }
     jadwal();
   }, true);
@@ -1410,9 +1410,15 @@
   /** Halaman Setor dalam mode harian: sembunyikan formulir pekanan React, tampilkan formulir harian. */
   function setorHarian() {
     if (APP !== 'mutabaah') return;
-    const sel = document.querySelector('select[aria-label="Bulan"]');
+    // Halaman Setor dikenali dari pemilih "Tahun" (hanya ada di Setor; "Bulan" juga ada di Santri & Halaqah musyrif).
+    const sel = document.querySelector('select[aria-label="Tahun"]');
     const panel = sel?.closest('.space-y-4');
-    for (const h of document.querySelectorAll('h1')) { const t = h.dataset.npSalin ? null : h; if (t && /^Setoran (pekanan|harian)$/.test(t.textContent.trim())) salinTeks(t, nshMode() === 'harian' ? 'Setoran harian' : null); }
+    for (const h of document.querySelectorAll('h1')) {
+      if (h.dataset.npSalin) continue;
+      const salinan = h.nextElementSibling?.dataset?.npSalin ? h.nextElementSibling : null;
+      if (h.textContent.trim() === 'Setoran pekanan') salinTeks(h, nshMode() === 'harian' && panel ? 'Setoran harian' : null);
+      else if (salinan && salinan.textContent === 'Setoran harian') salinTeks(h, null); // pindah halaman → judul asli kembali
+    }
     if (nshMode() !== 'harian' || !panel) {
       const r = document.querySelector('.nsh-root');
       if (r && (!panel || nshMode() !== 'harian')) { r.remove(); document.querySelector('.nsh-asli')?.classList.remove('nsh-asli'); if (!panel) nsh = null; }
