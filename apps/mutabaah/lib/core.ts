@@ -2279,8 +2279,8 @@ export async function saveRaporSemester(u: User, santriId: any, ta: any, sem: an
  * catatan pekanan (tabel setoran — dipakai rekap, rapor, spreadsheet) dihitung ulang dari semua hari
  * di pekan tersebut lewat saveSetoranBatch, sehingga seluruh rekap tetap memakai satu sumber. */
 const HARI_SG = ["Ahad", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
-/** Pertemuan per hari: reguler 10/pekan → 2, tahfidz/PK SMP 18/pekan → 3. */
-export const pertemuanHarian = (x: any) => (T.pertemuanPekan(x) >= 18 ? 3 : 2);
+/** Isian awal pertemuan per hari = 1 (tidak setiap hari 2 pertemuan; ketetapan 8 Des 2026). Pengampu menambah bila perlu. */
+export const pertemuanHarian = (_x: any) => 1;
 function cekTanggal(v: any) {
   const s = String(v || "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error("Tanggal tidak valid.");
