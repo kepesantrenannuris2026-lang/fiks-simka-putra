@@ -66,13 +66,6 @@ const KELAS: Record<string, { label: string; potong: number; jenis: string }> = 
   skipped_passage: { label: 'bagian terlewati', potong: 3, jenis: 'lupa' },
 };
 const kesalahanTampil = () => [...cek.values()].filter((c) => KELAS[c.errorClass] && (c.state === 'confirmed' || (c.state === 'suspected' && c.due)));
-function saranNilai() {
-  const l = [...cek.values()].filter((c) => c.state === 'confirmed' && KELAS[c.errorClass] && p.terbaca(idx(c.location.surah, c.location.ayah)));
-  const potong = l.reduce((t, c) => t + KELAS[c.errorClass].potong, 0);
-  const nilai = Math.max(0, 100 - potong);
-  const huruf = nilai >= 90 ? 'A' : nilai >= 80 ? 'B+' : nilai >= 70 ? 'B' : 'C';
-  return { l, potong, nilai, huruf };
-}
 function teksAyat(sr: number, ay: number, kata: number) {
   const t = teks?.[idx(sr, ay)]; if (!t) return '';
   const salah = new Set(kesalahanTampil().filter((c) => c.location.surah === sr && c.location.ayah === ay).map((c) => idxTampil(sr, ay, c.location.word)));
@@ -103,13 +96,12 @@ function render() {
       <p class="nik-ket">${ks ? `${ks} kemungkinan kesalahan hafalan ditandai merah · ` : ''}tidak ada yang disimpan sebelum Anda menekan Simpan.</p>`;
   } else if (st.fase === 'usulan') {
     const u = st.usulan || [];
-    const sn = saranNilai();
-    const daftar = sn.l.slice(0, 12).map((c) => `<li>${esc(nama(c.location.surah))} ${c.location.ayah} · kata ke-${c.location.word}: ${KELAS[c.errorClass].label} <i>−${KELAS[c.errorClass].potong}</i></li>`).join('');
+    // Saran nilai dihapus (8 Des 2026): Tilawa hanya mengenali kata yang dibaca, tidak bisa menilai tajwid & makhraj.
+    const sl = kesalahanTampil();
+    const daftar = sl.slice(0, 12).map((c) => `<li>${esc(nama(c.location.surah))} ${c.location.ayah} · kata ke-${c.location.word}: ${KELAS[c.errorClass].label}</li>`).join('');
     isi = u.length ? `<p class="nik-judul">Usulan dari bacaan (periksa dulu):</p><ul class="nik-usulan">${u.map((g) => `<li>${esc(labelSeg(g))}</li>`).join('')}</ul>
-      <div class="nik-saran"><p><b>Saran nilai: ${sn.huruf}</b> <span>(${sn.nilai}${sn.potong ? ` = 100 − ${sn.potong}` : ''})</span></p>
-        ${sn.l.length ? `<ul class="nik-salah">${daftar}${sn.l.length > 12 ? `<li>+${sn.l.length - 12} lainnya</li>` : ''}</ul>` : '<p class="nik-ket">Tidak ada kesalahan hafalan yang dipastikan mesin.</p>'}
-        <p class="nik-ket">Dihitung otomatis dari kesalahan hafalan yang dipastikan Tilawa (kata keliru/tambahan −1, kata/bagian terlewat −3; koreksi sendiri tidak dihitung). Tajwid & makhraj tidak dinilai. A ≥ 90 · B+ ≥ 80 · B ≥ 70 · C &lt; 70. Hanya saran — keputusan tetap pada musyrif.</p></div>
-      <div class="nik-baris"><button type="button" class="nik-mulai" data-nik="pakai-nilai">Pakai usulan + nilai ${sn.huruf}</button><button type="button" class="nik-uji" data-nik="pakai">Usulan saja</button><button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
+      ${sl.length ? `<div class="nik-saran"><p><b>Kemungkinan kesalahan hafalan</b> <span>(perlu dicek musyrif)</span></p><ul class="nik-salah">${daftar}${sl.length > 12 ? `<li>+${sl.length - 12} lainnya</li>` : ''}</ul></div>` : ''}
+      <div class="nik-baris"><button type="button" class="nik-mulai" data-nik="pakai">Pakai usulan</button><button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
       <p class="nik-ket">Mengisi pemilih di bawah${ctx.segsKini().length ? ' (menggantikan pilihan yang ada)' : ''}. Ubah bila perlu, lalu tekan Simpan.</p>`
       : `<p class="nik-galat">Tidak ada ayat yang terdeteksi dengan yakin. Isi manual seperti biasa.</p><div class="nik-baris"><button type="button" class="nik-mulai" data-nik="mulai">${MIC} Coba lagi</button></div>`;
   } else if (st.fase === 'uji') {
@@ -186,9 +178,9 @@ function klik(e: Event) {
   else if (a === 'henti') void henti();
   else if (a === 'uji') void uji();
   else if (a === 'tutup-uji' || a === 'buang') { st = { fase: 'diam' }; render(); }
-  else if (a === 'pakai' || a === 'pakai-nilai') {
+  else if (a === 'pakai') {
     const u = st.usulan || [];
-    if (u.length) { ctx!.terapkan(u.map((g) => ({ ...g }))); if (a === 'pakai-nilai') ctx!.nilai?.(saranNilai().huruf); }
+    if (u.length) { ctx!.terapkan(u.map((g) => ({ ...g }))); }
     st = { fase: 'diam' }; render();
   }
 }
