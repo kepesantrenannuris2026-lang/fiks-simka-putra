@@ -21,10 +21,13 @@ const ManajemenUserView = lazy(() => import('./components/views/ManajemenUserVie
 const InputMutabaahView = lazy(() => import('./components/views/InputMutabaahView').then(m => ({default:m.InputMutabaahView})));
 const LoginView = lazy(() => import('./components/views/LoginView').then(m => ({default:m.LoginView})));
 import { DetailSantriModal } from './components/common/DetailSantriModal';
-import { DatabaseSettingsModal } from './components/common/DatabaseSettingsModal';
 import { ToastContainer } from './components/common/Toast';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { canRoleAccessRoute, getDefaultRouteForRole } from './lib/auth';
+
+const DatabaseSettingsModal = lazy(() =>
+  import('./components/common/DatabaseSettingsModal').then((module) => ({ default: module.DatabaseSettingsModal }))
+);
 
 const AppContent: React.FC = () => {
   const { currentRoute, isAuthenticated, user, isDatabaseModalOpen, closeDatabaseModal, refreshData } = useApp();
@@ -102,11 +105,17 @@ const AppContent: React.FC = () => {
       <BottomNavigation onOpenMenu={() => setSidebarOpen(true)} />
       {/* Modals & Notification Containers */}
       <DetailSantriModal />
-      <DatabaseSettingsModal 
-        isOpen={isDatabaseModalOpen} 
-        onClose={closeDatabaseModal} 
-        onConfigUpdated={refreshData} 
-      />
+      {isDatabaseModalOpen && (
+        <ErrorBoundary fallbackTitle="Terjadi Kendala Memuat Pengaturan Database">
+          <Suspense fallback={<p role="status">Memuat pengaturan database…</p>}>
+            <DatabaseSettingsModal
+              isOpen={isDatabaseModalOpen}
+              onClose={closeDatabaseModal}
+              onConfigUpdated={refreshData}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <ToastContainer />
     </div>
   );

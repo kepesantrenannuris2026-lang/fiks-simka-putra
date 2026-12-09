@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
 import { PembinaanFormData } from '../../lib/pembinaanHelper';
-import { exportMutabaahPembinaanPDF } from '../../lib/exportPembinaanPdf';
 import { Printer, X, Download, FileCheck, Loader2 } from 'lucide-react';
-import html2canvas from 'html2canvas-pro';
-import { jsPDF } from 'jspdf';
 
 interface FormPembinaanModalProps {
   isOpen: boolean;
@@ -61,6 +58,7 @@ export const FormPembinaanModal: React.FC<FormPembinaanModalProps> = ({
 
     try {
       // Primary High-Precision Vector Engine
+      const { exportMutabaahPembinaanPDF } = await import('../../lib/exportPembinaanPdf');
       exportMutabaahPembinaanPDF(data);
 
       setDownloadSuccessMessage('Dokumen Mutaba\'ah Pembinaan (A4) berhasil diunduh!');
@@ -72,6 +70,10 @@ export const FormPembinaanModal: React.FC<FormPembinaanModalProps> = ({
       try {
         const pageElement = document.getElementById('printable-form-pembinaan-page-1');
         if (pageElement) {
+          const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+            import('html2canvas-pro'),
+            import('jspdf')
+          ]);
           const canvas = await html2canvas(pageElement, {
             scale: 2.5,
             useCORS: true,
