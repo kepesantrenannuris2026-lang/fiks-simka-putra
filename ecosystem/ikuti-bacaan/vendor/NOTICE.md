@@ -56,3 +56,10 @@ These artefacts are **NPL-1.2 Derivatives** of Quran-Lab's Work. NPL-1.2 §7 is 
 NPL-1.2 §§3/5/9: you may not charge for the Work or any feature it powers; hosted use is free or cost recovery only. Every Derivative must be distributed under NPL-1.2 (or a later Quran-Lab version). See [`licenses/NPL-1.2.txt`](licenses/NPL-1.2.txt).
 
 Repository code and non-derived assets remain MIT.
+
+## Analisis tajwid (tajwid/)
+- **HisnLabs tajweed-v2** (`Hisnlabs/tajweed-v2`, Apache-2.0): model ONNX (diunduh dari Hugging Face saat dipakai) dan `imam.py`
+  (disalin apa adanya di `tajwid/vendor/imam.py`). Encoder dasar `tarteel-ai/whisper-base-ar-quran` (Apache-2.0).
+- **quran-transcript** 0.7.2 (obadx, MIT): wheel murni Python dirakit dari sdist PyPI.
+- **rapidfuzz** 3.14.7 (MIT) — hanya berkas Python; **fuzzysearch** 0.8.1 (MIT) — hanya berkas Python (`tajwid/vendor/pyvendor.tar.gz`).
+- **Pyodide** 0.27.7 (MPL-2.0) dan **onnxruntime-web** 1.30.0 (MIT) dimuat dari jsDelivr.
