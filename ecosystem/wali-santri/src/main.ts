@@ -84,7 +84,7 @@ function blokHafalan() {
       ${angka('Total hafalan', juz(r.total))}${angka('Ziyadah semester ini', r.ziyadah ? `${String(r.ziyadah).replace('.', ',')} hlm` : '0 hlm', r.target_semester && r.target_semester !== '0' ? `target ${r.target_semester} juz` : '')}
       ${angka('Murajaah', r.murajaah ? `${r.murajaah} hlm` : '–')}${angka('Hafalan awal semester', juz(r.hafalan_awal))}</div>
       ${cap ? `<p class="ws-cap-baris">Target semester: ${cap}</p>` : ''}
-      <p class="ws-muted">Halaqah ${esc(h.santri?.halaqah || '')} · ${esc(h.santri?.musyrif || '')}${h.jalur ? ` · ${esc(h.jalur)}` : ''} · Absen semester: sakit ${h.absen?.sakit || 0}, izin ${h.absen?.izin || 0}, alpa ${h.absen?.alpa || 0}</p>
+      <p class="ws-muted">Musyrif/ah: ${esc(h.santri?.musyrif || '–')}${h.jalur ? ` · Program ${esc(h.jalur)}` : ''} · Ketidakhadiran semester ini: sakit ${h.absen?.sakit || 0}, izin ${h.absen?.izin || 0}, alpa ${h.absen?.alpa || 0}</p>
       ${riw ? `<ul class="ws-list">${riw}</ul>` : ''}
       <h3>Per bulan</h3>${bln}`, `Semester ${st.per.sem} · ${esc(st.per.ta)}`, 'hafalan');
 }
@@ -99,10 +99,12 @@ function blokHadis() {
 function blokIbadah() {
   const ib = st.data.ibadah;
   if (!ib.bulan_terisi) return kartu('Ibadah Yaumiyyah', '<p class="ws-muted">Belum ada rekap ibadah bulanan pada semester ini.</p>', '', 'ibadah');
-  const head = ib.bulan.map((m: string) => `<th>${blnLabel(m)}</th>`).join('');
+  // hanya bulan yang sudah ada isiannya (tabel tetap ringkas di HP)
+  const idx = ib.bulan.map((_: string, i: number) => i).filter((i: number) => ib.baris.some((b: any) => b.bulan[i] != null));
+  const head = idx.map((i: number) => `<th>${blnLabel(ib.bulan[i])}</th>`).join('');
   const pr = (v: number | null) => { if (v == null) return '<td class="ws-x">–</td>'; const p = v >= 90 ? 'A' : v >= 80 ? 'B+' : v >= 70 ? 'B' : 'C'; return `<td><span class="ws-p ${PRED_KELAS(p)}">${p}</span></td>`; };
   return kartu('Ibadah Yaumiyyah', `<p class="ws-besar">Predikat semester: <span class="ws-p ${PRED_KELAS(ib.predikat)}">${esc(ib.predikat)}</span> <span>${ib.bulan_terisi} bulan terisi</span></p>
-    <div class="ws-tabel"><table><thead><tr><th>Ibadah</th>${head}<th>Smt</th></tr></thead><tbody>${ib.baris.map((b: any) => `<tr><td><b>${esc(b.nama)}</b><small>${esc(b.target)}</small></td>${b.bulan.map(pr).join('')}${pr(b.skor)}</tr>`).join('')}</tbody></table></div>
+    <div class="ws-tabel"><table><thead><tr><th>Ibadah</th>${head}<th>Smt</th></tr></thead><tbody>${ib.baris.map((b: any) => `<tr><td><b>${esc(b.nama)}</b><small>${esc(b.target)}</small></td>${idx.map((i: number) => pr(b.bulan[i])).join('')}${pr(b.skor)}</tr>`).join('')}</tbody></table></div>
     <p class="ws-muted">A ≥ 90 · B+ ≥ 80 · B ≥ 70 · C &lt; 70 dari target. Diisi musyrif/ah setiap bulan.</p>`, '', 'ibadah');
 }
 function blokDisiplin() {
