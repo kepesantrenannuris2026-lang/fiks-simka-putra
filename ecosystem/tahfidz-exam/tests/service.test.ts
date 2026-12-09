@@ -27,8 +27,13 @@ test('full database lifecycle, scoped reads, optimistic locking, retries, remedi
  const remedial=await call(admin,{action:'start',assignment_id:assignment.id,reason:'Perbaikan kelancaran'});assert.equal(remedial.attempt.attempt_no,2);assert.equal(remedial.attempt.rules.kkm,75);
  await call(admin,{action:'period',tahun_ajaran:'2026/2027',semester:1,rules:{...DEFAULT_RULES,kkm:95},is_open:true});
  const final2=await call(teacher,{action:'finalize',attempt_id:remedial.attempt.id,version:remedial.attempt.version,draft:{events:[],completed:[1,2,3,4,5],note:''}});assert.equal(final2.attempt.rules.kkm,75);assert.equal((await call(teacher,{action:'history',assignment_id:assignment.id})).attempts.length,2);assert.equal((await call(teacher,{action:'load',attempt_id:first.attempt.id})).attempt.score,'70.00');
+ assert.equal(Number(final2.attempt.score), 100);
  await db.query("INSERT INTO public.ujian_semester(id,santri_id,tahun_ajaran,semester,makhraj_nilai) VALUES('legacy','s1','2026/2027',1,88)");
- await call(admin,{action:'publish',attempt_id:final2.attempt.id,confirm_replace:true});const legacy=(await db.query('SELECT * FROM public.ujian_semester')).rows[0] as any;assert.equal(legacy.makhraj_nilai,'88');assert.equal(Number(legacy.tahfidz_nilai),100);assert.equal((await db.query('SELECT * FROM public.sync_queue')).rows.length,1);
+ await call(admin,{action:'publish',attempt_id:final2.attempt.id,confirm_replace:true});
+ const legacy = (await db.query('SELECT * FROM public.ujian_semester')).rows[0] as any;
+ assert.equal(Number(legacy.makhraj_nilai), 88);
+ assert.equal(Number(legacy.tahfidz_nilai), remedial.attempt.rules.kkm);
+ assert.equal((await db.query('SELECT * FROM public.sync_queue')).rows.length, 1);
  await db.exec('SET ROLE anon');await assert.rejects(db.query('SELECT * FROM tahfidz_exam.attempts'),/permission denied/);await db.exec('RESET ROLE');
  const old=(await db.query<{n:number}>('SELECT count(*)::int n FROM tahfidz_exam.attempts')).rows[0] as any;assert.equal(old.n,2);
 });
