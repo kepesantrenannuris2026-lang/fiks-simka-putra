@@ -5,7 +5,7 @@ import { raporHTML as raporTahfidzHTML, RAPOR_CSS as CSS_RT, SIZE as SIZE_RT, fi
 import { unduhPdf } from '../../shared/pdf';
 
 const RP = 'https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/rapor-pesantren/';
-const MUT = 'https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/kepesantrenan/mutabaah';
+const MUT = 'https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api';
 const KUNCI = 'wali_token';
 const app = document.getElementById('app')!;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
