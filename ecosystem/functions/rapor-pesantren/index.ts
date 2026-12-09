@@ -390,6 +390,8 @@ async function handle(path: string, a: Actor, body: any) {
     return { saved, conflicts };
   }
   // Mutabaah Yaumiyyah (aplikasi baru): binaan musyrif, anggota kamar yang diwalikan, atau seluruh unit koordinator.
+  const am = /^yaum-akhlak-(kamar|load|save)$/.exec(path);
+  if (am) return akhlakSemester(am[1], a, body);
   const gm = /^yaum-(kitab|pidato)-(kamar|load|save)$/.exec(path);
   if (gm) return nilaiUnit(gm[1], gm[2], a, body);
   if (path.startsWith('yaum-')) return yaumiyyah(path, a, body);
@@ -430,6 +432,101 @@ async function handle(path: string, a: Actor, body: any) {
     }
     await q(`INSERT INTO rapor_pesantren.pengaturan(key,value,updated_by) VALUES($1,$2::jsonb,$3) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()`, [body.key, JSON.stringify(body.value), a.username]);
     return { settings: await settings() };
+  }
+  throw fail('Rute tidak dikenal.', 404);
+}
+
+// Penilaian AKHLAK semester dari Mutabaah Yaumiyyah (9 Des 2026): 5 aspek × 4 indikator, skor 1–4, diisi sekali per semester.
+// Disimpan ke rapor_pesantren.nilai: data.akhlak_skor (skor indikator) & data.akhlak (predikat per aspek, dari jumlah skor) —
+// sama persis dengan dialog indikator di Rapor Pesantren. Hanya wali efektif, koordinator unit, dan pimpinan (akses penuh).
+// Ikut dikirim: catatan pelanggaran SIMKA (putra/putri) santri, dicocokkan dengan nama + jenjang + lingkungan, sebagai pertimbangan.
+export const AKHLAK_ASPEK = ['pergaulan', 'lisan', 'bersih', 'disiplin', 'mandiri'];
+const hurufJumlah = (j: number) => (j >= 14 ? 'A' : j >= 11 ? 'B+' : j >= 8 ? 'B' : 'C');
+const AKHLAK_KUNCI = new Set(AKHLAK_ASPEK.flatMap((x) => [1, 2, 3, 4].map((i) => `${x}_${i}`)));
+export function terapkanSkorAkhlak(lama: any, ubah: Record<string, number | null>) {
+  const skor: Record<string, number> = { ...(lama?.akhlak_skor || {}) };
+  const sebelum: Record<string, boolean> = Object.fromEntries(AKHLAK_ASPEK.map((x) => [x, [1, 2, 3, 4].every((i) => typeof skor[`${x}_${i}`] === 'number')]));
+  for (const [k, v] of Object.entries(ubah)) { if (v === null) delete skor[k]; else skor[k] = v; }
+  const akhlak: Record<string, string> = { ...(lama?.akhlak || {}) };
+  for (const x of AKHLAK_ASPEK) {
+    const n = [1, 2, 3, 4].map((i) => skor[`${x}_${i}`]).filter((v) => typeof v === 'number') as number[];
+    if (n.length === 4) akhlak[x] = hurufJumlah(n.reduce((a, b) => a + b, 0));
+    else if (sebelum[x]) delete akhlak[x]; // predikat lama dari indikator yang kini tidak lengkap dihapus
+  }
+  const data = { ...(lama || {}), akhlak_skor: skor, akhlak };
+  if (!Object.keys(skor).length) delete data.akhlak_skor;
+  if (!Object.keys(akhlak).length) delete data.akhlak;
+  return data;
+}
+const NORM_NAMA = (x: string) => `upper(regexp_replace(trim(${x}),'\\s+',' ','g'))`;
+async function pelanggaranSimka(students: any[], ta: string, sem: number) {
+  if (!students.length) return {};
+  const y = Number(ta.slice(0, 4)); const dari = sem === 1 ? `${y}-07-01` : `${y + 1}-01-01`; const sampai = sem === 1 ? `${y + 1}-01-01` : `${y + 1}-07-01`;
+  const rows = (await q(`WITH s AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(id text,nama text,unit text)),
+      p AS (SELECT 'PUTRA' AS l,id,santri_nama,santri_unit,tanggal_waktu,jenis_pelanggaran_nama,coalesce(jenis_pelanggaran_id,pelanggaran_id) AS mid,poin,status,catatan,hukuman,pencatat_nama FROM simka.pelanggaran
+        UNION ALL SELECT 'PUTRI',id,santri_nama,santri_unit,tanggal_waktu,jenis_pelanggaran_nama,coalesce(jenis_pelanggaran_id,pelanggaran_id),poin,status,catatan,hukuman,pencatat_nama FROM simka_putri.pelanggaran)
+    SELECT s.id AS santri_id,p.id,to_char(p.tanggal_waktu AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD') AS tanggal,p.jenis_pelanggaran_nama AS jenis,
+      coalesce(m1.kategori,m2.kategori,'') AS kategori,coalesce(p.poin,0) AS poin,coalesce(p.status,'') AS status,
+      CASE WHEN p.catatan ILIKE 'Tercatat melalui sistem%' THEN '' ELSE coalesce(p.catatan,'') END AS catatan,coalesce(p.hukuman,'') AS hukuman,coalesce(p.pencatat_nama,'') AS pencatat,
+      (p.tanggal_waktu AT TIME ZONE 'Asia/Jakarta')::date >= $2::date AND (p.tanggal_waktu AT TIME ZONE 'Asia/Jakarta')::date < $3::date AS semester_ini
+    FROM s JOIN p ON ${NORM_NAMA('p.santri_nama')}=${NORM_NAMA('s.nama')} AND p.santri_unit=split_part(s.unit,' ',1)
+      AND p.l=CASE WHEN s.unit ~* 'ikhwan' THEN 'PUTRA' ELSE 'PUTRI' END
+    LEFT JOIN simka.master_pelanggaran m1 ON p.l='PUTRA' AND m1.id=p.mid LEFT JOIN simka_putri.master_pelanggaran m2 ON p.l='PUTRI' AND m2.id=p.mid
+    WHERE (p.tanggal_waktu AT TIME ZONE 'Asia/Jakarta')::date < $3::date
+    ORDER BY p.tanggal_waktu DESC`, [JSON.stringify(students.map((x) => ({ id: x.id, nama: x.nama, unit: x.unit }))), dari, sampai])).rows;
+  const out: Record<string, any[]> = {};
+  for (const r of rows) (out[r.santri_id] ??= []).push({ ...r, santri_id: undefined });
+  return out;
+}
+async function akhlakSemester(aksi: string, a: Actor, body: any) {
+  const { ta, sem } = periodOf(body);
+  if (aksi === 'kamar') {
+    const kamars = (await kamarList(a, ta, sem)).filter((k: any) => k.penuh);
+    const args: unknown[] = [ta, sem];
+    const penuh = penuhSql(a, args);
+    const santri = (await q(`SELECT s.id,s.nama,s.unit,s.tingkat,g.kamar_id,
+        ARRAY(SELECT x FROM jsonb_object_keys(CASE WHEN jsonb_typeof(n.data->'akhlak')='object' THEN n.data->'akhlak' ELSE '{}'::jsonb END) x) AS akhlak_isi
+        FROM rapor_pesantren.anggota g JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id AND k.aktif JOIN public.santri s ON s.id=g.santri_id AND s.aktif
+        LEFT JOIN rapor_pesantren.nilai n ON n.santri_id=s.id AND n.tahun_ajaran=$1 AND n.semester=$2
+        WHERE ${penuh} ORDER BY s.nama`, args)).rows;
+    return { user: { username: a.username, nama: a.nama, admin: a.admin, koordinator: a.koordinator }, kamars, santri };
+  }
+  if (aksi === 'load') {
+    if (typeof body.kamar !== 'string' || !body.kamar || body.kamar.length > 120) throw fail('Pilih kamar.');
+    const all = await kamarStudents(a, body.kamar, ta, sem);
+    const students = all.filter((s: any) => s.penuh);
+    if (!students.length) throw fail('Penilaian akhlak hanya untuk kamar ampuan, unit koordinasi, atau pimpinan.', 403);
+    const pel = await pelanggaranSimka(students, ta, sem);
+    return { students: students.map((s: any) => ({ id: s.id, nama: s.nama, unit: s.unit, tingkat: s.tingkat, skor: s.data?.akhlak_skor || {}, akhlak: s.data?.akhlak || {}, version: s.version, updated_by: s.updated_by, updated_at: s.updated_at, pelanggaran: pel[s.id] || [] })) };
+  }
+  if (aksi === 'save') {
+    if (!Array.isArray(body.items) || !body.items.length || body.items.length > 60) throw fail('Maksimal 60 santri per simpan.');
+    const client = await (await getPool()).connect();
+    const saved: any[] = [];
+    try {
+      await client.query('BEGIN');
+      for (const item of body.items) {
+        const id = String(item.santri_id || '');
+        const ubah = item.skor;
+        if (!ubah || typeof ubah !== 'object' || Array.isArray(ubah) || !Object.keys(ubah).length) throw fail('Data skor akhlak tidak valid.');
+        for (const [k, v] of Object.entries(ubah)) {
+          if (!AKHLAK_KUNCI.has(k)) throw fail('Indikator akhlak tidak dikenal.');
+          if (v !== null && !(typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4)) throw fail('Skor indikator harus 1–4.');
+        }
+        const args: unknown[] = [id];
+        const ok = (await client.query(`SELECT 1 FROM rapor_pesantren.anggota g JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id JOIN public.santri s ON s.id=g.santri_id AND s.aktif WHERE g.santri_id=$1 AND ${penuhSql(a, args)}`, args)).rows.length;
+        if (!ok) throw fail('Penilaian akhlak hanya untuk santri kamar ampuan, unit koordinasi, atau pimpinan.', 403);
+        await client.query(`INSERT INTO rapor_pesantren.nilai(santri_id,tahun_ajaran,semester,data,updated_by) VALUES($1,$2,$3,'{}'::jsonb,$4) ON CONFLICT DO NOTHING`, [id, ta, sem, a.username]);
+        const lama = (await client.query('SELECT data FROM rapor_pesantren.nilai WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3 FOR UPDATE', [id, ta, sem])).rows[0].data || {};
+        const data = terapkanSkorAkhlak(lama, ubah as Record<string, number | null>);
+        const r = (await client.query(`UPDATE rapor_pesantren.nilai SET data=$4::jsonb,updated_by=$5,updated_at=now(),version=gen_random_uuid()
+            WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3 RETURNING santri_id,coalesce(data->'akhlak_skor','{}'::jsonb) AS skor,coalesce(data->'akhlak','{}'::jsonb) AS akhlak,version,updated_at,updated_by`, [id, ta, sem, JSON.stringify(data), a.username])).rows[0];
+        await client.query('INSERT INTO rapor_pesantren.audit(username,aksi,ref,data) VALUES($1,$2,$3,$4::jsonb)', [a.username, 'akhlak', `${id}|${ta}|${sem}`, JSON.stringify({ ubah, sebelum: { akhlak_skor: lama.akhlak_skor || null, akhlak: lama.akhlak || null } })]);
+        saved.push(r);
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+    return { saved };
   }
   throw fail('Rute tidak dikenal.', 404);
 }

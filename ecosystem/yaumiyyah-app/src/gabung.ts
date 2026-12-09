@@ -1,14 +1,15 @@
 // Mutabaah Yaumiyyah — aplikasi gabungan: Isian/Rekap ibadah bulanan (Yaumiyyah) + Ujian Praktik Ibadah.
-// Alamat: #isian #rekap (Yaumiyyah) · #kitab #pidato (Nilai kajian kitab & pidato → Rapor Pesantren) · #peserta #ujian-rekap #rubrik #bank-soal #materi (Ujian Praktik). Tautan lama
+// Alamat: #isian #rekap (Yaumiyyah) · #kitab #pidato #akhlak (Nilai kajian kitab, pidato & akhlak → Rapor Pesantren) · #peserta #ujian-rekap #rubrik #bank-soal #materi (Ujian Praktik). Tautan lama
 // /ujian-praktik/#x dialihkan ke sini (#rekap lama Ujian → #ujian-rekap).
 import { yaum } from './main';
 import { ujian, siapkanUjian } from '../../ujian-praktik/src/main';
 import { jembatan } from './nav';
 import { kitab, pidato } from './nilai';
+import { akhlak } from './akhlak';
 
 type Mod = typeof yaum;
 const ROUTE: Record<string, [Mod, string]> = {
-  isian: [yaum, 'isian'], rekap: [yaum, 'rekap'], rapor: [yaum, 'rekap'], kitab: [kitab as Mod, 'kitab'], pidato: [pidato as Mod, 'pidato'],
+  isian: [yaum, 'isian'], rekap: [yaum, 'rekap'], rapor: [yaum, 'rekap'], kitab: [kitab as Mod, 'kitab'], pidato: [pidato as Mod, 'pidato'], akhlak: [akhlak as Mod, 'akhlak'],
   peserta: [ujian as Mod, 'peserta'], 'ujian-rekap': [ujian as Mod, 'rekap'], rubrik: [ujian as Mod, 'rubrik'], 'bank-soal': [ujian as Mod, 'bank-soal'], materi: [ujian as Mod, 'materi'],
 };
 let cur: Mod | null = null, curHash = '';
