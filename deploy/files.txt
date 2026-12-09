@@ -1,6 +1,9 @@
 /_patch/mutabaah.json
 /apps.js
 /ikuti-bacaan/quran-uthmani.json
+/ikuti-bacaan/tajwid/imam.py
+/ikuti-bacaan/tajwid/pyvendor.tar.gz
+/ikuti-bacaan/tajwid/quran_transcript-0.7.2-py3-none-any.whl
 /infrastruktur/index.html
 /logo-app/beranda.svg
 /logo-app/infrastruktur.svg
