@@ -34,11 +34,11 @@ await pyo.loadPackage(['micropip', 'numpy', 'pydantic']);
 for (const p of ['Levenshtein', 'levenshtein', 'rapidfuzz']) { try { await pyo.loadPackage([p]); log('paket_' + p, 'ok'); } catch (e) { log('paket_' + p, String(e).slice(0, 200)); } }
 const mp = pyo.pyimport('micropip');
 const whl = py.wheels.find((f) => f.startsWith('quran_transcript') && f.endsWith('.whl'));
-pyo.FS.writeFile('/tmp/' + whl, readFileSync(H + whl));
+pyo.FS.writeFile('/tmp/' + whl, new Uint8Array(readFileSync(H + whl)));
 log('wheel', whl);
 await pyo.loadPackage(['attrs']).catch((e) => log('attrs', String(e).slice(0, 200)));
 await mp.install(['xmltodict']);
-pyo.unpackArchive(readFileSync(H + 'pyvendor.tar.gz'), 'gztar', { extractDir: '/lib/python3.12/site-packages' });
+pyo.unpackArchive(new Uint8Array(readFileSync(H + 'pyvendor.tar.gz')), 'gztar', { extractDir: '/lib/python3.12/site-packages' });
 await pyo.runPythonAsync('import os; os.environ["RAPIDFUZZ_IMPLEMENTATION"]="python"');
 await mp.install.callKwargs('emfs:/tmp/' + whl, { deps: false }); log('qt_install', 'ok');
 pyo.FS.writeFile('/home/pyodide/imam.py', readFileSync(H + 'imam.py', 'utf8'));

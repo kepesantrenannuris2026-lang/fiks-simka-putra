@@ -8,7 +8,7 @@ import NURIS_PY from '../py/nuris_tajwid.py';
 // @ts-ignore
 import LEVSHIM_PY from '../py/levshim.py';
 
-declare const __HF_REV__: string, __ORT__: string, __PYODIDE__: string, __IMAM__: string, __WHEEL__: string;
+declare const __HF_REV__: string, __ORT__: string, __PYODIDE__: string, __IMAM__: string, __WHEEL__: string, __PYVENDOR__: string;
 let ASAL = ''; // origin halaman (worker dari blob: tidak punya origin sendiri)
 const MODEL_URL = `https://huggingface.co/Hisnlabs/tajweed-v2/resolve/${__HF_REV__}/onnx/model-int8.onnx`;
 const CONFIG_URL = `https://huggingface.co/Hisnlabs/tajweed-v2/resolve/${__HF_REV__}/config.json`;
@@ -40,13 +40,16 @@ function muat() {
     const { loadPyodide }: any = await import(/* @vite-ignore */ __PYODIDE__ + 'pyodide.mjs');
     const py = await loadPyodide({ indexURL: __PYODIDE__ });
     progres('aturan', 30);
-    await py.loadPackage(['micropip', 'numpy', 'pydantic']);
-    try { await py.loadPackage(['Levenshtein']); } catch { /* levshim.py dipakai */ }
-    progres('aturan', 60);
+    await py.loadPackage(['micropip', 'numpy', 'pydantic', 'attrs']);
+    progres('aturan', 55);
+    // rapidfuzz (fallback Python murni, = paket Levenshtein asli) + fuzzysearch (Python) + shim Levenshtein
+    const rv = await fetch(ASAL + __PYVENDOR__); if (!rv.ok) throw new Error('Paket aturan tajwid gagal dimuat.');
+    py.unpackArchive(await rv.arrayBuffer(), 'gztar', { extractDir: '/lib/python3.12/site-packages' });
+    await py.runPythonAsync('import os; os.environ["RAPIDFUZZ_IMPLEMENTATION"] = "python"');
+    progres('aturan', 65);
     const mp = py.pyimport('micropip');
     await mp.install(['xmltodict']);
-    try { await mp.install('fuzzysearch'); } catch { /* stub di bawah bila perlu */ }
-    await mp.install(ASAL + __WHEEL__, { deps: false });
+    await mp.install.callKwargs(ASAL + __WHEEL__, { deps: false });
     progres('aturan', 85);
     const ri = await fetch(ASAL + __IMAM__); if (!ri.ok) throw new Error('Aturan tajwid gagal dimuat.');
     const imam = await ri.text();
