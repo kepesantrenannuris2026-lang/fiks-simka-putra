@@ -7,7 +7,12 @@ const D = new URL('../', import.meta.url).pathname, H = D + 'uji/hasil/';
 const py = JSON.parse(readFileSync(H + 'py.json', 'utf8'));
 const PEKERJA = JSON.parse(readFileSync(D + '../dist/pekerja-teks.json', 'utf8'));
 const berkas = { '/ikuti-bacaan/tajwid/imam.py': D + 'vendor/imam.py', '/ikuti-bacaan/tajwid/quran_transcript-0.7.2-py3-none-any.whl': D + 'vendor/quran_transcript-0.7.2-py3-none-any.whl', '/ikuti-bacaan/tajwid/pyvendor.tar.gz': D + 'vendor/pyvendor.tar.gz' };
+const HF = 'https://huggingface.co/Hisnlabs/tajweed-v2/resolve/b3b0503d32b4d9a8a0447880b4564fd3e9d69c15/';
+const nodeCek = {};
+for (const f of ['config.json', 'onnx/model-int8.onnx']) { try { const r = await fetch(HF + f, { method: 'GET', redirect: 'manual' }); nodeCek[f] = { st: r.status, loc: r.headers.get('location')?.slice(0, 120), acao: r.headers.get('access-control-allow-origin') }; } catch (e) { nodeCek[f] = String(e); } }
 const halaman = `<!doctype html><meta charset=utf-8><body><script type=module>
+window.__cek = {};
+for (const f of ['config.json', 'onnx/model-int8.onnx']) { try { const r = await fetch('${HF}' + f); window.__cek[f] = { st: r.status, url: r.url.slice(0, 120), len: r.headers.get('content-length') }; await r.body?.cancel(); } catch (e) { window.__cek[f] = String(e); } }
 const kode = await (await fetch('/pekerja.js')).text();
 const w = new Worker(URL.createObjectURL(new Blob([kode], { type: 'text/javascript' })), { type: 'module' });
 const log = []; let ok, gagal; const siap = new Promise((a, b) => { ok = a; gagal = b; }); const tunggu = new Map();
@@ -38,7 +43,7 @@ const b = await chromium.launch(); const pg = await b.newPage(); const konsol = 
 pg.on('console', (m) => konsol.push(m.text().slice(0, 300))); pg.on('pageerror', (e) => konsol.push('ERR ' + String(e).slice(0, 300)));
 await pg.goto('http://localhost:8765/');
 let h = null; for (let i = 0; i < 600 && !h; i++) { await pg.waitForTimeout(1000); h = await pg.evaluate(() => window.__hasil || null); }
-const lap = { hasil: h, konsol: konsol.slice(-30) };
+const lap = { hasil: h, konsol: konsol.slice(-30), nodeCek, halamanCek: await pg.evaluate(() => window.__cek) };
 if (h?.out) lap.banding = h.out.map((x, i) => { const a = py.ayat[i]; const notesPy = a.catatan.map((w) => w.notes.join(' | ')); const k = x.m.hasil?.kata || [];
   return { ayat: x.ayat, ms: x.ms, sama: JSON.stringify(notesPy) === JSON.stringify(k.map((w) => w.notes.map((n) => n.msg.ar).join(' | '))), galat: x.m.pesan || null, catatan: k.filter((w) => w.notes.length).map((w) => [w.word, w.notes.map((n) => n.msg.ar)]) }; });
 writeFileSync(H + 'peramban.json', JSON.stringify(lap, null, 1));
