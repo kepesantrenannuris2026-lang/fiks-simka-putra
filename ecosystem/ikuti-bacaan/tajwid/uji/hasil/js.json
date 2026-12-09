@@ -1,0 +1,94 @@
+{
+ "js": [
+  {
+   "ayat": "1:2",
+   "mel_T": 706,
+   "mel_ref_shape": [
+    80,
+    706
+   ],
+   "mel_maxdiff": 9.5367431640625e-7,
+   "heard_sama": true,
+   "heard_js": "ءَلحَمدُلِللَااهِرَببِلعَاالَمِۦۦۦۦن",
+   "heard_py": "ءَلحَمدُلِللَااهِرَببِلعَاالَمِۦۦۦۦن",
+   "ms_mel": 82,
+   "ms_ort": 336,
+   "detik_audio": 6.269375
+  },
+  {
+   "ayat": "1:5",
+   "mel_T": 764,
+   "mel_ref_shape": [
+    80,
+    764
+   ],
+   "mel_maxdiff": 0.0000015497207641601562,
+   "heard_sama": true,
+   "heard_js": "ءِييَااكَنَعبُدُوَءِييَااكَنَستَعِۦۦۦۦن",
+   "heard_py": "ءِييَااكَنَعبُدُوَءِييَااكَنَستَعِۦۦۦۦن",
+   "ms_mel": 62,
+   "ms_ort": 318,
+   "detik_audio": 6.8440625
+  },
+  {
+   "ayat": "1:7",
+   "mel_T": 1574,
+   "mel_ref_shape": [
+    80,
+    1574
+   ],
+   "mel_maxdiff": 0.0000021457672119140625,
+   "heard_sama": true,
+   "heard_js": "صِرَااطَللَذِۦۦنَءَنعَمتَعَلَيهِمغَيرِلمَغضُۥۥبِعَلَيهِموَلَضضَاااااللِۦۦۦۦن",
+   "heard_py": "صِرَااطَللَذِۦۦنَءَنعَمتَعَلَيهِمغَيرِلمَغضُۥۥبِعَلَيهِموَلَضضَاااااللِۦۦۦۦن",
+   "ms_mel": 130,
+   "ms_ort": 823,
+   "detik_audio": 14.9420625
+  },
+  {
+   "ayat": "112:1",
+   "mel_T": 662,
+   "mel_ref_shape": [
+    80,
+    662
+   ],
+   "mel_maxdiff": 0.000001430511474609375,
+   "heard_sama": true,
+   "heard_js": "قُلهُوَللَااهُءَحَدڇ",
+   "heard_py": "قُلهُوَللَااهُءَحَدڇ",
+   "ms_mel": 57,
+   "ms_ort": 317,
+   "detik_audio": 5.8253125
+  },
+  {
+   "ayat": "2:255",
+   "mel_T": 3000,
+   "mel_ref_shape": [
+    80,
+    3000
+   ],
+   "mel_maxdiff": 0.0000019073486328125,
+   "heard_sama": true,
+   "heard_js": "ءَللَااهُلَااااءِلَااهَءِللَااهُوَلحَييُلقَييُۥۥۥۥملَااتَءخُذُهُۥۥسِنَتُوووَلَاانَوووملَهُۥۥمَاافِسسَمَااوَااتِوَمَاافِلءَرضمَںںںذَللَذِۦۦيَشفَعُعِںںںدَهُۥۥۥۥءِللَاابِي",
+   "heard_py": "ءَللَااهُلَااااءِلَااهَءِللَااهُوَلحَييُلقَييُۥۥۥۥملَااتَءخُذُهُۥۥسِنَتُوووَلَاانَوووملَهُۥۥمَاافِسسَمَااوَااتِوَمَاافِلءَرضمَںںںذَللَذِۦۦيَشفَعُعِںںںدَهُۥۥۥۥءِللَاابِي",
+   "ms_mel": 240,
+   "ms_ort": 1928,
+   "detik_audio": 60.7346875
+  }
+ ],
+ "pyodide": {
+  "versi": "0.27.7",
+  "paket_Levenshtein": "Error: No known package with name 'Levenshtein'",
+  "paket_levenshtein": "Error: No known package with name 'levenshtein'",
+  "paket_rapidfuzz": "Error: No known package with name 'rapidfuzz'",
+  "qt_install_err": "PythonError: Traceback (most recent call last):\n  File \"/lib/python3.12/site-packages/micropip/package_manager.py\", line 146, in install\n    return await install(\n           ^^^^^^^^^^^^^^\n  File \"/lib/python3.12/site-packages/micropip/install.py\", line 52, in install\n    await transaction.gather_requirements(requirements)\n  File \"/lib/python3.12/site-packages/micropip/transaction.py\", line 71, in"
+ },
+ "ort_inputs": [
+  "mel",
+  "riwaya"
+ ],
+ "ort_outputs": [
+  "logprobs"
+ ],
+ "fatal": "PythonError: Traceback (most recent call last):\n  File \"/lib/python3.12/site-packages/micropip/package_manager.py\", line 146, in install\n    return await install(\n           ^^^^^^^^^^^^^^\n  File \"/lib/python3.12/site-packages/micropip/install.py\", line 56, in install\n    raise ValueError(\nValueError: Can't find a pure Python 3 wheel for: 'quran-transcript==0.7.2'\nSee: https://pyodide.org/en/stable/usage/faq.html#why-can-t-micropip-find-a-pure-python-wheel-for-a-package\n\n\n    at new_error (/home/runner/work/fiks-simka-putra/fiks-simka-putra/ecosystem/ikuti-bacaan/tajwid/node_modules/pyodide/pyodide.asm.js:10:10009)\n    at wasm://wasm/0268cb26:wasm-function[309]:0x16e490\n    at wasm://wasm/0268cb26:wasm-function[509]:0x178744\n    at wasm://wasm/0268cb26:wasm-function[4592]:0x328962\n    at wasm://wasm/0268cb26:wasm-function[1157]:0x1c47fb\n    at wasm://wasm/0268cb26:wasm-function[3628]:0x2ca6ad\n    at wasm://wasm/0268cb26:wasm-function[2190]:0x20c5f8\n    at wasm://wasm/0268cb26:wasm-function[1165]:0x1c4ee2\n    at wasm://wasm/0268cb26:wasm-function[1168]:0x1c51f1\n    at wasm://wasm/0268cb26:wasm-function[1169]:0x1c526f\n    at wasm://wasm/0268cb26:wasm-function[3434]:0x2a1081\n    at wasm://wasm/0268cb26:wasm-function[3435]:0x2a75df\n    at wasm://wasm/0268cb26:wasm-function[1171]:0x1c53af\n    at wasm://wasm/0268cb26:wasm-function[1166]:0x1c5018\n    at wasm://wasm/0268cb26:wasm-function[496]:0x177d9b\n    at callPyObjectKwargs (/home/runner/work/fiks-simka-putra/fiks-simka-putra/ecosystem/ikuti-bacaan/tajwid/node_modules/pyodide/pyodide.asm.js:10:63594)\n    at Module.callPyObjectMaybePromising (/home/runner/work/fiks-simka-putra/fiks-simka-putra/ecosystem/ikuti-bacaan/tajwid/node_modules/pyodide/pyodide.asm.js:10:64783)\n    at Immediate.wrapper (/home/runner/work/fiks-simka-putra/fiks-simka-putra/ecosystem/ikuti-bacaan/tajwid/node_modules/pyodide/pyodide.asm.js:10:27505)\n    at process.processImmediate (node:internal/timers:484:21)"
+}
