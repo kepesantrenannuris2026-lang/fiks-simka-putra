@@ -8,9 +8,12 @@ const H = new URL('./hasil/', import.meta.url).pathname;
 const py = JSON.parse(readFileSync(H + 'py.json', 'utf8'));
 const cfg = JSON.parse(readFileSync(H + 'config.json', 'utf8'));
 const lap = { js: [], pyodide: {} };
+const simpan = () => writeFileSync(H + 'js.json', JSON.stringify(lap, null, 1));
+process.on('uncaughtException', (e) => { lap.fatal = String(e?.stack || e).slice(0, 2000); simpan(); process.exit(1); });
+process.on('unhandledRejection', (e) => { lap.fatal = String(e?.stack || e).slice(0, 2000); simpan(); process.exit(1); });
 ort.env.wasm.numThreads = 1;
 const sess = await ort.InferenceSession.create(readFileSync(py.model_path));
-lap.ort_inputs = sess.inputNames; lap.ort_outputs = sess.outputNames;
+simpan(); lap.ort_inputs = sess.inputNames; lap.ort_outputs = sess.outputNames;
 for (const a of py.ayat) {
   const buf = readFileSync(H + `${a.s}_${a.a}.pcm.f32`); const x = new Float32Array(buf.buffer, buf.byteOffset, buf.length / 4);
   const t0 = performance.now(); const { mel, T, panjang } = siapkanMasukan(x); const tMel = performance.now() - t0;
@@ -26,7 +29,7 @@ for (const a of py.ayat) {
 const t0 = performance.now();
 const pyo = await loadPyodide();
 const log = (k, v) => { lap.pyodide[k] = v; };
-log('versi', pyo.version);
+log('versi', pyo.version); simpan();
 await pyo.loadPackage(['micropip', 'numpy', 'pydantic']);
 for (const p of ['Levenshtein', 'levenshtein', 'rapidfuzz']) { try { await pyo.loadPackage([p]); log('paket_' + p, 'ok'); } catch (e) { log('paket_' + p, String(e).slice(0, 200)); } }
 const mp = pyo.pyimport('micropip');
@@ -73,5 +76,5 @@ if L and L.__name__ != 'levshim':
         n += 1; beda += (levshim.distance(a, b) != L.distance(a, b)) + (levshim.opcodes(a, b) != [tuple(x) for x in L.opcodes(a, b)])
 f"{beda}/{n}"
 `)); } catch (e) { log('levshim_cek', String(e).slice(-300)); }
-writeFileSync(H + 'js.json', JSON.stringify(lap, null, 1));
+simpan();
 console.log(JSON.stringify(lap).slice(0, 3000));

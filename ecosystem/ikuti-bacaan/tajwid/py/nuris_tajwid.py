@@ -18,16 +18,21 @@ def mulai_sesi():
 def kata_ayat(surah, ayah):
     return Aya(int(surah), int(ayah)).get().uthmani.split(' ')
 
-def analisis(surah, ayah, heard, probs_json, times_json):
+def analisis(surah, ayah, heard, probs_json, times_json, dari=None, sampai=None):
+    """dari/sampai: rentang kata (1-based, inklusif) bila hanya sebagian ayat yang dibaca."""
     t0 = time.time()
-    words = kata_ayat(surah, ayah)
+    semua = kata_ayat(surah, ayah)
+    a = max(1, int(dari)) if dari else 1
+    b = min(len(semua), int(sampai)) if sampai else len(semua)
+    if b < a: a, b = 1, len(semua)
+    words = semua[a - 1:b]
     if len(words) <= MAKS_KATA_JEDA:
         ref = imam.recited(words, heard)
     else:
         ref = imam.expected(words)
     out = imam.listen(ref, heard, heard_probs=json.loads(probs_json), min_prob=0.3, min_prob_jali=0.7,
                       langs=('ar', 'en'), heard_times=json.loads(times_json), tempo=TEMPO)
-    kata = [{'word': w['word'], 'index': w['index'], 'stop': w['stop'], 'ok': w['ok'],
+    kata = [{'word': w['word'], 'index': w['index'] + a - 1, 'stop': w['stop'], 'ok': w['ok'],
              'notes': [{'rule': n['rule'], 'severity': n['severity'], 'msg': n['msg']} for n in w['notes']],
              'madd': [{'rule': m['rule'], 'heard': m['heard']} for m in w['madd']]} for w in out]
-    return json.dumps({'surah': surah, 'ayah': ayah, 'kata': kata, 'jumlah_kata': len(words), 'detik': round(time.time() - t0, 3)}, ensure_ascii=False)
+    return json.dumps({'surah': surah, 'ayah': ayah, 'kata': kata, 'jumlah_kata': len(semua), 'dari': a, 'sampai': b, 'detik': round(time.time() - t0, 3)}, ensure_ascii=False)

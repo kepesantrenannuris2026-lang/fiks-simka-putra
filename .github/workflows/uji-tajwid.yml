@@ -23,7 +23,7 @@ jobs:
       - run: python uji/rujukan.py
       - run: npm init -y >/dev/null && npm i -q --no-save onnxruntime-web@1.30.0 pyodide@0.27.7 esbuild@0.24.0
       - run: npx esbuild src/ctc.ts --bundle --format=esm --platform=node --outfile=uji/build/ctc.js
-      - run: node uji/js.mjs || true
+      - run: node uji/js.mjs
       - name: simpan hasil
         if: always()
         run: |
