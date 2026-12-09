@@ -49,11 +49,11 @@ export function hadisAr(n: number | string) {
   return `${a} حَدِيثٍ`;
 }
 const taqdirTeks = (h: string) => (TAQDIR[h] ? TAQDIR[h].ar : '');
-/** Target hafalan Hadis Arbain kumulatif per kelas & semester (ketetapan 8 Des 2026), per jenjang:
- *  SMP: 7 → 10/20, 8 → 30/42, 9 → 42 · SMA/MA: 10 → 10/20, 11 → 30/42, 12 → 42.
+/** Target hafalan Hadis Arbain kumulatif per kelas & semester, per jenjang:
+ *  SMP (ketetapan 9 Des 2026, total 25): 7 → 5/10, 8 → 15/20, 9 → 25/25 · SMA/MA (8 Des 2026): 10 → 10/20, 11 → 30/42, 12 → 42.
  *  Dapat diubah di Pengaturan (umum.hadis_target_smt["7-1"], …). */
 export const HADIS_TARGET_SMT: Record<string, number> = {
-  '7-1': 10, '7-2': 20, '8-1': 30, '8-2': 42, '9-1': 42, '9-2': 42,
+  '7-1': 5, '7-2': 10, '8-1': 15, '8-2': 20, '9-1': 25, '9-2': 25,
   '10-1': 10, '10-2': 20, '11-1': 30, '11-2': 42, '12-1': 42, '12-2': 42,
 };
 export function targetHadis(tingkat: any, sem: number, settings: any) {
