@@ -9,22 +9,45 @@ import NURIS_PY from '../py/nuris_tajwid.py';
 import LEVSHIM_PY from '../py/levshim.py';
 
 declare const __HF_REV__: string, __ORT__: string, __PYODIDE__: string, __IMAM__: string, __WHEEL__: string, __PYVENDOR__: string;
-let ASAL = ''; // origin halaman (worker dari blob: tidak punya origin sendiri)
+let ASAL = '';
+/** config.json `phonemes` model revisi b3b0503 (indeks model − 1; 0 = blank). */
+const FONEM: string[] = ["ء", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ا", "ۦ", "ۥ", "َ", "ُ", "ِ", "۪", "ـ", "ٲ", "ڇ", "ں", "۾", "ۜ", "ؙ"]; // origin halaman (worker dari blob: tidak punya origin sendiri)
 const MODEL_URL = `https://huggingface.co/Hisnlabs/tajweed-v2/resolve/${__HF_REV__}/onnx/model-int8.onnx`;
-const CONFIG_URL = `https://huggingface.co/Hisnlabs/tajweed-v2/resolve/${__HF_REV__}/config.json`;
 const CACHE = 'nuris-tajwid-v1';
+// Salinan model (identik, diverifikasi SHA-256) di jsDelivr (cabang aset-tajwid, dua bagian ≤ 20 MB): HF kadang menolak (405).
+declare const __ASET__: string, __MODEL_SHA__: string;
+const BAGIAN = [0, 1].map((i) => `https://cdn.jsdelivr.net/gh/kepesantrenannuris2026-lang/fiks-simka-putra@${__ASET__}/tajweed-v2-int8.onnx.part${i}`);
+const KUNCI_MODEL = `https://nuris.local/tajwid/model-${__MODEL_SHA__.slice(0, 16)}.onnx`;
 const kirim = (m: any, t?: Transferable[]) => (self as any).postMessage(m, t || []);
 const progres = (tahap: string, persen: number) => kirim({ t: 'progres', tahap, persen });
 
-async function ambilTersimpan(url: string, tahap: string): Promise<ArrayBuffer> {
-  let c: Cache | null = null;
-  try { c = await caches.open(CACHE); const r = await c.match(url); if (r) { progres(tahap, 100); return await r.arrayBuffer(); } } catch {}
+async function unduh(url: string, onN: (n: number) => void): Promise<Uint8Array> {
   const r = await fetch(url); if (!r.ok || !r.body) throw new Error(`Unduhan gagal (${r.status}).`);
-  const total = Number(r.headers.get('content-length')) || 0; const rd = r.body.getReader(); const bag: Uint8Array[] = []; let n = 0, last = -1;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; bag.push(value); n += value.length; const p = total ? Math.floor((n / total) * 100) : 0; if (p !== last) { last = p; progres(tahap, p); } }
-  const buf = new Uint8Array(n); let o = 0; for (const b of bag) { buf.set(b, o); o += b.length; }
-  try { await c?.put(url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })); } catch {}
-  return buf.buffer;
+  const rd = r.body.getReader(); const bag: Uint8Array[] = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; bag.push(value); n += value.length; onN(n); }
+  const buf = new Uint8Array(n); let o = 0; for (const b of bag) { buf.set(b, o); o += b.length; } return buf;
+}
+const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+/** Model 23 MB: dari Cache API; bila belum ada, dari jsDelivr (2 bagian) lalu Hugging Face; selalu dicek SHA-256. */
+async function ambilModel(): Promise<ArrayBuffer> {
+  let c: Cache | null = null;
+  try { c = await caches.open(CACHE); const r = await c.match(KUNCI_MODEL); if (r) { progres('model', 100); return await r.arrayBuffer(); } } catch {}
+  const TOTAL = 23173931; const cek = async (b: Uint8Array) => hex(await crypto.subtle.digest('SHA-256', b as Uint8Array<ArrayBuffer>)) === __MODEL_SHA__;
+  let model: Uint8Array | null = null; const galat: string[] = [];
+  try {
+    const n = [0, 0]; const tampil = () => progres('model', Math.min(99, Math.floor(((n[0] + n[1]) / TOTAL) * 100)));
+    const [a, b] = await Promise.all(BAGIAN.map((u, i) => unduh(u, (x) => { n[i] = x; tampil(); })));
+    const g = new Uint8Array(a.length + b.length); g.set(a); g.set(b, a.length);
+    if (await cek(g)) model = g; else galat.push('cdn: sha');
+  } catch (e: any) { galat.push('cdn: ' + (e?.message || e)); }
+  if (!model) {
+    try { const g = await unduh(MODEL_URL, (x) => progres('model', Math.min(99, Math.floor((x / TOTAL) * 100)))); if (await cek(g)) model = g; else galat.push('hf: sha'); }
+    catch (e: any) { galat.push('hf: ' + (e?.message || e)); }
+  }
+  if (!model) throw new Error('Model tajwid gagal diunduh (' + galat.join('; ') + ').');
+  try { await c?.put(KUNCI_MODEL, new Response(model as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'application/octet-stream' } })); } catch {}
+  progres('model', 100);
+  return model.buffer as ArrayBuffer;
 }
 
 let siap: Promise<{ ort: any; sess: any; fonem: string[]; py: any }> | null = null;
@@ -33,8 +56,7 @@ function muat() {
     progres('runtime', 0);
     const ort: any = await import(/* @vite-ignore */ __ORT__);
     ort.env.wasm.numThreads = 1;
-    const cfg = JSON.parse(new TextDecoder().decode(await ambilTersimpan(CONFIG_URL, 'konfigurasi')));
-    const model = await ambilTersimpan(MODEL_URL, 'model');
+    const model = await ambilModel();
     const sess = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'] });
     progres('aturan', 0);
     const { loadPyodide }: any = await import(/* @vite-ignore */ __PYODIDE__ + 'pyodide.mjs');
@@ -65,7 +87,7 @@ function muat() {
     // pemanasan: memuat data mushaf quran_transcript sekali
     py.runPython('import nuris_tajwid\nnuris_tajwid.kata_ayat(1, 1)');
     progres('siap', 100);
-    return { ort, sess, fonem: cfg.phonemes as string[], py };
+    return { ort, sess, fonem: FONEM, py };
   })().catch((e) => { siap = null; throw e; }));
 }
 
