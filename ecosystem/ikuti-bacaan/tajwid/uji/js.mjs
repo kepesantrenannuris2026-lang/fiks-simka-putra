@@ -36,10 +36,13 @@ const mp = pyo.pyimport('micropip');
 const whl = py.wheels.find((f) => f.startsWith('quran_transcript') && f.endsWith('.whl'));
 pyo.FS.writeFile('/tmp/' + whl, readFileSync(H + whl));
 log('wheel', whl);
+await pyo.loadPackage(['attrs']).catch((e) => log('attrs', String(e).slice(0, 200)));
 await mp.install(['xmltodict']);
-try { await mp.install('fuzzysearch'); log('fz', 'pypi ok'); } catch (e) { log('fz', 'tidak ada: ' + String(e).slice(-160)); }
-await mp.install('emfs:/tmp/' + whl, { deps: false }); log('qt_install', 'ok');
+pyo.unpackArchive(readFileSync(H + 'pyvendor.tar.gz'), 'gztar', { extractDir: '/lib/python3.12/site-packages' });
+await pyo.runPythonAsync('import os; os.environ["RAPIDFUZZ_IMPLEMENTATION"]="python"');
+await mp.install.callKwargs('emfs:/tmp/' + whl, { deps: false }); log('qt_install', 'ok');
 pyo.FS.writeFile('/home/pyodide/imam.py', readFileSync(H + 'imam.py', 'utf8'));
+// levshim tidak dipakai lagi (Levenshtein dari pyvendor)
 pyo.FS.writeFile('/home/pyodide/levshim.py', readFileSync(new URL('../py/levshim.py', import.meta.url), 'utf8'));
 pyo.FS.writeFile('/home/pyodide/nuris_tajwid.py', readFileSync(new URL('../py/nuris_tajwid.py', import.meta.url), 'utf8'));
 try {
@@ -52,7 +55,8 @@ try {
   catch (e2) { log('import_err2', String(e2).slice(-1500)); }
 }
 log('ms_muat', Math.round(performance.now() - t0));
-log('lev', pyo.runPython('import sys; sys.modules["Levenshtein"].__name__'));
+log('lev', pyo.runPython('import Levenshtein; Levenshtein.__file__'));
+try { const k = readFileSync(H + 'kasus_lev.json', 'utf8'); pyo.globals.set('KASUS', k); log('lev_pyodide', pyo.runPython('import json, Levenshtein\nk = json.loads(KASUS)\nf"{sum(Levenshtein.distance(a,b)!=d for a,b,d,o in k)}/{sum([list(x) for x in Levenshtein.opcodes(a,b)]!=o for a,b,d,o in k)}/{len(k)}"')); } catch (e) { log('lev_pyodide', String(e).slice(-400)); }
 const fn = pyo.globals.get('nuris_tajwid') ? null : null;
 const hasil = [];
 for (const a of py.ayat) {

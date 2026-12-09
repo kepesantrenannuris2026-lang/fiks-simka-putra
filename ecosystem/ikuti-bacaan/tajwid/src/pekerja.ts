@@ -8,7 +8,8 @@ import NURIS_PY from '../py/nuris_tajwid.py';
 // @ts-ignore
 import LEVSHIM_PY from '../py/levshim.py';
 
-declare const __HF_REV__: string, __ORT__: string, __PYODIDE__: string, __IMAM_URL__: string, __QT__: string;
+declare const __HF_REV__: string, __ORT__: string, __PYODIDE__: string, __IMAM__: string, __WHEEL__: string;
+let ASAL = ''; // origin halaman (worker dari blob: tidak punya origin sendiri)
 const MODEL_URL = `https://huggingface.co/Hisnlabs/tajweed-v2/resolve/${__HF_REV__}/onnx/model-int8.onnx`;
 const CONFIG_URL = `https://huggingface.co/Hisnlabs/tajweed-v2/resolve/${__HF_REV__}/config.json`;
 const CACHE = 'nuris-tajwid-v1';
@@ -43,10 +44,12 @@ function muat() {
     try { await py.loadPackage(['Levenshtein']); } catch { /* levshim.py dipakai */ }
     progres('aturan', 60);
     const mp = py.pyimport('micropip');
-    try { await mp.install(__QT__); }
-    catch { await mp.install(['xmltodict']); await mp.install(__QT__, { deps: false }); }
+    await mp.install(['xmltodict']);
+    try { await mp.install('fuzzysearch'); } catch { /* stub di bawah bila perlu */ }
+    await mp.install(ASAL + __WHEEL__, { deps: false });
     progres('aturan', 85);
-    const imam = await (await fetch(__IMAM_URL__)).text();
+    const ri = await fetch(ASAL + __IMAM__); if (!ri.ok) throw new Error('Aturan tajwid gagal dimuat.');
+    const imam = await ri.text();
     py.FS.mkdirTree('/home/pyodide/nuris');
     py.FS.writeFile('/home/pyodide/nuris/imam.py', imam);
     py.FS.writeFile('/home/pyodide/nuris/levshim.py', LEVSHIM_PY);
@@ -79,7 +82,7 @@ async function analisis(m: { surah: number; ayah: number; pcm: Float32Array; dar
 self.onmessage = async (e: MessageEvent) => {
   const m = e.data || {};
   try {
-    if (m.t === 'muat') { await muat(); kirim({ t: 'siap' }); }
+    if (m.t === 'muat') { ASAL = String(m.asal || ''); await muat(); kirim({ t: 'siap' }); }
     else if (m.t === 'sesi') { const { py } = await muat(); py.runPython('import nuris_tajwid\nnuris_tajwid.mulai_sesi()'); }
     else if (m.t === 'analisis') kirim({ t: 'hasil', id: m.id, hasil: await analisis(m) });
   } catch (err: any) {

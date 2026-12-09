@@ -72,5 +72,49 @@ for x in ring['ayat']:
     sama += [[n['msg']['ar'] for n in o['notes']] for o in out] == [w_['notes'] for w_ in x['catatan']]
 ring['imam_levshim_sama'] = f"{sama}/{len(ring['ayat'])}"
 sys.modules['Levenshtein'] = Levenshtein; importlib.reload(imam)
+# ---- paket Python murni untuk Pyodide: rapidfuzz (fallback python) + fuzzysearch (python) + shim Levenshtein ----
+import glob, shutil, tarfile, rapidfuzz
+V = os.path.join(H, 'pyvendor'); os.makedirs(V, exist_ok=True); SD = os.path.join(H, 'sdist'); os.makedirs(SD, exist_ok=True)
+subprocess.run([sys.executable, '-m', 'pip', 'download', '-q', '--no-binary', ':all:', '--no-deps', '-d', SD, f'rapidfuzz=={rapidfuzz.__version__}', 'fuzzysearch==0.8.1'], check=True)
+for t in glob.glob(os.path.join(SD, '*.tar.gz')): tarfile.open(t).extractall(SD)
+def salin(pkg):
+    src = next(p for p in glob.glob(os.path.join(SD, '*', '**', pkg), recursive=True) if os.path.isfile(os.path.join(p, '__init__.py')))
+    for f in glob.glob(os.path.join(src, '**', '*.py'), recursive=True):
+        dst = os.path.join(V, pkg, os.path.relpath(f, src)); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copy(f, dst)
+salin('rapidfuzz'); salin('fuzzysearch')
+os.makedirs(os.path.join(V, 'Levenshtein'), exist_ok=True)
+shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'py', 'Levenshtein_shim.py'), os.path.join(V, 'Levenshtein', '__init__.py'))
+with tarfile.open(os.path.join(H, 'pyvendor.tar.gz'), 'w:gz') as tf:
+    for p in sorted(glob.glob(os.path.join(V, '**', '*.py'), recursive=True)): tf.add(p, arcname=os.path.relpath(p, V))
+ring['pyvendor_bytes'] = os.path.getsize(os.path.join(H, 'pyvendor.tar.gz')); ring['rapidfuzz'] = rapidfuzz.__version__
+# kasus uji: Levenshtein asli (C) → dibandingkan dengan pyvendor di proses terpisah
+kasus = []
+r = random.Random(11)
+for _ in range(3000):
+    base = r.choice(pool)[:r.randint(3, 120)]; b = list(base)
+    for _ in range(r.randint(0, 10)):
+        k = r.randrange(len(b) + 1); op = r.random()
+        if op < 0.33 and b: del b[min(k, len(b) - 1)]
+        elif op < 0.66: b.insert(k, r.choice(base))
+        elif b: b[min(k, len(b) - 1)] = r.choice(base)
+    a, b = base, ''.join(b)
+    kasus.append([a, b, Levenshtein.distance(a, b), [list(x) for x in Levenshtein.opcodes(a, b)]])
+json.dump(kasus, open(os.path.join(H, 'kasus_lev.json'), 'w'), ensure_ascii=False)
+import inspect, quran_transcript
+qt_dir = os.path.dirname(quran_transcript.__file__)
+ring['qt_pakai_lev'] = sorted({m for f in glob.glob(os.path.join(qt_dir, '**', '*.py'), recursive=True) for m in __import__('re').findall(r'Levenshtein\.(\w+)', open(f, encoding='utf8').read())})
+ring['qt_pakai_fz'] = sorted({os.path.relpath(f, qt_dir) for f in glob.glob(os.path.join(qt_dir, '**', '*.py'), recursive=True) if 'fuzzysearch' in open(f, encoding='utf8').read()})
+cek = subprocess.run([sys.executable, '-c', f'''
+import sys, json, os
+os.environ["RAPIDFUZZ_IMPLEMENTATION"] = "python"
+sys.path.insert(0, {V!r})
+import Levenshtein, rapidfuzz
+k = json.load(open({os.path.join(H, 'kasus_lev.json')!r}))
+bd = sum(Levenshtein.distance(a, b) != d for a, b, d, o in k)
+bo = sum([list(x) for x in Levenshtein.opcodes(a, b)] != o for a, b, d, o in k)
+print(json.dumps({{"n": len(k), "beda_distance": bd, "beda_opcodes": bo, "lev_file": Levenshtein.__file__, "rf_file": rapidfuzz.__file__}}))
+'''], capture_output=True, text=True, env={**os.environ, 'PYTHONNOUSERSITE': '1'})
+ring['pyvendor_cek'] = cek.stdout.strip() or cek.stderr[-1500:]
+shutil.rmtree(SD, ignore_errors=True)
 json.dump(ring, open(os.path.join(H, 'py.json'), 'w'), ensure_ascii=False, indent=1)
 print('ok', info.sha)

@@ -25,3 +25,15 @@
 .nik-arab span.salah{text-decoration:underline wavy #c0392b;text-underline-offset:6px;color:#a3271b}
 .nik-saran{margin:8px 0;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #d7ebe1}.nik-saran>p:first-child{margin:0 0 4px;font-size:15px}.nik-saran span{color:#4b6b5b;font-size:13px}
 .nik-salah{margin:4px 0;padding-left:18px;font-size:12.5px}.nik-salah i{font-style:normal;color:#a3271b;font-weight:700}
+/* Analisis tajwid (9 Des 2026) */
+.nik-tj-st{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.nik-link{border:0;background:none;padding:0;font:inherit;font-size:12.5px;color:#0b7285;text-decoration:underline;cursor:pointer}
+.nik-merah{color:#a3271b;font-weight:700}
+.nik-sub{margin:8px 0 2px;font-size:13px;font-weight:700;color:#173a25}
+.nik-tj-l{margin:4px 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.nik-tj-l li{padding:6px 8px;border-radius:9px;background:#f6faf7;border-left:3px solid #d99a2b}.nik-tj-l li.jali{border-left-color:#c2412d}
+.nik-tj-l li>span[lang=ar]{font-size:18px;font-family:'Amiri Quran','KFGQPC Uthmanic Script HAFS','Scheherazade New',serif}
+.nik-tj-l small{color:#5e6f65}
+.nik-tj-n{display:block;margin-top:2px}.nik-tj-n b{color:#0d4a28}.nik-tj-n i{font-style:normal;font-size:11px;color:#8a4a12;margin-left:4px}
+.nik-tj-n span[lang=ar]{font-size:14px}
+html[data-nuris-theme=dark] .nik-tj-l li{background:#10281a}html[data-nuris-theme=dark] .nik-tj-n b,html[data-nuris-theme=dark] .nik-sub{color:#a6e3b8}

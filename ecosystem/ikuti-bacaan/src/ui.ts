@@ -1,6 +1,7 @@
 // Ikuti Bacaan (beta) — panel di lembar pemilih Setor (Tahsin/Ziyadah/Murajaah) Mutabaah.
 // Modul ini HANYA dikirim server kepada akun yang diizinkan; akun lain tidak pernah memuatnya.
-// Hanya mendeteksi ayat yang dibaca untuk mengusulkan rentang; tidak menilai hafalan/tajwid/makhraj.
+// Mendeteksi ayat yang dibaca untuk mengusulkan rentang. Opsional (9 Des 2026): analisis tajwid perkiraan otomatis
+// (HisnLabs tajweed-v2 + imam.py) — catatan per kata & saran nilai; makhraj tidak dinilai; keputusan tetap pada musyrif.
 // Tidak ada penulisan ke server selama mendengar: usulan masuk ke pemilih (bisa diedit) dan baru tersimpan setelah
 // musyrif menekan Simpan di pemilih, lalu Simpan setoran seperti biasa.
 import { Pelacak, Segmen, idx } from './pelacak';
@@ -66,6 +67,58 @@ const KELAS: Record<string, { label: string; potong: number; jenis: string }> = 
   skipped_passage: { label: 'bagian terlewati', potong: 3, jenis: 'lupa' },
 };
 const kesalahanTampil = () => [...cek.values()].filter((c) => KELAS[c.errorClass] && (c.state === 'confirmed' || (c.state === 'suspected' && c.due)));
+
+// ---- Analisis tajwid (perkiraan otomatis, opsional) ----
+// Diaktifkan sekali per perangkat (unduhan ± 50 MB: model 23 MB + mesin aturan Pyodide). Audio dipotong per ayat di
+// jeda bacaan, dianalisis di Web Worker; tidak diunggah/disimpan. Catatan hanya bahan pertimbangan musyrif.
+const KUNCI_TAJWID = 'nik-tajwid';
+const tajwidAktif = () => { try { return localStorage.getItem(KUNCI_TAJWID) === '1'; } catch { return false; } };
+type HasilTajwid = { surah: number; ayah: number; dari: number; sampai: number; jumlah_kata: number; kata: { word: string; index: number; ok: boolean; notes: { rule: string; severity: 'jali' | 'khafi'; msg: { ar: string; en: string } }[] }[] };
+const tj: { status: 'mati' | 'muat' | 'siap' | 'galat'; progres?: string; pesan?: string; antre: number; selesai: number; lewat: string[]; hasil: HasilTajwid[]; gagal: number; rek?: any; penanda?: any } = { status: 'mati', antre: 0, selesai: 0, lewat: [], hasil: [], gagal: 0 };
+const TAHAP: Record<string, string> = { runtime: 'Runtime', konfigurasi: 'Konfigurasi', model: 'Model tajwid', aturan: 'Mesin aturan tajwid', siap: 'Siap' };
+const RULE_ID: Record<string, string> = {
+  NormalMaddRule: 'mad thabi\'i', MonfaselMaddRule: 'mad munfashil', MottaselMaddRule: 'mad muttashil', MottaselMaddPauseRule: 'mad muttashil (waqaf)', LazemMaddRule: 'mad lazim',
+  AaredMaddRule: "mad 'aridh", LeenMaddRule: 'mad lin', qalqalah: 'qalqalah', ikhfa: "ikhfa'", iqlab: 'iqlab', ghunnah: 'ghunnah', idgham_ghunnah: 'idgham bighunnah', idgham: 'idgham',
+  shadda: 'tasydid', letter: 'huruf', vowel: 'harakat', dropped: 'huruf/bunyi hilang', added: 'bunyi tambahan', word: 'kata terlewat', madd_added: 'mad berlebih',
+};
+const labelRule = (r: string) => RULE_ID[r] || RULE_ID[r.split(':')[0]] || r;
+function kataAyat(sr: number, ay: number) { const t = teks?.[idx(sr, ay)]; return t ? t.split(' ').filter((w) => !/^[ۖ-ۜ۩]{1,2}$/.test(w)).length : 0; }
+/** Potongan per kata: lahn jali −1, lahn khafi −0,5 (satu potongan per kata, yang terberat) — standar ujian Mutabaah. */
+function potongTajwid() {
+  let p = 0; const kata: { h: HasilTajwid; k: HasilTajwid['kata'][0]; sev: 'jali' | 'khafi' }[] = [];
+  for (const h of tj.hasil) for (const k of h.kata) { if (!k.notes.length) continue; const sev = k.notes.some((n) => n.severity === 'jali') ? 'jali' : 'khafi'; p += sev === 'jali' ? 1 : 0.5; kata.push({ h, k, sev }); }
+  return { p, kata };
+}
+function saranNilai() {
+  const hf = kesalahanTampil().filter((c) => c.state === 'confirmed');
+  const pHaf = hf.reduce((t, c) => t + KELAS[c.errorClass].potong, 0);
+  const t = potongTajwid();
+  const nilai = Math.max(0, Math.round((100 - pHaf - t.p) * 10) / 10);
+  const huruf = nilai >= 90 ? 'A' : nilai >= 80 ? 'B+' : nilai >= 70 ? 'B' : 'C';
+  return { nilai, huruf, pHaf, nHaf: hf.length, pTaj: t.p, kataTaj: t.kata };
+}
+async function tajwidSiapkan() {
+  if (tj.status === 'siap' || tj.status === 'muat') return;
+  tj.status = 'muat'; tj.progres = 'Menyiapkan…'; render();
+  try {
+    const m = await ambilMesin();
+    await m.tajwidMuat((q: any) => { tj.progres = `${TAHAP[q.tahap] || q.tahap} ${q.persen}%`; render(); });
+    tj.status = 'siap'; tj.pesan = '';
+  } catch (e: any) { tj.status = 'galat'; tj.pesan = String(e?.message || e); }
+  render();
+}
+function tajwidReset() { tj.antre = 0; tj.selesai = 0; tj.lewat = []; tj.hasil = []; tj.gagal = 0; tj.rek = null; tj.penanda = null; }
+function tajwidKirim(m: Mesin, ps: any[], ay: any) {
+  if (!ps.length) { tj.lewat.push(`${nama(ay.surah)} ${ay.ayah}`); return; }
+  for (const q of ps) {
+    if (q.pcm.length < 16000 * 0.6) continue;
+    tj.antre++;
+    void m.tajwidAnalisis({ surah: q.surah, ayah: q.ayah, pcm: q.pcm, dari: q.dari, sampai: q.sampai })
+      .then((h: HasilTajwid) => { tj.hasil.push(h); }, () => { tj.gagal++; })
+      .finally(() => { tj.selesai++; render(); });
+  }
+  render();
+}
 function teksAyat(sr: number, ay: number, kata: number) {
   const t = teks?.[idx(sr, ay)]; if (!t) return '';
   const salah = new Set(kesalahanTampil().filter((c) => c.location.surah === sr && c.location.ayah === ay).map((c) => idxTampil(sr, ay, c.location.word)));
@@ -80,7 +133,8 @@ function render() {
   if (st.fase === 'diam' || st.fase === 'galat') {
     isi = `<div class="nik-baris"><button type="button" class="nik-mulai" data-nik="mulai">${MIC} Ikuti Bacaan</button><button type="button" class="nik-uji" data-nik="uji">Uji HP ini</button></div>
       ${st.fase === 'galat' ? `<p class="nik-galat" role="alert">${esc(st.pesan)} Isi manual di bawah tetap bisa dipakai seperti biasa.</p>` : ''}
-      <p class="nik-ket">Beta · hanya mendeteksi ayat yang dibaca, bukan menilai. Audio diproses di HP ini dan tidak dikirim atau disimpan.</p>`;
+      ${tajwidBaris()}
+      <p class="nik-ket">Beta · mendeteksi ayat yang dibaca${tajwidAktif() ? ' dan memperkirakan kesalahan tajwid (bukan makhraj)' : ''}. Audio diproses di HP ini dan tidak dikirim atau disimpan.</p>`;
   } else if (st.fase === 'muat') {
     isi = `<div class="nik-baris"><span class="nik-putar" aria-hidden="true"></span><b>${esc(st.progres || 'Memuat…')}</b><button type="button" class="nik-henti" data-nik="henti">Batal</button></div>
       <p class="nik-ket">Pemakaian pertama mengunduh model ± 60 MB (sebaiknya Wi-Fi); berikutnya dari cache HP.</p>`;
@@ -93,15 +147,22 @@ function render() {
     const ks = kesalahanTampil().length;
     isi = `<div class="nik-baris"><button type="button" class="nik-henti nik-henti-besar" data-nik="henti">■ Berhenti</button><span class="nik-level" aria-hidden="true"><i style="width:${lv}%"></i></span></div>
       <div aria-live="polite">${kartu}</div>
+      ${tajwidAktif() ? `<p class="nik-ket nik-tj-st">${tajwidStatus()}</p>` : ''}
       <p class="nik-ket">${ks ? `${ks} kemungkinan kesalahan hafalan ditandai merah · ` : ''}tidak ada yang disimpan sebelum Anda menekan Simpan.</p>`;
   } else if (st.fase === 'usulan') {
     const u = st.usulan || [];
-    // Saran nilai dihapus (8 Des 2026): Tilawa hanya mengenali kata yang dibaca, tidak bisa menilai tajwid & makhraj.
     const sl = kesalahanTampil();
-    const daftar = sl.slice(0, 12).map((c) => `<li>${esc(nama(c.location.surah))} ${c.location.ayah} · kata ke-${c.location.word}: ${KELAS[c.errorClass].label}</li>`).join('');
+    const daftar = sl.slice(0, 12).map((c) => `<li>${esc(nama(c.location.surah))} ${c.location.ayah} · kata ke-${c.location.word}: ${KELAS[c.errorClass].label} <i>−${KELAS[c.errorClass].potong}</i></li>`).join('');
+    const tjOn = tajwidAktif() && tj.status !== 'galat' && (tj.antre > 0 || tj.lewat.length > 0);
+    const tjJalan = tjOn && tj.selesai < tj.antre;
+    const sn = tjOn && !tjJalan ? saranNilai() : null;
+    const blokTaj = !tjOn ? (tajwidAktif() && tj.status === 'galat' ? `<p class="nik-galat">Analisis tajwid gagal: ${esc(tj.pesan)}</p>` : '')
+      : tjJalan ? `<div class="nik-saran"><p><span class="nik-putar" aria-hidden="true"></span> <b>Menganalisis tajwid…</b> <span>${tj.selesai}/${tj.antre} potongan</span></p></div>`
+      : tajwidBlok(sn!);
     isi = u.length ? `<p class="nik-judul">Usulan dari bacaan (periksa dulu):</p><ul class="nik-usulan">${u.map((g) => `<li>${esc(labelSeg(g))}</li>`).join('')}</ul>
       ${sl.length ? `<div class="nik-saran"><p><b>Kemungkinan kesalahan hafalan</b> <span>(perlu dicek musyrif)</span></p><ul class="nik-salah">${daftar}${sl.length > 12 ? `<li>+${sl.length - 12} lainnya</li>` : ''}</ul></div>` : ''}
-      <div class="nik-baris"><button type="button" class="nik-mulai" data-nik="pakai">Pakai usulan</button><button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
+      ${blokTaj}
+      <div class="nik-baris">${sn ? `<button type="button" class="nik-mulai" data-nik="pakai-nilai">Pakai usulan + nilai ${sn.huruf}</button><button type="button" class="nik-uji" data-nik="pakai">Usulan saja</button>` : `<button type="button" class="nik-mulai" data-nik="pakai">Pakai usulan</button>`}<button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
       <p class="nik-ket">Mengisi pemilih di bawah${ctx.segsKini().length ? ' (menggantikan pilihan yang ada)' : ''}. Ubah bila perlu, lalu tekan Simpan.</p>`
       : `<p class="nik-galat">Tidak ada ayat yang terdeteksi dengan yakin. Isi manual seperti biasa.</p><div class="nik-baris"><button type="button" class="nik-mulai" data-nik="mulai">${MIC} Coba lagi</button></div>`;
   } else if (st.fase === 'uji') {
@@ -112,6 +173,25 @@ function render() {
         <div class="nik-baris"><button type="button" class="nik-uji" data-nik="tutup-uji">Tutup</button></div>`;
   }
   el.innerHTML = isi;
+}
+function tajwidBaris() {
+  if (!tajwidAktif()) return `<div class="nik-baris"><button type="button" class="nik-uji" data-nik="tj-on">Aktifkan analisis tajwid</button></div><p class="nik-ket">Perkiraan otomatis kesalahan tajwid per kata (mad, ghunnah, ikhfa', idgham, qalqalah, harakat/huruf) + saran nilai. Unduhan pertama ± 50 MB; makhraj tidak dinilai.</p>`;
+  const st2 = tj.status === 'muat' ? `<span class="nik-putar" aria-hidden="true"></span> ${esc(tj.progres || 'Memuat…')}` : tj.status === 'siap' ? 'siap' : tj.status === 'galat' ? `<span class="nik-merah">gagal: ${esc(tj.pesan)}</span>` : 'dimuat saat mulai mendengar';
+  return `<p class="nik-ket nik-tj-st"><b>Analisis tajwid aktif</b> · ${st2} · <button type="button" class="nik-link" data-nik="tj-off">Matikan</button></p>`;
+}
+function tajwidStatus() {
+  if (tj.status === 'muat') return `<span class="nik-putar" aria-hidden="true"></span> Analisis tajwid: ${esc(tj.progres || 'memuat…')}`;
+  if (tj.status === 'galat') return `<span class="nik-merah">Analisis tajwid gagal: ${esc(tj.pesan)}</span>`;
+  const salah = potongTajwid().kata.length;
+  return `Analisis tajwid: ${tj.selesai}/${tj.antre} potongan selesai${tj.selesai < tj.antre ? ' …' : ''}${salah ? ` · ${salah} kata bercatatan` : ''}`;
+}
+function tajwidBlok(sn: ReturnType<typeof saranNilai>) {
+  const daftar = sn.kataTaj.slice(0, 15).map((x) => `<li class="${x.sev}"><span lang="ar" dir="rtl">${esc(x.k.word)}</span> <small>${esc(nama(x.h.surah))} ${x.h.ayah}</small><br>${x.k.notes.map((n) => `<span class="nik-tj-n"><b>${esc(labelRule(n.rule))}</b> <span lang="ar" dir="rtl">${esc(n.msg.ar)}</span> <i>${n.severity === 'jali' ? 'jali' : 'khafi'}</i></span>`).join('')}</li>`).join('');
+  const ay = new Set(tj.hasil.map((h) => `${h.surah}:${h.ayah}`)).size;
+  return `<div class="nik-saran nik-tj"><p><b>Saran nilai: ${sn.huruf}</b> <span>(${sn.nilai}${sn.pHaf || sn.pTaj ? ` = 100${sn.pHaf ? ` − ${sn.pHaf} hafalan` : ''}${sn.pTaj ? ` − ${sn.pTaj} tajwid` : ''}` : ''})</span></p>
+    <p class="nik-ket"><b>Perkiraan otomatis — keputusan tetap pada musyrif.</b> ${ay} ayat dianalisis${tj.lewat.length ? ` · ${tj.lewat.length} ayat tidak dapat dianalisis` : ''}${tj.gagal ? ` · ${tj.gagal} potongan gagal` : ''}.</p>
+    ${sn.kataTaj.length ? `<p class="nik-sub">Catatan tajwid (${sn.kataTaj.length} kata):</p><ul class="nik-tj-l">${daftar}${sn.kataTaj.length > 15 ? `<li>+${sn.kataTaj.length - 15} kata lainnya</li>` : ''}</ul>` : '<p class="nik-ket">Tidak ada catatan tajwid dari mesin.</p>'}
+    <p class="nik-ket">Potongan: kesalahan hafalan yang dipastikan (kata keliru/tambahan −1, terlewat −3); tajwid per kata lahn jali −1, lahn khafi −0,5. A ≥ 90 · B+ ≥ 80 · B ≥ 70 · C &lt; 70. Mesin dapat keliru (± 4–9% kata benar tetap diberi catatan; suara anak/santriwati belum teruji); makhraj, tarqiq ra' & taghlizh lam tidak dinilai.</p></div>`;
 }
 const MIC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
@@ -146,8 +226,14 @@ async function mulai() {
     st.progres = 'Memuat mesin…'; render();
     const m = await ambilMesin();
     if (st.fase !== 'muat') { siap.release(); return; }
-    const s = await m.dengar(siap, (e: any) => { if (e?.type === 'checker') { cek.set(e.id, e); render(); } else if (p.feed(e)) render(); }, (db: number) => { st.level = db; const b = el?.querySelector<HTMLElement>('.nik-level i'); if (b) b.style.width = `${Math.max(0, Math.min(100, (db + 70) * 2))}%`; },
-      (q) => { st.progres = teksProgres(q); render(); });
+    tajwidReset();
+    if (tajwidAktif()) {
+      void tajwidSiapkan().then(() => { if (tj.status === 'siap') m.tajwidSesi(); });
+      tj.rek = new m.Perekam();
+      tj.penanda = new m.PenandaAyat(tj.rek, kataAyat, (ps: any[], ay: any) => tajwidKirim(m, ps, ay));
+    }
+    const s = await m.dengar(siap, (e: any) => { tj.penanda?.posisi(e); if (e?.type === 'checker') { cek.set(e.id, e); render(); } else if (p.feed(e)) render(); }, (db: number) => { st.level = db; const b = el?.querySelector<HTMLElement>('.nik-level i'); if (b) b.style.width = `${Math.max(0, Math.min(100, (db + 70) * 2))}%`; },
+      (q) => { st.progres = teksProgres(q); render(); }, tj.rek ? (pcm: Float32Array, ms: number) => tj.rek.push(pcm, ms) : undefined);
     siapMic = null;
     if (st.fase !== 'muat') { await s.stop(); return; }
     sesi = s; st = { fase: 'dengar' }; render();
@@ -158,7 +244,11 @@ async function henti(tampilkanUsulan = true) {
   siapMic?.release(); siapMic = null;
   const s = sesi; sesi = null;
   if (st.fase === 'muat') st = { fase: 'diam' };
-  if (s) { await s.stop().catch(() => {}); if (tampilkanUsulan) st = { fase: 'usulan', usulan: p.usulan() }; }
+  if (s) {
+    await s.stop().catch(() => {});
+    if (tampilkanUsulan) { tj.penanda?.akhiri(); st = { fase: 'usulan', usulan: p.usulan() }; }
+    tj.penanda = null; tj.rek = null; // audio dibuang
+  }
   render();
 }
 async function uji() {
@@ -178,11 +268,13 @@ function klik(e: Event) {
   else if (a === 'henti') void henti();
   else if (a === 'uji') void uji();
   else if (a === 'tutup-uji' || a === 'buang') { st = { fase: 'diam' }; render(); }
-  else if (a === 'pakai') {
+  else if (a === 'pakai' || a === 'pakai-nilai') {
     const u = st.usulan || [];
-    if (u.length) { ctx!.terapkan(u.map((g) => ({ ...g }))); }
+    if (u.length) { ctx!.terapkan(u.map((g) => ({ ...g }))); if (a === 'pakai-nilai') ctx!.nilai?.(saranNilai().huruf); }
     st = { fase: 'diam' }; render();
   }
+  else if (a === 'tj-on') { try { localStorage.setItem(KUNCI_TAJWID, '1'); } catch {} void tajwidSiapkan(); }
+  else if (a === 'tj-off') { try { localStorage.removeItem(KUNCI_TAJWID); } catch {} render(); }
 }
 const sembunyi = () => { if (document.visibilityState === 'hidden' && sesi) void henti(); };
 

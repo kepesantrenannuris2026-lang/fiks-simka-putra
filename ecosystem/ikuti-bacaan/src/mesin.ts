@@ -39,14 +39,45 @@ export async function ujiHP(sampel: ArrayBuffer, onProgres?: (p: Progres) => voi
 }
 
 /** Mulai mendengar dengan mikrofon yang sudah disiapkan di dalam ketukan (wajib di Safari iPhone). */
-export async function dengar(siap: Siap, onEvent: (e: any) => void, onLevel?: (db: number) => void, onProgres?: (p: Progres) => void) {
+export async function dengar(siap: Siap, onEvent: (e: any) => void, onLevel?: (db: number) => void, onProgres?: (p: Progres) => void, onAudio?: (pcm: Float32Array, ms: number) => void) {
   let t: Tilawa;
   try { t = await muat(onProgres); } catch (e) { siap.release(); throw e; }
   const s = t.startFreeRecitation();
   s.subscribe(onEvent);
+  if (onAudio) s.onAudio(onAudio); // salinan 16 kHz untuk analisis tajwid (hanya di memori)
   const mic = await t.listen(s, { prepared: siap, onLevel });
   let henti: Promise<void> | null = null;
   return {
     stop: () => (henti ??= mic.stop().then(() => { s.dispose(); }, () => { s.dispose(); })),
   };
+}
+
+// ---- Analisis tajwid (perkiraan otomatis; HisnLabs tajweed-v2 + imam.py via Pyodide) di Web Worker ----
+declare const __PEKERJA__: string;
+export { Perekam, PenandaAyat } from '../tajwid/src/potong';
+type ProgresTajwid = { tahap: string; persen: number };
+let pek: Worker | null = null, pekSiap: Promise<void> | null = null, nomor = 0;
+const tunggu = new Map<number, { ok: (x: any) => void; gagal: (e: Error) => void }>();
+let progresCb: ((p: ProgresTajwid) => void) | null = null;
+export function tajwidMuat(onProgres?: (p: ProgresTajwid) => void): Promise<void> {
+  progresCb = onProgres || null;
+  return (pekSiap ??= new Promise<void>((ok, gagal) => {
+    const url = URL.createObjectURL(new Blob([__PEKERJA__], { type: 'text/javascript' }));
+    pek = new Worker(url, { type: 'module', name: 'tajwid' });
+    pek.onmessage = (e) => {
+      const m = e.data || {};
+      if (m.t === 'progres') progresCb?.(m);
+      else if (m.t === 'siap') ok();
+      else if (m.t === 'galat') gagal(new Error(m.pesan || 'Analisis tajwid gagal dimuat.'));
+      else if (m.t === 'hasil' || m.t === 'gagal') { const w = tunggu.get(m.id); tunggu.delete(m.id); if (m.t === 'hasil') w?.ok(m.hasil); else w?.gagal(new Error(m.pesan)); }
+    };
+    pek.onerror = (e) => gagal(new Error(e.message || 'Worker tajwid gagal.'));
+    pek.postMessage({ t: 'muat', asal: location.origin });
+  }).catch((e) => { pek?.terminate(); pek = null; pekSiap = null; throw e; }));
+}
+export function tajwidSesi() { pek?.postMessage({ t: 'sesi' }); }
+export function tajwidAnalisis(p: { surah: number; ayah: number; pcm: Float32Array; dari: number; sampai: number }): Promise<any> {
+  if (!pek) return Promise.reject(new Error('Analisis tajwid belum dimuat.'));
+  const id = ++nomor;
+  return new Promise((ok, gagal) => { tunggu.set(id, { ok, gagal }); pek!.postMessage({ t: 'analisis', id, ...p }, [p.pcm.buffer]); });
 }

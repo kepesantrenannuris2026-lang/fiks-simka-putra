@@ -1,6 +1,8 @@
 # Jembatan Pyodide → imam.py (HisnLabs/tajweed, Apache-2.0) + quran_transcript (obadx, MIT).
 # Menerima tulisan fonetis yang "didengar" model (dari JavaScript) lalu mengembalikan catatan tajwid per kata.
 import json, time
+import os
+os.environ.setdefault('RAPIDFUZZ_IMPLEMENTATION', 'python')  # rapidfuzz murni Python (pyvendor) di Pyodide
 try:
     import Levenshtein  # noqa: F401
 except ImportError:  # cadangan murni Python bila paket C tidak tersedia di Pyodide

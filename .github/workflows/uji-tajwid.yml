@@ -27,6 +27,6 @@ jobs:
       - name: simpan hasil
         if: always()
         run: |
-          cd uji/hasil && rm -f *.f32 && cd ../..
+          cd uji/hasil && rm -rf *.f32 pyvendor kasus_lev.json fz && cd ../..
           git config user.name "uji-tajwid" && git config user.email "uji@users.noreply.github.com"
           git add -f uji/hasil && git commit -m "hasil uji-tajwid [skip ci]" && git push
