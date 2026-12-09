@@ -21,6 +21,15 @@ jobs:
       - run: sudo apt-get install -y ffmpeg >/dev/null
       - run: pip install -q onnxruntime numpy faster-whisper quran-transcript==0.7.2 levenshtein huggingface_hub
       - run: python uji/rujukan.py
+      - name: aset model (cabang aset-tajwid, dua bagian ≤ 20 MB untuk jsDelivr)
+        run: |
+          M=$(python -c "import json;print(json.load(open('uji/hasil/py.json'))['model_path'])")
+          rm -rf /tmp/aset && mkdir -p /tmp/aset && cd /tmp/aset && git init -q && git checkout -q --orphan aset-tajwid
+          split -b 12000000 -d -a 1 "$M" tajweed-v2-int8.onnx.part
+          sha256sum "$M" | cut -d' ' -f1 > tajweed-v2-int8.onnx.sha256 && stat -c %s "$M" > tajweed-v2-int8.onnx.size
+          printf 'Model HisnLabs tajweed-v2 (Apache-2.0), onnx/model-int8.onnx revisi b3b0503d32b4d9a8a0447880b4564fd3e9d69c15, dipecah dua.\n' > README.md
+          git add . && git -c user.name=uji -c user.email=uji@users.noreply.github.com commit -qm "aset model tajweed-v2 b3b0503 (Apache-2.0)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:aset-tajwid
       - run: npm init -y >/dev/null && npm i -q --no-save onnxruntime-web@1.30.0 pyodide@0.27.7 esbuild@0.24.0
       - run: npx esbuild src/ctc.ts --bundle --format=esm --platform=node --outfile=uji/build/ctc.js
       - run: node uji/js.mjs
