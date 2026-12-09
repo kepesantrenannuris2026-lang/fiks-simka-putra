@@ -1,0 +1,33 @@
+# Jembatan Pyodide → imam.py (HisnLabs/tajweed, Apache-2.0) + quran_transcript (obadx, MIT).
+# Menerima tulisan fonetis yang "didengar" model (dari JavaScript) lalu mengembalikan catatan tajwid per kata.
+import json, time
+try:
+    import Levenshtein  # noqa: F401
+except ImportError:  # cadangan murni Python bila paket C tidak tersedia di Pyodide
+    import sys, levshim
+    sys.modules['Levenshtein'] = levshim
+from quran_transcript import Aya
+import imam
+
+TEMPO = []           # madd alami sepanjang sesi (kalibrasi panjang madd dengan tempo pembaca)
+MAKS_KATA_JEDA = 24  # ayat lebih panjang: tanpa pencarian waqf/ibtida di tengah ayat (agar tetap cepat)
+
+def mulai_sesi():
+    TEMPO.clear()
+
+def kata_ayat(surah, ayah):
+    return Aya(int(surah), int(ayah)).get().uthmani.split(' ')
+
+def analisis(surah, ayah, heard, probs_json, times_json):
+    t0 = time.time()
+    words = kata_ayat(surah, ayah)
+    if len(words) <= MAKS_KATA_JEDA:
+        ref = imam.recited(words, heard)
+    else:
+        ref = imam.expected(words)
+    out = imam.listen(ref, heard, heard_probs=json.loads(probs_json), min_prob=0.3, min_prob_jali=0.7,
+                      langs=('ar', 'en'), heard_times=json.loads(times_json), tempo=TEMPO)
+    kata = [{'word': w['word'], 'index': w['index'], 'stop': w['stop'], 'ok': w['ok'],
+             'notes': [{'rule': n['rule'], 'severity': n['severity'], 'msg': n['msg']} for n in w['notes']],
+             'madd': [{'rule': m['rule'], 'heard': m['heard']} for m in w['madd']]} for w in out]
+    return json.dumps({'surah': surah, 'ayah': ayah, 'kata': kata, 'jumlah_kata': len(words), 'detik': round(time.time() - t0, 3)}, ensure_ascii=False)
