@@ -1,0 +1,11 @@
+{
+ "hasil": {
+  "galat": "Error: Unduhan gagal (405).",
+  "log": [
+   "runtime 0"
+  ]
+ },
+ "konsol": [
+  "ERR Error: Unduhan gagal (405)."
+ ]
+}

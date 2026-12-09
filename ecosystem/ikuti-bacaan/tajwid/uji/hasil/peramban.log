@@ -1,17 +1,1 @@
-node:fs:440
-    return binding.readFileUtf8(path, stringToFlags(options.flag));
-                   ^
-
-Error: ENOENT: no such file or directory, open '/home/runner/work/fiks-simka-putra/fiks-simka-putra/ecosystem/ikuti-bacaan/tajwid/../dist/pekerja-teks.json'
-    at readFileSync (node:fs:440:20)
-    at file:///home/runner/work/fiks-simka-putra/fiks-simka-putra/ecosystem/ikuti-bacaan/tajwid/uji/peramban.mjs:8:28
-    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
-    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {
-  errno: -2,
-  code: 'ENOENT',
-  syscall: 'open',
-  path: '/home/runner/work/fiks-simka-putra/fiks-simka-putra/ecosystem/ikuti-bacaan/tajwid/../dist/pekerja-teks.json'
-}
-
-Node.js v22.23.5
+{"hasil":{"galat":"Error: Unduhan gagal (405).","log":["runtime 0"]},"konsol":["ERR Error: Unduhan gagal (405)."]}
