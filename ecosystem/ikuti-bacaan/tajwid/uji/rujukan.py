@@ -38,5 +38,39 @@ w = Aya(2, 282).get().uthmani.split(' '); e = imam.expected(w)
 t0 = time.time(); imam.expected(w); ring['t_expected_2_282'] = time.time() - t0; ring['kata_2_282'] = len(w)
 import shutil; shutil.copy(os.path.join(d, 'imam.py'), os.path.join(H, 'imam.py')); shutil.copy(os.path.join(d, 'config.json'), os.path.join(H, 'config.json'))
 ring['model_path'] = os.path.join(d, 'onnx/model-int8.onnx')
+# wheel quran-transcript (murni Python) untuk Pyodide
+subprocess.run([sys.executable, '-m', 'pip', 'wheel', '-q', 'quran-transcript==0.7.2', '--no-deps', '-w', H], check=True)
+subprocess.run([sys.executable, '-m', 'pip', 'wheel', '-q', 'fuzzysearch', '--no-deps', '-w', os.path.join(H, 'fz')], check=False)
+ring['wheels'] = sorted(os.listdir(H)); ring['wheels_fz'] = sorted(os.listdir(os.path.join(H, 'fz'))) if os.path.isdir(os.path.join(H, 'fz')) else []
+# levshim vs Levenshtein asli: string acak + string fonem nyata
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'py'))
+import levshim, Levenshtein, random
+r = random.Random(7); beda_d = beda_o = 0; n = 0
+pool = [x['heard'] for x in ring['ayat']] + [x['ref_ph'] for x in ring['ayat']]
+for _ in range(2000):
+    if r.random() < 0.5:
+        a = ''.join(r.choice('abcdeۦ') for _ in range(r.randint(0, 14))); b = ''.join(r.choice('abcdeۦ') for _ in range(r.randint(0, 14)))
+    else:
+        base = r.choice(pool)[:r.randint(5, 60)]; b = list(base)
+        for _ in range(r.randint(0, 6)):
+            k = r.randrange(len(b) + 1); op = r.random()
+            if op < 0.33 and b: del b[min(k, len(b) - 1)]
+            elif op < 0.66: b.insert(k, r.choice(base))
+            elif b: b[min(k, len(b) - 1)] = r.choice(base)
+        a, b = base, ''.join(b)
+    n += 1; beda_d += levshim.distance(a, b) != Levenshtein.distance(a, b)
+    beda_o += levshim.opcodes(a, b) != [tuple(x) for x in Levenshtein.opcodes(a, b)]
+ring['levshim'] = {'n': n, 'beda_distance': beda_d, 'beda_opcodes': beda_o}
+# imam dengan levshim: apakah catatannya sama?
+sys.modules['Levenshtein'] = levshim
+import importlib; importlib.reload(imam)
+sama = 0
+for x in ring['ayat']:
+    w = Aya(x['s'], x['a']).get().uthmani.split(' ')
+    ref = imam.recited(w, x['heard']) if len(w) <= 24 else imam.expected(w)
+    out = imam.listen(ref, x['heard'], heard_probs=x['probs'], min_prob=0.3, min_prob_jali=0.7, langs=('ar', 'en'), heard_times=x['times'])
+    sama += [[n['msg']['ar'] for n in o['notes']] for o in out] == [w_['notes'] for w_ in x['catatan']]
+ring['imam_levshim_sama'] = f"{sama}/{len(ring['ayat'])}"
+sys.modules['Levenshtein'] = Levenshtein; importlib.reload(imam)
 json.dump(ring, open(os.path.join(H, 'py.json'), 'w'), ensure_ascii=False, indent=1)
 print('ok', info.sha)

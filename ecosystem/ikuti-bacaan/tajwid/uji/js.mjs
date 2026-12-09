@@ -33,8 +33,12 @@ log('versi', pyo.version); simpan();
 await pyo.loadPackage(['micropip', 'numpy', 'pydantic']);
 for (const p of ['Levenshtein', 'levenshtein', 'rapidfuzz']) { try { await pyo.loadPackage([p]); log('paket_' + p, 'ok'); } catch (e) { log('paket_' + p, String(e).slice(0, 200)); } }
 const mp = pyo.pyimport('micropip');
-try { await mp.install('quran-transcript==0.7.2'); log('qt_install', 'deps ok'); }
-catch (e) { log('qt_install_err', String(e).slice(0, 400)); await mp.install(['xmltodict']); await mp.install('quran-transcript==0.7.2', { deps: false }); log('qt_install', 'deps=False'); }
+const whl = py.wheels.find((f) => f.startsWith('quran_transcript') && f.endsWith('.whl'));
+pyo.FS.writeFile('/tmp/' + whl, readFileSync(H + whl));
+log('wheel', whl);
+await mp.install(['xmltodict']);
+try { await mp.install('fuzzysearch'); log('fz', 'pypi ok'); } catch (e) { log('fz', 'tidak ada: ' + String(e).slice(-160)); }
+await mp.install('emfs:/tmp/' + whl, { deps: false }); log('qt_install', 'ok');
 pyo.FS.writeFile('/home/pyodide/imam.py', readFileSync(H + 'imam.py', 'utf8'));
 pyo.FS.writeFile('/home/pyodide/levshim.py', readFileSync(new URL('../py/levshim.py', import.meta.url), 'utf8'));
 pyo.FS.writeFile('/home/pyodide/nuris_tajwid.py', readFileSync(new URL('../py/nuris_tajwid.py', import.meta.url), 'utf8'));
@@ -48,7 +52,7 @@ try {
   catch (e2) { log('import_err2', String(e2).slice(-1500)); }
 }
 log('ms_muat', Math.round(performance.now() - t0));
-log('lev', pyo.runPython('import Levenshtein; Levenshtein.__name__'));
+log('lev', pyo.runPython('import sys; sys.modules["Levenshtein"].__name__'));
 const fn = pyo.globals.get('nuris_tajwid') ? null : null;
 const hasil = [];
 for (const a of py.ayat) {
