@@ -43,6 +43,12 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       return { ok: true, data: r };
     }
     const token = String(authHeader || "").replace(/^Bearer\s+/i, "");
+    // Akses orang tua/wali santri (9 Des 2026): token sesi skema `wali`, santri_id dari sesi (bukan dari permintaan), hanya-baca.
+    if (fn === "waliHafalan" || fn === "waliRaporTahfidz") {
+      const w = token && token.length <= 200 ? (await q("SELECT santri_id FROM wali.cek($1)", [token]))[0] : null;
+      if (!w) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+      return { ok: true, data: fn === "waliHafalan" ? await C.waliHafalan(w.santri_id, a[0], a[1]) : await C.waliRaporTahfidz(w.santri_id, a[0], a[1]) };
+    }
     if (fn === "logout") return { ok: true, data: await C.logout(token) };
     const u = await C.auth(token);
     const map: Record<string, () => Promise<any>> = {

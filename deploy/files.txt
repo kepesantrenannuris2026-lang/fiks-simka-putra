@@ -33,6 +33,9 @@
 /rapor-tahfidz/index.html
 /sw.js
 /ujian-praktik/index.html
+/wali/app.css
+/wali/app.js
+/wali/index.html
 /yaumiyyah/app.css
 /yaumiyyah/app.js
 /yaumiyyah/index.html

@@ -253,9 +253,99 @@ async function tahfidzUjian(path: string, a: Actor, body: any) {
   throw fail('Rute tidak dikenal.', 404);
 }
 
+// ================= Akses orang tua / wali santri (9 Des 2026) =================
+// Akun di skema `wali` (terpisah dari akun musyrif), sandi bcrypt. Semua rute di bawah HANYA MEMBACA data anak pemilik
+// token (santri_id dari sesi, bukan dari permintaan), kecuali ganti sandi akunnya sendiri. Rapor hanya tampil bila
+// pimpinan menerbitkan semester itu (pengaturan `wali`). Pelanggaran: ringkas (tanpa catatan/pencatat).
+async function waliSesi(req: Request) {
+  const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!t || t.length > 200) throw fail('Sesi berakhir. Silakan masuk kembali.', 401);
+  const r = (await q('SELECT username,santri_id,sandi_bawaan FROM wali.cek($1)', [t])).rows[0];
+  if (!r) throw fail('Sesi berakhir. Silakan masuk kembali.', 401);
+  return { ...r, token: t };
+}
+const semKini = () => { const d = new Date(Date.now() + 7 * 3600e3); const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1; return m >= 7 ? { ta: `${y}/${y + 1}`, sem: 1 } : { ta: `${y - 1}/${y}`, sem: 2 }; };
+async function waliRute(path: string, req: Request, body: any) {
+  if (path === 'wali-masuk') {
+    const r = (await q('SELECT wali.masuk($1,$2) AS r', [String(body.username || '').slice(0, 80), String(body.sandi || '').slice(0, 80)])).rows[0].r;
+    if (!r.ok) throw fail(r.pesan || 'Gagal masuk.', 401);
+    return { token: r.token, username: r.username, sandi_bawaan: r.sandi_bawaan };
+  }
+  const w = await waliSesi(req);
+  if (path === 'wali-keluar') { await q('DELETE FROM wali.sesi WHERE token=$1', [w.token]); return { ok: true }; }
+  if (path === 'wali-sandi') {
+    const r = (await q('SELECT wali.ganti_sandi($1,$2,$3) AS r', [w.token, String(body.lama || '').slice(0, 80), String(body.baru || '').slice(0, 80)])).rows[0].r;
+    if (!r.ok) throw fail(r.pesan || 'Gagal mengganti sandi.');
+    return { ok: true };
+  }
+  if (path === 'wali-data') {
+    const { ta, sem } = body.ta ? periodOf(body) : semKini();
+    const s = (await q(`SELECT s.id,s.nama,s.unit,s.tingkat,s.halaqah,s.musyrif,k.nama AS kamar,k.id AS kamar_id,
+        coalesce(gw.nama,kw.nama,k.wali_label) AS wali_kamar
+        FROM public.santri s LEFT JOIN rapor_pesantren.anggota g ON g.santri_id=s.id LEFT JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id
+        LEFT JOIN public.akun gw ON gw.username=g.wali_username LEFT JOIN public.akun kw ON kw.username=k.wali_username
+        WHERE s.id=$1`, [w.santri_id])).rows[0];
+    if (!s) throw fail('Data santri tidak ditemukan.', 404);
+    const st = await settings();
+    const terbit = (st.wali || {}) as { tahfidz?: string[]; pesantren?: string[] };
+    const kunci = `${ta}-${sem}`;
+    // Ibadah yaumiyyah: per ibadah, predikat tiap bulan & semester (tanpa catatan musyrif).
+    const months = semesterMonths(Number(ta.slice(0, 4)), sem);
+    const bulanan = (await q(`SELECT bulan AS month,aktivitas AS values,izin,haid FROM yaumiyyah.bulanan WHERE santri_id=$1 AND bulan=ANY($2::text[])`, [s.id, months])).rows;
+    const rep = semesterReport(months, bulanan);
+    const ibadah = { bulan: months, skor: rep.score, predikat: rep.predikat, bulan_terisi: rep.bulanTerisi,
+      baris: rep.rows.map((r: any) => ({ nama: r.name, target: r.label, bulan: r.months.map((x: number | null) => x == null ? null : Math.round(x)), skor: r.score == null ? null : Math.round(r.score), predikat: r.predikat })) };
+    // Hadis Arbain
+    const hadis = (await q(`SELECT nomor,nilai FROM public.hadis_arbain WHERE santri_id=$1 AND status='hafal' ORDER BY nomor`, [s.id])).rows.map((r: any) => ({ nomor: Number(r.nomor), nilai: r.nilai == null ? null : Number(r.nilai) }));
+    // Pelanggaran SIMKA semester ini (ringkas)
+    const pel = ((await pelanggaranSimka([s], ta, sem))[s.id] || []).filter((p: any) => p.semester_ini)
+      .map((p: any) => ({ tanggal: p.tanggal, jenis: p.jenis, kategori: p.kategori, poin: p.poin, status: p.status }));
+    // Rapor Pesantren bila sudah diterbitkan
+    let rapor_pesantren: any = null;
+    if ((terbit.pesantren || []).includes(kunci) && s.kamar_id) {
+      const n = (await q('SELECT data FROM rapor_pesantren.nilai WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3', [s.id, ta, sem])).rows[0];
+      const auto = (await autoSources([s.id], ta, sem))[s.id] || {};
+      rapor_pesantren = { data: n?.data || {}, auto, kamar: { nama: s.kamar, wali_nama: s.wali_kamar }, settings: { umum: st.umum, kurikulum: st.kurikulum } };
+    }
+    return {
+      santri: { id: s.id, nama: s.nama, unit: s.unit, tingkat: s.tingkat, halaqah: s.halaqah, musyrif: s.musyrif, kamar: s.kamar, wali_kamar: s.wali_kamar, wali_nama: s.wali_kamar },
+      periode: { ta, sem }, akun: { username: w.username, sandi_bawaan: w.sandi_bawaan },
+      terbit: { tahfidz: (terbit.tahfidz || []).includes(kunci), pesantren: (terbit.pesantren || []).includes(kunci) },
+      ibadah, hadis: { hafal: hadis, target_smt: st.umum?.hadis_target_smt || null }, pelanggaran: pel, rapor_pesantren,
+    };
+  }
+  throw fail('Rute tidak dikenal.', 404);
+}
+// Pimpinan: daftar akun orang tua, reset sandi, sinkron akun santri baru, terbitkan rapor per semester.
+async function waliAdmin(path: string, a: Actor, body: any) {
+  if (!a.admin) throw fail('Hanya pimpinan.', 403);
+  if (path === 'wali-admin-daftar') {
+    const rows = (await q(`SELECT w.username,w.aktif,w.sandi_bawaan,w.masuk_terakhir,w.jumlah_masuk,s.nama,s.unit,s.tingkat,s.halaqah,s.musyrif
+        FROM wali.akun w JOIN public.santri s ON s.id=w.santri_id WHERE w.aktif ORDER BY s.unit,s.tingkat,s.nama`)).rows;
+    return { akun: rows, terbit: (await settings()).wali || { tahfidz: [], pesantren: [] } };
+  }
+  if (path === 'wali-admin-reset') {
+    const r = (await q('SELECT wali.reset_sandi($1,$2) AS r', [String(body.username || ''), a.username])).rows[0].r;
+    if (!r.ok) throw fail(r.pesan || 'Gagal.'); return { ok: true };
+  }
+  if (path === 'wali-admin-sinkron') return { hasil: (await q('SELECT wali.sinkron($1) AS r', [a.username])).rows[0].r };
+  if (path === 'wali-admin-terbit') {
+    const { ta, sem } = periodOf(body); const jenis = body.jenis === 'pesantren' ? 'pesantren' : body.jenis === 'tahfidz' ? 'tahfidz' : '';
+    if (!jenis) throw fail('Jenis rapor tidak valid.');
+    const kunci = `${ta}-${sem}`, cur = (await settings()).wali || { tahfidz: [], pesantren: [] };
+    const list = new Set<string>(cur[jenis] || []); if (body.terbit === true) list.add(kunci); else list.delete(kunci);
+    const value = { ...cur, [jenis]: [...list].sort() };
+    await q(`INSERT INTO rapor_pesantren.pengaturan(key,value,updated_by) VALUES('wali',$1::jsonb,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()`, [JSON.stringify(value), a.username]);
+    await q('INSERT INTO wali.audit(aksi,oleh,data) VALUES($1,$2,$3::jsonb)', ['terbit', a.username, JSON.stringify({ jenis, kunci, terbit: body.terbit === true })]);
+    return { terbit: value };
+  }
+  throw fail('Rute tidak dikenal.', 404);
+}
+
 let mushafCache: any = null;
 async function handle(path: string, a: Actor, body: any) {
   if (path.startsWith('tahfidz-')) return tahfidzUjian(path, a, body);
+  if (path.startsWith('wali-admin-')) return waliAdmin(path, a, body);
   // Pemberitahuan pembaruan aplikasi di beranda portal; dibuat pimpinan lewat Infrastructure Manager (30 Nov 2026).
   if (path === 'info-list') {
     const semua = a.admin && body.semua === true; // Infrastructure Manager: semua, termasuk yang disembunyikan/dibuang
@@ -651,6 +741,8 @@ Deno.serve(async (req: Request) => {
       if (!k || !sah) throw fail('Tidak diizinkan.', 403);
       return reply(req, { ok: true, ...(await handle('info-simpan', { username: 'sistem', nama: String(body.oleh || 'Pimpinan Pesantren').slice(0, 80), admin: true, koordinator: [], unitAmpu: [], units: [], musyrif: '' } as any, body)) });
     }
+    // Akses orang tua/wali santri (9 Des 2026): token sendiri (skema wali), hanya-baca untuk anaknya.
+    if (path.startsWith('wali-') && !path.startsWith('wali-admin-')) return reply(req, { ok: true, ...(await waliRute(path, req, body)) });
     const a = await identity(req);
     return reply(req, { ok: true, ...(await handle(path, a, body)) });
   } catch (e: any) {

@@ -2425,3 +2425,36 @@ export async function saveSetoranHarian(u: User, tanggal: any, items: any[], ops
   if (agg.length) await saveSetoranBatch(u, { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, agg, ctx);
   return { ok: true, count: valid.length, direkap: agg.length, periode: { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, rentang: U.labelPekan(P.tahun, P.bulan, P.pekan) };
 }
+
+
+/* ============ akses orang tua / wali santri (9 Des 2026) ============ */
+// Hanya-baca untuk SATU santri (dari sesi wali di rpc.ts). Memakai perhitungan rapor yang sama dengan musyrif
+// (getRaporSemester) agar angka capaian konsisten; predikat/catatan rapor hanya dikirim bila rapor diterbitkan pimpinan.
+const WALI_USER: User = { username: "wali-santri", nama: "Wali santri", role: "pimpinan", musyrif_master: "" };
+export async function waliTerbit(jenis: "tahfidz" | "pesantren", ta: string, sem: number) {
+  return !!(await q("SELECT wali.terbit($1,$2,$3) AS t", [jenis, ta, sem]))[0]?.t;
+}
+export async function waliHafalan(santriId: string, ta?: any, sem?: any) {
+  const periode = semDari(ta, sem);
+  const r: any = await getRaporSemester(WALI_USER, santriId, periode.tahun_ajaran, periode.semester);
+  const kini = U.nowWib().ym, sampai = periode.sampai < kini ? periode.sampai : kini;
+  const bulanan = (await q(`SELECT ym, sum(hadir)::int hadir, sum(sakit)::int sakit, sum(izin)::int izin, sum(alfa)::int alfa,
+      sum(ziyadah_baris)::int z, sum(murajaah_baris)::int m, count(*)::int pekan, round(avg(nilai_ziyadah)::numeric,1)::float nz
+      FROM setoran WHERE santri_id=$1 AND ym>=$2 AND ym<=$3 GROUP BY ym ORDER BY ym`, [String(santriId), periode.dari, sampai]))
+    .map((b: any) => ({ ym: b.ym, pekan: b.pekan, hadir: b.hadir, sakit: b.sakit, izin: b.izin, alfa: b.alfa, ziyadah: barisToHal(b.z).teks, murajaah: barisToHal(b.m).teks, ziyadah_baris: b.z || 0, nilai_ziyadah: b.nz }));
+  const terbit = await waliTerbit("tahfidz", periode.tahun_ajaran, periode.semester);
+  const rk = r.rekap || {};
+  return {
+    santri: { nama: r.santri.nama, unit: r.santri.unit, tingkat: r.santri.tingkat, halaqah: r.santri.halaqah, musyrif: r.santri.musyrif, program: r.santri.program },
+    periode: r.periode, jalur: r.jalur_label,
+    rekap: { hafalan_awal: rk.hafalan_awal, ziyadah: rk.ziyadah, total: rk.total, murajaah: rk.murajaah, target_semester: rk.target_semester, target_tahunan: rk.target_tahunan, capaian: rk.capaian },
+    absen: { sakit: r.absen.sakit, izin: r.absen.izin, alpa: r.absen.alpa },
+    riwayat: (r.riwayat || []).filter((x: any) => /^(Juz tuntas|Sertifikasi)$/.test(x.judul)),
+    bulanan, rapor_terbit: terbit,
+  };
+}
+export async function waliRaporTahfidz(santriId: string, ta: any, sem: any) {
+  const periode = semDari(ta, sem);
+  if (!(await waliTerbit("tahfidz", periode.tahun_ajaran, periode.semester))) throw new Error("Rapor Tahfidz semester ini belum diterbitkan.");
+  return getRaporSemester(WALI_USER, santriId, periode.tahun_ajaran, periode.semester);
+}

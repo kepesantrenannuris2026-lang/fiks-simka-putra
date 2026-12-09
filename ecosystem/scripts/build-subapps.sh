@@ -15,6 +15,9 @@ $E ecosystem/yaumiyyah-app/src/gabung.ts --bundle --format=iife --charset=utf8 -
 # Modul "Pratinjau & edit" Rapor Al-Qur'an yang dimuat di halaman Mutabaah.
 $E ecosystem/mutabaah-rapor/src/main.ts --bundle --format=iife --charset=ascii --target=es2020 --minify --outfile=ecosystem/mutabaah-rapor/dist/rapor-edit.js --log-level=warning
 $E ecosystem/mutabaah-rapor/src/style.css --minify --charset=ascii --outfile=ecosystem/mutabaah-rapor/dist/rapor-edit.css --log-level=warning
+# Wali Santri (halaman orang tua, 9 Des 2026)
+$E ecosystem/wali-santri/src/style.css --minify --outfile=ecosystem/wali-santri/dist/app.css --log-level=warning
+$E ecosystem/wali-santri/src/main.ts --bundle --format=iife --charset=utf8 --target=es2020 --minify --outfile=ecosystem/wali-santri/dist/app.js --log-level=warning
 rm -rf deploy && mkdir -p deploy/rapor-tahfidz deploy/_patch deploy/mutabaah
 cp ecosystem/mutabaah-rapor/dist/rapor-edit.js ecosystem/mutabaah-rapor/dist/rapor-edit.css deploy/mutabaah/
 # Cache terkontrol panggilan API Mutabaah (dimuat paling awal di <head> halaman Mutabaah).
@@ -23,7 +26,7 @@ cp ecosystem/mutabaah-rapor/src/cache.js deploy/mutabaah/nuris-cache.js
 cp ecosystem/mutabaah-rapor/src/offline.js deploy/mutabaah/nuris-offline.js
 # Alamat lama Ujian Praktik → menu Ujian Praktik di Mutabaah Yaumiyyah.
 mkdir -p deploy/ujian-praktik && cp ecosystem/ujian-praktik/index.html deploy/ujian-praktik/
-for pair in rapor-pesantren:rapor-pesantren yaumiyyah-app:yaumiyyah; do
+for pair in rapor-pesantren:rapor-pesantren yaumiyyah-app:yaumiyyah wali-santri:wali; do
   src=${pair%%:*}; dst=${pair##*:}; mkdir -p deploy/$dst
   cp ecosystem/$src/index.html ecosystem/$src/dist/app.js ecosystem/$src/dist/app.css deploy/$dst/
 done
