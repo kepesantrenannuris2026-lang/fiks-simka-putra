@@ -9,7 +9,7 @@ const b = (entry, out, extra = []) => execFileSync(E, [entry, '--bundle', '--for
 b('src/ui.ts', 'dist/ui.js');
 // Analisis tajwid (9 Des 2026): worker dibundel terpisah lalu disisipkan ke mesin sebagai teks (dibuat lewat Blob URL).
 const TJ = { __HF_REV__: 'b3b0503d32b4d9a8a0447880b4564fd3e9d69c15', __ORT__: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.mjs',
-  __PYODIDE__: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/', __IMAM__: '/ikuti-bacaan/tajwid/imam.py?v=b3b0503', __WHEEL__: '/ikuti-bacaan/tajwid/quran_transcript-0.7.2-py3-none-any.whl' };
+  __PYODIDE__: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/', __IMAM__: '/ikuti-bacaan/tajwid/imam.py?v=b3b0503', __WHEEL__: '/ikuti-bacaan/tajwid/quran_transcript-0.7.2-py3-none-any.whl', __PYVENDOR__: '/ikuti-bacaan/tajwid/pyvendor.tar.gz?v=1' };
 b('tajwid/src/pekerja.ts', 'dist/pekerja.js', ['--loader:.py=text', ...Object.entries(TJ).map(([k, v]) => `--define:${k}=${JSON.stringify(v)}`)]);
 const pekerja = '/* Analisis tajwid: HisnLabs tajweed-v2 & imam.py (Apache-2.0), quran_transcript (MIT), Pyodide (MPL-2.0), onnxruntime-web (MIT) */\n' + readFileSync('dist/pekerja.js', 'utf8');
 writeFileSync('dist/pekerja-teks.json', JSON.stringify(pekerja));

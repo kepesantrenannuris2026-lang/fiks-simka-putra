@@ -175,7 +175,7 @@ function render() {
   el.innerHTML = isi;
 }
 function tajwidBaris() {
-  if (!tajwidAktif()) return `<div class="nik-baris"><button type="button" class="nik-uji" data-nik="tj-on">Aktifkan analisis tajwid</button></div><p class="nik-ket">Perkiraan otomatis kesalahan tajwid per kata (mad, ghunnah, ikhfa', idgham, qalqalah, harakat/huruf) + saran nilai. Unduhan pertama ± 50 MB; makhraj tidak dinilai.</p>`;
+  if (!tajwidAktif()) return `<div class="nik-baris"><button type="button" class="nik-uji" data-nik="tj-on">Aktifkan analisis tajwid</button></div><p class="nik-ket">Perkiraan otomatis kesalahan tajwid per kata (mad, ghunnah, ikhfa', idgham, qalqalah, harakat/huruf) + saran nilai. Unduhan pertama ± 60 MB (sebaiknya Wi-Fi); makhraj tidak dinilai.</p>`;
   const st2 = tj.status === 'muat' ? `<span class="nik-putar" aria-hidden="true"></span> ${esc(tj.progres || 'Memuat…')}` : tj.status === 'siap' ? 'siap' : tj.status === 'galat' ? `<span class="nik-merah">gagal: ${esc(tj.pesan)}</span>` : 'dimuat saat mulai mendengar';
   return `<p class="nik-ket nik-tj-st"><b>Analisis tajwid aktif</b> · ${st2} · <button type="button" class="nik-link" data-nik="tj-off">Matikan</button></p>`;
 }
