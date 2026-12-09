@@ -37,3 +37,6 @@
 .nik-tj-n{display:block;margin-top:2px}.nik-tj-n b{color:#0d4a28}.nik-tj-n i{font-style:normal;font-size:11px;color:#8a4a12;margin-left:4px}
 .nik-tj-n span[lang=ar]{display:block;font-size:14px;text-align:right}
 html[data-nuris-theme=dark] .nik-tj-l li{background:#10281a}html[data-nuris-theme=dark] .nik-tj-n b,html[data-nuris-theme=dark] .nik-sub{color:#a6e3b8}
+/* 9 Des 2026: panel berada di antara kepala & isi lembar (flex kolom) — dibatasi tingginya agar Nilai/Simpan tetap terlihat */
+.nik{flex:none;max-height:42vh;max-height:42dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.nik-tj-d>summary{cursor:pointer;font-size:13px;font-weight:700;color:#173a25;margin:8px 0 2px}
