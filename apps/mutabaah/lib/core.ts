@@ -559,6 +559,36 @@ export async function saveUjianJuz(u: User, santriId: any, d: any, ctx: Ctx) {
   await ctx.kick();
   return { ok: true, nilai, lulus, kkm: T.KKM, juz, juz_selesai: ns, juz_diuji: nu.filter((j: number) => ns.includes(j)) };
 }
+/** Hapus satu hasil ujian kenaikan juz (10 Des 2026). Tanda "selesai"/"sudah diuji" juz itu dicabut hanya bila
+ *  ditambahkan oleh ujian ini (dilihat dari audit perubahan hafalan saat ujian disimpan) dan tidak ada dasar lain:
+ *  ujian lain untuk juz yang sama (lulus → tetap sudah diuji) atau juz selesai menurut ziyadah. */
+export async function hapusUjianJuz(u: User, santriId: any, id: any, ctx: Ctx) {
+  const s = await findSantri(u, santriId);
+  const rec = (await q("SELECT * FROM ujian_juz WHERE id=$1 AND santri_id=$2", [U.clip(String(id ?? ""), 80), s.id]))[0];
+  if (!rec) throw new Error("Data ujian tidak ditemukan (mungkin sudah dihapus).");
+  const juz = Number(rec.juz);
+  const jejak = (await q(`SELECT sebelum FROM audit WHERE entitas='Hafalan' AND entitas_id=$1 AND aksi IN ('UJIAN_JUZ','CREATE_UJIAN_JUZ')
+      AND waktu >= $2::timestamptz AND waktu <= $2::timestamptz + interval '2 minutes' ORDER BY waktu LIMIT 1`, [s.id, rec.dibuat_pada]))[0];
+  await tx(async (run) => {
+    await run("DELETE FROM ujian_juz WHERE id=$1", [rec.id]);
+    await audit(run, u, "HAPUS_UJIAN_KENAIKAN_JUZ", "UjianJuz", rec.id, rec, null);
+  });
+  const sisa = await q("SELECT lulus FROM ujian_juz WHERE santri_id=$1 AND juz=$2", [s.id, juz]);
+  const dariZiyadah = JZ.juzSelesaiDariZiyadah((await q("SELECT ziyadah_surat FROM setoran WHERE santri_id=$1 AND coalesce(ziyadah_surat,'') <> ''", [s.id])).map((r: any) => r.ziyadah_surat));
+  // jejak ada = hafalan diubah oleh ujian ini; sebelum null = baris hafalan baru dibuat oleh ujian ini.
+  const dulu = jejak ? (jejak.sebelum || {}) : null;
+  const tambahSelesai = !!dulu && !U.parseJuzList(dulu.juz_selesai).includes(juz);
+  const tambahDiuji = !!dulu && rec.lulus === true && !U.parseJuzList(dulu.juz_diuji).includes(juz);
+  const cabutSelesai = tambahSelesai && sisa.length === 0 && !dariZiyadah.includes(juz);
+  const cabutDiuji = cabutSelesai || (tambahDiuji && !sisa.some((r: any) => r.lulus === true));
+  const h = (await q("SELECT juz_selesai, juz_diuji FROM hafalan WHERE santri_id=$1", [s.id]))[0] || {};
+  const sel = U.parseJuzList(h.juz_selesai), uji = U.parseJuzList(h.juz_diuji);
+  const ns = cabutSelesai ? sel.filter((j: number) => j !== juz) : sel, nu = cabutDiuji ? uji.filter((j: number) => j !== juz) : uji;
+  if (ns.join() !== sel.join() || nu.join() !== uji.join())
+    await upsertHafalan(u, s, { juz_selesai: ns.join(","), juz_diuji: nu.join(","), diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "HAPUS_UJIAN_JUZ", ctx);
+  await ctx.kick();
+  return { ok: true, juz, dicabut_selesai: cabutSelesai && sel.includes(juz), dicabut_diuji: cabutDiuji && uji.includes(juz) };
+}
 
 /* ============ dashboard ============ */
 /** Berapa santri (dalam cakupan pengguna) yang sudah disetor pada pekan yang sedang berjalan. */
@@ -2065,10 +2095,12 @@ async function susunRapor(list: any[], periode: any) {
   // semester ini, ziyadah semester = total terverifikasi (s.d. akhir semester) − hafalan awal semester. Jumlah baris setoran
   // bisa kurang/berlebih (rentang ayat tumpang tindih, ziyadah tidak tercatat); angka terverifikasi yang dipakai.
   const hv: Record<string, any> = {}, zSebelum: Record<string, number> = {};
-  // Tinjau ulang (10 Des 2026): sejak pengumuman verifikasi hafalan 9 Des, hafalan awal DAN verifikasi yang diisi ulang musyrif
+  // Tinjau ulang (10 Des 2026): sejak pengumuman verifikasi hafalan 9 Des, hafalan awal (audit UPDATE, bukan diperbarui_pada yang
+  // ikut berubah oleh ujian juz/rekap ziyadah) DAN verifikasi yang diisi ulang musyrif
   // dianggap ketetapan musyrif atas semester ini → ziyadah = terverifikasi − awal semester, tanpa batas selisih (naik/turun).
   (await q(`SELECT santri_id, baris_awal, baris_terverifikasi, terverifikasi_sampai_ym,
-      (diperbarui_pada >= $4::timestamptz AND terverifikasi_pada >= $4::timestamptz) AS ditinjau_ulang
+      (terverifikasi_pada >= $4::timestamptz AND EXISTS (SELECT 1 FROM audit a WHERE a.entitas = 'Hafalan' AND a.entitas_id = hafalan.santri_id
+        AND a.aksi IN ('UPDATE', 'CREATE_UPDATE') AND a.waktu >= $4::timestamptz)) AS ditinjau_ulang
     FROM hafalan WHERE santri_id = ANY($1) AND baris_terverifikasi IS NOT NULL AND terverifikasi_sampai_ym >= $2 AND terverifikasi_sampai_ym <= $3`, [ids, periode.dari, periode.sampai, TINJAU_ULANG_HAFALAN_SEJAK]))
     .forEach((r: any) => (hv[r.santri_id] = r));
   const idsV = Object.keys(hv);

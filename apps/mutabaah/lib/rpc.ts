@@ -84,6 +84,7 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       saveJuzHafalan: () => C.saveJuzHafalan(u, a[0], a[1], a[2], ctx),
       getUjianJuz: () => C.getUjianJuz(u, a[0]),
       saveUjianJuz: () => C.saveUjianJuz(u, a[0], a[1], ctx),
+      hapusUjianJuz: () => C.hapusUjianJuz(u, a[0], a[1], ctx),
       getSetoranHarian: () => C.getSetoranHarian(u, a[0], a[1]),
       saveSetoranHarian: () => C.saveSetoranHarian(u, a[0], a[1], a[2], ctx),
       getAkunList: () => C.getAkunList(u),

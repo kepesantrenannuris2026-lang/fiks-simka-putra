@@ -1021,8 +1021,8 @@
     const peta = URUT_JUZ.map((j) => `<button type="button" class="nuj-juz${uji.has(j) ? ' uji' : sel.has(j) ? ' sel' : ''}${nuj.juz === j ? ' on' : ''}" data-nuj="juz" data-j="${j}" aria-pressed="${nuj.juz === j}" title="Juz ${j}${uji.has(j) ? ' · sudah diuji' : sel.has(j) ? ' · selesai dihafal' : ''}">${j}</button>`).join('');
     const n = nilaiUj(nuj.items), lulus = n >= (i.kkm || 75);
     const baris = nuj.items.map((it, x) => `<div class="nuj-item"><b>${esc(it.label)}</b><div class="nuj-pots">${POT_UJ.map(([k, l, p]) => `<div class="nuj-pot"><small>${l} <i>−${String(p).replace('.', ',')}</i></small><span><button type="button" data-nuj="kurang" data-i="${x}" data-k="${k}" aria-label="Kurangi ${l} ${esc(it.label)}">−</button><output>${it[k]}</output><button type="button" data-nuj="tambah" data-i="${x}" data-k="${k}" aria-label="Tambah ${l} ${esc(it.label)}">+</button></span></div>`).join('')}</div></div>`).join('');
-    const riwayat = (i.riwayat || []).slice(0, 8).map((r) => `<li><b>Juz ${r.juz}</b> · ${r.metode === 'soal' ? '5 pertanyaan' : 'per 5 halaman'} · ${String(r.nilai).replace('.', ',')} <span class="${r.lulus ? 'ok' : 'ulang'}">${r.lulus ? 'Lulus' : 'Mengulang'}</span><small>${esc(r.tanggal)} · ${esc(r.penguji)}</small></li>`).join('');
-    body.innerHTML = `${nuj.hasil ? `<p class="nuj-hasil ${nuj.hasil.lulus ? 'ok' : 'ulang'}" role="status">Tersimpan: Juz ${nuj.hasil.juz} · nilai ${String(nuj.hasil.nilai).replace('.', ',')} · ${nuj.hasil.lulus ? 'Lulus — ditandai sudah diuji' : 'Mengulang — juz ditandai selesai, belum lulus ujian'}.</p>` : ''}
+    const riwayat = (i.riwayat || []).slice(0, 8).map((r) => `<li><div class="nuj-riw-isi"><b>Juz ${r.juz}</b> · ${r.metode === 'soal' ? '5 pertanyaan' : 'per 5 halaman'} · ${String(r.nilai).replace('.', ',')} <span class="${r.lulus ? 'ok' : 'ulang'}">${r.lulus ? 'Lulus' : 'Mengulang'}</span><small>${esc(r.tanggal)} · ${esc(r.penguji)}</small></div><button type="button" class="nuj-hapus" data-nuj="hapus" data-id="${esc(r.id)}" data-juz="${r.juz}" data-tgl="${esc(r.tanggal)}" data-nilai="${esc(String(r.nilai).replace('.', ','))}" ${nuj.hapus ? 'disabled' : ''} aria-label="Hapus ujian Juz ${r.juz} tanggal ${esc(r.tanggal)}">${nuj.hapus === r.id ? 'Menghapus…' : 'Hapus'}</button></li>`).join('');
+    body.innerHTML = `${nuj.dihapus ? `<p class="nuj-hasil ok" role="status">${esc(nuj.dihapus)}</p>` : ''}${nuj.hasil ? `<p class="nuj-hasil ${nuj.hasil.lulus ? 'ok' : 'ulang'}" role="status">Tersimpan: Juz ${nuj.hasil.juz} · nilai ${String(nuj.hasil.nilai).replace('.', ',')} · ${nuj.hasil.lulus ? 'Lulus — ditandai sudah diuji' : 'Mengulang — juz ditandai selesai, belum lulus ujian'}.</p>` : ''}
       <p class="nuj-lbl">Pilih juz <small>hijau = selesai dihafal · oranye = sudah diuji</small></p><div class="nuj-peta">${peta}</div>
       <div class="nsp-tabs" role="tablist" aria-label="Metode ujian"><button type="button" role="tab" data-nuj="metode" data-m="soal" aria-selected="${nuj.metode === 'soal'}">5 pertanyaan</button><button type="button" role="tab" data-nuj="metode" data-m="halaman" aria-selected="${nuj.metode === 'halaman'}">Baca per 5 halaman</button></div>
       <p class="nsp-ket">Juz ${nuj.juz} · ${nuj.metode === 'soal' ? 'penguji memberi 5 pertanyaan sambung ayat' : `halaman ${halJuz(nuj.juz).join('–')} dibaca per 5 halaman`}. Catat kesalahan tiap bagian.</p>
@@ -1044,9 +1044,23 @@
     if (a === 'juz') { nuj.juz = +b.dataset.j; nuj.items = itemsBaru(nuj.metode, nuj.juz); nuj.hasil = null; }
     else if (a === 'metode') { nuj.metode = b.dataset.m; nuj.items = itemsBaru(nuj.metode, nuj.juz); }
     else if (a === 'tambah' || a === 'kurang') { const it = nuj.items[+b.dataset.i]; it[b.dataset.k] = Math.max(0, Math.min(99, (it[b.dataset.k] || 0) + (a === 'tambah' ? 1 : -1))); }
+    else if (a === 'hapus') {
+      // Hapus hasil ujian yang salah isi (10 Des 2026). Server mencabut tanda juz hanya bila ditambahkan oleh ujian ini.
+      if (nuj.hapus) return;
+      const id = b.dataset.id, sid = nuj.sid, jz = b.dataset.juz;
+      if (!confirm(`Hapus hasil ujian Juz ${jz} tanggal ${b.dataset.tgl} (nilai ${b.dataset.nilai})?\n\nData ujian ini dihapus permanen. Tanda "selesai"/"sudah diuji" Juz ${jz} ikut dicabut bila ditandai oleh ujian ini saja.`)) return;
+      nuj.hapus = id; nuj.pesan = ''; nuj.hasil = null; nuj.dihapus = ''; nujRender();
+      mutApi('hapusUjianJuz', [sid, id]).then((h) => mutApi('getUjianJuz', [sid]).then((info) => {
+        if (!nuj || nuj.sid !== sid) return;
+        nuj.info = info; nuj.hapus = null;
+        nuj.dihapus = `Ujian Juz ${h.juz} dihapus.` + (h.dicabut_selesai ? ` Juz ${h.juz} tidak lagi ditandai selesai.` : h.dicabut_diuji ? ` Juz ${h.juz} tidak lagi ditandai sudah diuji.` : '');
+        nujRender();
+      })).catch((err) => { if (nuj) { nuj.hapus = null; nuj.pesan = err.message; nujRender(); } });
+      return;
+    }
     else if (a === 'simpan') {
       if (nuj.simpan) return;
-      nuj.simpan = true; nuj.pesan = ''; nujRender();
+      nuj.simpan = true; nuj.pesan = ''; nuj.dihapus = ''; nujRender();
       const kirim = { juz: nuj.juz, metode: nuj.metode, items: nuj.items, catatan: nuj.catatan, tanggal: nuj.tanggal }, sid = nuj.sid;
       mutApi('saveUjianJuz', [sid, kirim]).then((h) => mutApi('getUjianJuz', [sid]).then((info) => {
         if (!nuj || nuj.sid !== sid) return;

@@ -325,7 +325,8 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nuj-f{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:12.5px;font-weight:700;color:#5b6b63}
 .nuj-f input,.nuj-f textarea{padding:8px 10px;border:1px solid #dfe7e2;border-radius:10px;font:inherit;font-size:14px;color:#14261c;background:#fff}
 .nuj-riwayat{margin:0 0 8px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
-.nuj-riwayat li{padding:7px 10px;border-radius:10px;background:#f6f8f7;font-size:13px}.nuj-riwayat small{display:block;color:#5b6b63;font-size:11.5px}
+.nuj-riwayat li{padding:7px 10px;border-radius:10px;background:#f6f8f7;font-size:13px;display:flex;align-items:center;gap:10px}.nuj-riw-isi{flex:1;min-width:0}
+.nuj-hapus{flex:none;min-height:36px;padding:6px 12px;border-radius:9px;border:1px solid #e6c4bf;background:#fff;color:#a3271b;font:600 12.5px/1 inherit;cursor:pointer}.nuj-hapus:disabled{opacity:.55;cursor:default}.nuj-hapus:focus-visible{outline:2px solid #a3271b;outline-offset:2px}.nuj-riwayat small{display:block;color:#5b6b63;font-size:11.5px}
 .nuj-riwayat .ok,.nuj-hasil.ok{color:#17673a;font-weight:800}.nuj-riwayat .ulang,.nuj-hasil.ulang{color:#a3271b;font-weight:800}
 .nuj-hasil{margin:0 0 10px;padding:9px 12px;border-radius:12px;background:#f3f7f4;font-size:13px}
 .nuj-aksi{display:flex;gap:8px}.nuj-aksi button{min-height:44px;border-radius:12px;font:inherit;font-weight:800;cursor:pointer}
