@@ -546,6 +546,10 @@ export async function saveUjianJuz(u: User, santriId: any, d: any, ctx: Ctx) {
     musyrif: U.clip(s.musyrif || "", 200), juz, metode, rincian: JSON.stringify(items), nilai, lulus, catatan: U.safeText(d.catatan, 600),
     penguji: U.clip(u.nama, 120), penguji_username: U.clip(u.username, 100), tanggal,
   };
+  // Cegah simpan ganda (10 Des 2026): ujian yang persis sama (juz, metode, tanggal, rincian) dalam 10 menit dianggap dobel.
+  const kembar = await q(`SELECT 1 FROM ujian_juz WHERE santri_id=$1 AND juz=$2 AND metode=$3 AND tanggal=$4::date AND rincian=$5::jsonb
+      AND dibuat_pada > now() - interval '10 minutes' LIMIT 1`, [s.id, juz, metode, tanggal, rec.rincian]);
+  if (kembar.length) throw new Error(`Ujian Juz ${juz} dengan hasil yang sama baru saja tersimpan. Lihat riwayat di bawah; bila memang ujian ulang, ubah rinciannya atau tunggu beberapa menit.`);
   await tx(async (run) => {
     const cols = Object.keys(rec);
     await run(`INSERT INTO ujian_juz (${cols.join(",")}) VALUES (${cols.map((_, i) => "$" + (i + 1)).join(",")})`, cols.map((c) => rec[c]));
