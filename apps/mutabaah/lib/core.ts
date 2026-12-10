@@ -2029,6 +2029,8 @@ export async function restartUjian(u: User, santriId: any, ta: any, sem: any, ct
 /* ---------------- Rapor satu lembar ---------------- */
 const angkaId = (n: number) => { const r = Math.round(n * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1).replace(".", ","); };
 /** Juz dengan 2 desimal (5 juz 19 hlm = 5,95 juz, bukan dibulatkan ke 6). */
+/** Awal masa tinjau ulang hafalan (pengumuman verifikasi 9 Des 2026, WIB). */
+const TINJAU_ULANG_HAFALAN_SEJAK = "2026-12-09T00:00:00+07:00";
 const angkaJuz = (n: number) => { const r = Math.round(n * 100) / 100; return Number.isInteger(r) ? String(r) : String(r).replace(".", ","); };
 const akhirBulan = (ym: string) => { const [y, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; };
 const LABEL_ASPEK: Record<string, string> = { makhraj: "Makhraj Huruf", tajwid: "Hukum Tajwid", tahfidz: "Tahfidz / Hafalan", murajaah: "Murajaah", kehadiran: "Kehadiran & Kedisiplinan", perkembangan: "Perkembangan" };
@@ -2063,7 +2065,11 @@ async function susunRapor(list: any[], periode: any) {
   // semester ini, ziyadah semester = total terverifikasi (s.d. akhir semester) − hafalan awal semester. Jumlah baris setoran
   // bisa kurang/berlebih (rentang ayat tumpang tindih, ziyadah tidak tercatat); angka terverifikasi yang dipakai.
   const hv: Record<string, any> = {}, zSebelum: Record<string, number> = {};
-  (await q("SELECT santri_id, baris_awal, baris_terverifikasi, terverifikasi_sampai_ym FROM hafalan WHERE santri_id = ANY($1) AND baris_terverifikasi IS NOT NULL AND terverifikasi_sampai_ym >= $2 AND terverifikasi_sampai_ym <= $3", [ids, periode.dari, periode.sampai]))
+  // Tinjau ulang (10 Des 2026): sejak pengumuman verifikasi hafalan 9 Des, hafalan awal DAN verifikasi yang diisi ulang musyrif
+  // dianggap ketetapan musyrif atas semester ini → ziyadah = terverifikasi − awal semester, tanpa batas selisih (naik/turun).
+  (await q(`SELECT santri_id, baris_awal, baris_terverifikasi, terverifikasi_sampai_ym,
+      (diperbarui_pada >= $4::timestamptz AND terverifikasi_pada >= $4::timestamptz) AS ditinjau_ulang
+    FROM hafalan WHERE santri_id = ANY($1) AND baris_terverifikasi IS NOT NULL AND terverifikasi_sampai_ym >= $2 AND terverifikasi_sampai_ym <= $3`, [ids, periode.dari, periode.sampai, TINJAU_ULANG_HAFALAN_SEJAK]))
     .forEach((r: any) => (hv[r.santri_id] = r));
   const idsV = Object.keys(hv);
   if (idsV.length) (await q("SELECT santri_id, sum(ziyadah_baris)::int z FROM setoran WHERE ym < $1 AND santri_id = ANY($2) GROUP BY santri_id", [periode.dari, idsV])).forEach((r: any) => (zSebelum[r.santri_id] = r.z || 0));
@@ -2072,11 +2078,13 @@ async function susunRapor(list: any[], periode: any) {
     const r = uj[s.id] || {}, h = haf[s.id], d = sup[s.id] || {};
     let p = prog[s.id] || { ziyadah: 0, hadir: 0, pertemuan: 0, setoran: 0 };
     if (hv[s.id] && h?.total && Number(hv[s.id].baris_awal) > 0) {
-      // Dipakai hanya bila hafalan awal terisi dan selisihnya wajar: verifikasi lebih tinggi ≤ 10 halaman dari jumlah setoran
+      // Ditinjau ulang musyrif (awal & verifikasi diisi sejak 9 Des): angka verifikasi selalu dipakai (selama tidak negatif).
+      // Selain itu dipakai hanya bila hafalan awal terisi dan selisihnya wajar: verifikasi lebih tinggi ≤ 10 halaman dari jumlah setoran
       // (setoran kurang tercatat). Selisih besar/negatif menandakan hafalan awal bukan awal semester → tetap jumlah setoran.
       const awalSem = (Number(hv[s.id].baris_awal) || 0) + (zSebelum[s.id] || 0);
       const zVer = (h.total.baris_total || 0) - (zSesudah[s.id] || 0) - awalSem;
-      if (zVer > p.ziyadah && zVer - p.ziyadah <= 10 * U.BARIS_PER_HAL) p = { ...p, ziyadah: zVer, ziyadah_setoran: p.ziyadah };
+      if (hv[s.id].ditinjau_ulang === true) { if (zVer >= 0 && zVer !== p.ziyadah) p = { ...p, ziyadah: zVer, ziyadah_setoran: p.ziyadah }; }
+      else if (zVer > p.ziyadah && zVer - p.ziyadah <= 10 * U.BARIS_PER_HAL) p = { ...p, ziyadah: zVer, ziyadah_setoran: p.ziyadah };
     }
     const semKe = T.semesterKe(s, periode.semester), tgt = T.targetRapor(s, semKe), gender = T.genderOf(s.unit);
     const hadirPct = p.pertemuan ? Math.round((p.hadir / p.pertemuan) * 100) : null;
