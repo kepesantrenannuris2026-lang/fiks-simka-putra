@@ -1,0 +1,33 @@
+# Bangun bundel SIMKA Putra (/simka/) & Putri (/simka-putri/) dari sumber (src/, Vite) — sama seperti ecosystem/scripts/build.mjs.
+# Hasil (dist apa adanya) disimpan ke cabang hasil-simka/<sha sumber> agar bisa diunggah ke Cloudflare tanpa build lokal.
+name: bangun-simka
+on:
+  push:
+    branches: [bangun-simka]
+permissions:
+  contents: write
+jobs:
+  bangun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: 'npm' }
+      - run: npm ci --no-audit --no-fund
+      - name: build PUTRA & PUTRI
+        run: |
+          set -e
+          rm -rf hasil && mkdir -p hasil
+          VITE_KEPESANTRENAN_PORTAL=true VITE_APP_ENVIRONMENT=PUTRA npm run build
+          cp -r dist hasil/simka
+          VITE_KEPESANTRENAN_PORTAL=true VITE_APP_ENVIRONMENT=PUTRI npm run build
+          cp -r dist hasil/simka-putri
+          (cd hasil && find . -type f | sort > daftar.txt)
+          npx tsc --noEmit > hasil/tsc.log 2>&1 || echo "tsc: ada catatan (lihat tsc.log)"
+      - name: simpan ke cabang hasil-simka
+        run: |
+          SRC=$(git rev-parse HEAD)
+          cd hasil && git init -q && git checkout -q -b hasil-simka
+          echo "$SRC" > SUMBER
+          git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "SIMKA dari $SRC"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:hasil-simka
