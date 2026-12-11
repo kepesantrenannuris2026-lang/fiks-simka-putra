@@ -1,0 +1,106 @@
+apps/mutabaah/app/layout.tsx(1,41): error TS2307: Cannot find module 'next' or its corresponding type declarations.
+apps/mutabaah/app/layout.tsx(2,42): error TS2307: Cannot find module 'next/font/google' or its corresponding type declarations.
+apps/mutabaah/app/layout.tsx(4,23): error TS2307: Cannot find module '@/lib/base' or its corresponding type declarations.
+apps/mutabaah/app/page.tsx(1,17): error TS2307: Cannot find module '@/components/App' or its corresponding type declarations.
+apps/mutabaah/components/App.tsx(4,32): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/App.tsx(6,55): error TS2307: Cannot find module '@/lib/base' or its corresponding type declarations.
+apps/mutabaah/components/App.tsx(7,45): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/HafalanDialogs.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/HafalanDialogs.tsx(4,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/HafalanDialogs.tsx(5,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/InstallApp.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/InstallApp.tsx(5,23): error TS2307: Cannot find module '@/lib/base' or its corresponding type declarations.
+apps/mutabaah/components/KelolaSantri.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/KelolaSantri.tsx(5,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/Login.tsx(5,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/LogoMotion.tsx(4,23): error TS2307: Cannot find module '@/lib/base' or its corresponding type declarations.
+apps/mutabaah/components/NotifBell.tsx(5,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/PekanCarousel.tsx(4,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/PerkembanganTajwid.tsx(4,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/TajwidDialog.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/TajwidDialog.tsx(5,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/TajwidDialog.tsx(6,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/TajwidDialog.tsx(7,52): error TS2307: Cannot find module '@/lib/target' or its corresponding type declarations.
+apps/mutabaah/components/panels/Akun.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Akun.tsx(5,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Arbain.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Arbain.tsx(6,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Arbain.tsx(7,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Arbain.tsx(8,24): error TS2307: Cannot find module '@/lib/arbain' or its corresponding type declarations.
+apps/mutabaah/components/panels/Beranda.tsx(5,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Beranda.tsx(7,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Beranda.tsx(8,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/HalaqahMusyrif.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/HalaqahMusyrif.tsx(5,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/HalaqahMusyrif.tsx(6,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/HalaqahMusyrif.tsx(8,27): error TS2307: Cannot find module '@/lib/target' or its corresponding type declarations.
+apps/mutabaah/components/panels/Kelola.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Kelola.tsx(5,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Kelola.tsx(6,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Monitor.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Monitor.tsx(4,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Monitor.tsx(5,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/RaporSemester.tsx(6,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/RaporSemester.tsx(8,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/RaporSemester.tsx(9,20): error TS2307: Cannot find module '@/lib/target' or its corresponding type declarations.
+apps/mutabaah/components/panels/RaporSemester.tsx(19,26): error TS2307: Cannot find module '@/lib/raporPdf' or its corresponding type declarations.
+apps/mutabaah/components/panels/Raport.tsx(2,23): error TS2307: Cannot find module '@/lib/base' or its corresponding type declarations.
+apps/mutabaah/components/panels/Raport.tsx(4,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Raport.tsx(6,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Raport.tsx(7,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Rekap.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Rekap.tsx(5,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Rekap.tsx(6,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Santri.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Santri.tsx(6,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Santri.tsx(7,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Sertifikasi.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Sertifikasi.tsx(6,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Sertifikasi.tsx(7,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Setor.tsx(4,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Setor.tsx(6,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Setor.tsx(7,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Setor.tsx(10,55): error TS2307: Cannot find module '@/lib/target' or its corresponding type declarations.
+apps/mutabaah/components/panels/Ujian.tsx(3,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/Ujian.tsx(6,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/Ujian.tsx(7,20): error TS2307: Cannot find module '@/lib/fmt' or its corresponding type declarations.
+apps/mutabaah/components/panels/Ujian.tsx(8,141): error TS2307: Cannot find module '@/lib/target' or its corresponding type declarations.
+apps/mutabaah/components/panels/UjianSemester.tsx(7,23): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+apps/mutabaah/components/panels/UjianSemester.tsx(9,21): error TS2307: Cannot find module '@/lib/api' or its corresponding type declarations.
+apps/mutabaah/components/panels/UjianSemester.tsx(10,20): error TS2307: Cannot find module '@/lib/target' or its corresponding type declarations.
+apps/mutabaah/components/ui.tsx(3,20): error TS2307: Cannot find module '@radix-ui/react-dialog' or its corresponding type declarations.
+apps/mutabaah/components/ui.tsx(4,22): error TS2307: Cannot find module '@radix-ui/react-slot' or its corresponding type declarations.
+apps/mutabaah/components/ui.tsx(5,40): error TS2307: Cannot find module 'class-variance-authority' or its corresponding type declarations.
+apps/mutabaah/components/ui.tsx(7,25): error TS2307: Cannot find module 'tailwind-merge' or its corresponding type declarations.
+apps/mutabaah/edge/index.ts(28,1): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-bundled.ts(5,16): error TS2307: Cannot find module 'npm:pg@8.13.1' or its corresponding type declarations.
+apps/mutabaah/edge/loader-bundled.ts(6,30): error TS2307: Cannot find module '__KODE_URL__' or its corresponding type declarations.
+apps/mutabaah/edge/loader-bundled.ts(9,16): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-bundled.ts(93,1): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-embed.ts(2,16): error TS2307: Cannot find module 'npm:pg@8.13.1' or its corresponding type declarations.
+apps/mutabaah/edge/loader-embed.ts(5,16): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-embed.ts(84,1): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-gz.ts(5,16): error TS2307: Cannot find module 'npm:pg@8.13.1' or its corresponding type declarations.
+apps/mutabaah/edge/loader-gz.ts(6,21): error TS2307: Cannot find module '__KODE_URL__' or its corresponding type declarations.
+apps/mutabaah/edge/loader-gz.ts(9,16): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-gz.ts(90,1): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-remote.ts(2,16): error TS2307: Cannot find module 'npm:pg@8.13.1' or its corresponding type declarations.
+apps/mutabaah/edge/loader-remote.ts(5,16): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader-remote.ts(101,1): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader.ts(2,16): error TS2307: Cannot find module 'npm:pg@8.13.1' or its corresponding type declarations.
+apps/mutabaah/edge/loader.ts(5,16): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/edge/loader.ts(94,1): error TS2304: Cannot find name 'Deno'.
+apps/mutabaah/lib/core.ts(2127,111): error TS2353: Object literal may only specify known properties, and 'ziyadah_setoran' does not exist in type '{ ziyadah: number; hadir: number; pertemuan: number; setoran: number; }'.
+apps/mutabaah/lib/core.ts(2128,105): error TS2353: Object literal may only specify known properties, and 'ziyadah_setoran' does not exist in type '{ ziyadah: number; hadir: number; pertemuan: number; setoran: number; }'.
+apps/mutabaah/lib/db.ts(1,22): error TS2307: Cannot find module 'pg' or its corresponding type declarations.
+ecosystem/demo/api-loader.ts(5,16): error TS2307: Cannot find module 'npm:pg@8.13.1' or its corresponding type declarations.
+ecosystem/demo/api-loader.ts(6,21): error TS2307: Cannot find module 'https://raw.githubusercontent.com/kepesantrenannuris2026-lang/fiks-simka-putra/3dbca080a73216b6e04d8d05003e824b80824a83/apps/mutabaah/edge/dist/api-202612041745.gz.js' or its corresponding type declarations.
+ecosystem/demo/api-loader.ts(9,16): error TS2304: Cannot find name 'Deno'.
+ecosystem/demo/api-loader.ts(90,1): error TS2304: Cannot find name 'Deno'.
+ecosystem/ikuti-bacaan/server/index.ts(8,16): error TS2307: Cannot find module 'npm:pg@8.13.1' or its corresponding type declarations.
+ecosystem/ikuti-bacaan/server/index.ts(18,24): error TS2304: Cannot find name 'Deno'.
+ecosystem/ikuti-bacaan/server/index.ts(55,3): error TS2304: Cannot find name 'Deno'.
+ecosystem/ikuti-bacaan/server/stub-pratinjau.ts(2,23): error TS2307: Cannot find module 'https://raw.githubusercontent.com/kepesantrenannuris2026-lang/fiks-simka-putra/__SHA__/ecosystem/ikuti-bacaan/server/index.ts' or its corresponding type declarations.
+ecosystem/ikuti-bacaan/server/stub-produksi.ts(2,23): error TS2307: Cannot find module 'https://raw.githubusercontent.com/kepesantrenannuris2026-lang/fiks-simka-putra/__SHA__/ecosystem/ikuti-bacaan/server/index.ts' or its corresponding type declarations.
+ecosystem/ikuti-bacaan/vendor/tilawa-core-src/runtime/web.ts(2,22): error TS2307: Cannot find module 'onnxruntime-web/all' or its corresponding type declarations.
+ecosystem/ikuti-bacaan/vendor/tilawa-core-src/web.ts(2,22): error TS2307: Cannot find module 'onnxruntime-web/all' or its corresponding type declarations.
