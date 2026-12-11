@@ -94,7 +94,7 @@ export const FormPembinaanModal: React.FC<FormPembinaanModalProps> = ({ isOpen, 
   return (
     <div role="dialog" aria-modal="true" aria-label="Dokumen Mutaba'ah Pembinaan Santri"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative w-full max-w-5xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[96vh] my-auto">
+      <div className="form-pembinaan-kartu relative w-full max-w-5xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[96vh] my-auto">
         {/* Bilah atas */}
         <div className="flex flex-wrap items-center justify-between px-3 sm:px-6 py-3 bg-slate-800/90 border-b border-slate-700 gap-2 no-print">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -102,8 +102,8 @@ export const FormPembinaanModal: React.FC<FormPembinaanModalProps> = ({ isOpen, 
               <FileCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">Mutaba'ah Pembinaan Santri</h3>
-              <p className="text-xs text-slate-400 leading-snug">{santri.nama} · {header.levelName} · kertas F4</p>
+              <h3 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">Mutaba'ah Pembinaan Santri</h3>
+              <p className="text-xs text-slate-400 leading-snug truncate">{santri.nama} · {header.levelName} · kertas F4</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ export const FormPembinaanModal: React.FC<FormPembinaanModalProps> = ({ isOpen, 
                     </tr>
                   ))}
                   <tr className="font-bold" style={{ background: '#f1f5f9', height: 27 }}>
-                    <td colSpan={2} className={`${sel} text-right px-2`}>Jumlah hari terlaksana:</td>
+                    <td colSpan={2} className={`${sel} text-right px-1.5 whitespace-nowrap`} style={{ fontSize: 11 }}>Jumlah terlaksana:</td>
                     <td colSpan={codes.length + kosong + 2} className={`${sel} px-2`}>.......... hari&nbsp;&nbsp;&nbsp;(Target: {header.durasiHari} hari)</td>
                   </tr>
                 </tbody>

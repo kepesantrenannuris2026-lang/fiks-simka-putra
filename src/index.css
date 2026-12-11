@@ -134,6 +134,7 @@
   }
 
   /* Mutaba'ah Pembinaan: halaman F4 asli (215 × 330 mm); skala pratinjau layar dibatalkan saat dicetak (12 Des 2026). */
+  [role="dialog"] > div.form-pembinaan-kartu { display: block !important; max-height: none !important; overflow: visible !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; max-width: none !important; }
   .form-pembinaan-wadah { padding: 0 !important; overflow: visible !important; background: #fff !important; }
   .form-pembinaan-skala { width: auto !important; height: auto !important; }
   .form-pembinaan-a4-page {
