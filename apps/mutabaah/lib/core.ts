@@ -2075,14 +2075,19 @@ async function susunRapor(list: any[], periode: any) {
   const akhir = akhirBulan(periode.sampai), kini = U.nowWib().ym;
   const [haf, prog] = [await totalHafalanMap(list), await semesterProgress(list, periode)];
   const uj: Record<string, any> = {}, pn: Record<string, any> = {}, sup: Record<string, any> = {}, abs: Record<string, any> = {}, zSesudah: Record<string, number> = {};
-  const surat: Record<string, Record<number, number[]>> = {}, sert: Record<string, Record<number, Record<number, number>>> = {}, mur: Record<string, any> = {};
+  const surat: Record<string, Record<number, number[]>> = {}, sert: Record<string, Record<number, Record<number, number>>> = {}, mur: Record<string, any> = {}, tsn: Record<string, any> = {};
   (await q("SELECT * FROM ujian_semester WHERE tahun_ajaran=$1 AND semester=$2 AND santri_id = ANY($3)", [periode.tahun_ajaran, periode.semester, ids])).forEach((r: any) => (uj[r.santri_id] = r));
   (await q("SELECT DISTINCT ON (santri_id) santri_id, makhraj, tajwid, ket_makhraj, ket_tajwid FROM penilaian_tajwid WHERE santri_id = ANY($1) AND ym >= $2 AND ym <= $3 ORDER BY santri_id, ym DESC", [ids, periode.dari, periode.sampai])).forEach((r: any) => (pn[r.santri_id] = r));
   (await q("SELECT santri_id, data FROM rapor_semester WHERE tahun_ajaran=$1 AND semester=$2 AND santri_id = ANY($3)", [periode.tahun_ajaran, periode.semester, ids])).forEach((r: any) => (sup[r.santri_id] = r.data || {}));
   // Ketidakhadiran, murajaah (rerata nilai & total baris) dalam satu kueri ringkas.
   (await q(`SELECT santri_id, sum(sakit)::int s, sum(izin)::int i, sum(alfa)::int a, sum(murajaah_baris)::int mb,
-      avg(nilai_murajaah)::float mr, count(nilai_murajaah)::int mn FROM setoran WHERE ym >= $1 AND ym <= $2 AND santri_id = ANY($3) GROUP BY santri_id`, [periode.dari, periode.sampai, ids]))
-    .forEach((r: any) => { abs[r.santri_id] = r; mur[r.santri_id] = { baris: r.mb || 0, rata: r.mr == null ? null : Math.round(r.mr * 10) / 10, n: r.mn || 0 }; });
+      avg(nilai_murajaah)::float mr, count(nilai_murajaah)::int mn, avg(nilai_tahsin)::float tr, count(nilai_tahsin)::int tn
+      FROM setoran WHERE ym >= $1 AND ym <= $2 AND santri_id = ANY($3) GROUP BY santri_id`, [periode.dari, periode.sampai, ids]))
+    .forEach((r: any) => {
+      abs[r.santri_id] = r; mur[r.santri_id] = { baris: r.mb || 0, rata: r.mr == null ? null : Math.round(r.mr * 10) / 10, n: r.mn || 0 };
+      // Rerata nilai tahsin setoran pekanan (hasil rekap setoran harian bila diisi per hari) dalam semester ini.
+      tsn[r.santri_id] = { rata: r.tr == null ? null : Math.round(r.tr * 10) / 10, n: r.tn || 0 };
+    });
   // Sertifikasi yang lulus dalam semester ini ikut dihitung sebagai murajaah (¼ juz = 5 halaman per bagian).
   const sertSem: Record<string, { bagian: number; hal: number }> = {};
   (await q(`SELECT santri_id, count(*)::int b, sum(coalesce(halaman_minimal, 5))::int h FROM (
@@ -2214,8 +2219,13 @@ async function susunRapor(list: any[], periode: any) {
       riwayat.push({ judul: "Sertifikasi", isi: `${bagian} bagian (¼ juz) pada juz ${juzSert.join(", ")}${semua.length ? `; rerata ${Math.round(semua.reduce((a, b) => a + b, 0) / semua.length)}` : ""}` });
     }
 
+    // Santri yang ujian tahfidz (hafalan) tidak lagi ujian Iqro'/Tahsin (11 Des 2026): bila belum ada isian/ujian tahsin,
+    // kotak Tahsin/Iqro' memakai rerata nilai tahsin harian/pekanan semester ini (skala predikat sama dengan murajaah).
+    const tr = tsn[s.id] || { rata: null, n: 0 };
+    const tahsinRerata = iqroLulus == null && tr.rata != null && tr.n > 0;
     const tahsin = { lulus: iqroLulus, wajib: !!tgt.iqro || tahsinAktif, aktif: tahsinAktif, bawaan: tahsinBawaan, centang: d.tahsin_aktif === true, tuntas: iqroTuntas, total: T.IQRO_TOPIK.length, persen: tahsinPct,
-      materi: d.tahsin_materi || "", sumber: d.iqro_lulus != null ? "isian" : tahsinUjian != null ? "ujian" : "" };
+      materi: d.tahsin_materi || "", sumber: d.iqro_lulus != null ? "isian" : tahsinUjian != null ? "ujian" : tahsinRerata ? "rerata" : "",
+      rata: tr.rata, n: tr.n, predikat: T.predikatMurajaah(tr.rata), rata_teks: tr.rata == null ? "" : angkaId(tr.rata) };
     const catatanAuto = T.narasiCatatan(pred, gender, { ziyadah_hal: Math.round((p.ziyadah / 15) * 10) / 10, target_juz: tgt.semester, murajaah_rata: m.rata, murajaah_n: m.n, ujian: nilaiUjian });
     const ab = abs[s.id] || { s: 0, i: 0, a: 0 }, abM = d.absen || {}, pilih = (x: any, y: any) => (x == null || x === "" ? y : x);
 
@@ -2249,7 +2259,7 @@ async function antreRaporSheet(r: any, u: User) {
     murajaah: a.murajaah?.predikat || "", ket_murajaah: a.murajaah?.keterangan || "", murajaah_rata: r.murajaah.rata ?? "", murajaah_hal: r.rekap.murajaah,
     ziyadah_hal: r.rekap.ziyadah, total_juz: r.rekap.total, target_semester_juz: r.rekap.target_semester, capaian_target: r.rekap.capaian,
     nilai_ujian: r.ujian.nilai ?? "", status_ujian: r.ujian.nilai == null ? "Belum ada nilai" : r.ujian.lulus ? "Lulus KKM" : "Belum KKM",
-    status_tahsin: r.tahsin.lulus == null ? "" : r.tahsin.lulus ? "Lulus" : "Belum lulus", jalur: r.jalur_label || "",
+    status_tahsin: r.tahsin.lulus == null ? (r.tahsin.sumber === "rerata" ? `Rerata ${r.tahsin.rata_teks} (${r.tahsin.predikat})` : "") : r.tahsin.lulus ? "Lulus" : "Belum lulus", jalur: r.jalur_label || "",
     sakit: r.absen.sakit, izin: r.absen.izin, alpa: r.absen.alpa, kamar: r.identitas.kamar, catatan: r.catatan,
     diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString(),
   };

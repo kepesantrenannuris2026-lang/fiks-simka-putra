@@ -132,7 +132,7 @@ function halaman(d: JsPDF, r: any, lg: string | null, rapat = 0) {
   const u = r.ujian, th = r.tahsin, ab = r.absen;
   const ev = [
     { j: "UJIAN SEMESTER", v: u.nilai == null ? "Belum ada nilai" : `Nilai ${angka(u.nilai)}`, s: u.nilai == null ? (u.draft ? "Ujian sedang berjalan" : "Kelulusan belum ditentukan") : u.lulus ? `Lulus KKM ${u.kkm}` : `Belum mencapai KKM ${u.kkm}`, warna: u.lulus === false ? ROSE : PINE },
-    { j: "TAHSIN / IQRO'", v: th.lulus === true ? "Lulus" : th.lulus === false ? "Belum lulus" : "Belum ada hasil", s: th.materi ? `Materi: ${th.materi}` : th.sumber === "ujian" ? "Dari ujian tahsin semester" : th.wajib ? "Syarat target semester ini" : "Status kelulusan tahsin", warna: th.lulus === false ? ROSE : PINE },
+    { j: "TAHSIN / IQRO'", v: th.lulus === true ? "Lulus" : th.lulus === false ? "Belum lulus" : th.sumber === "rerata" ? `Rerata ${th.rata_teks} (${th.predikat})` : "Belum ada hasil", s: th.materi ? `Materi: ${th.materi}` : th.sumber === "ujian" ? "Dari ujian tahsin semester" : th.sumber === "rerata" ? `Rerata tahsin harian/pekanan · ${th.n} penilaian` : th.wajib ? "Syarat target semester ini" : "Status kelulusan tahsin", warna: th.lulus === false ? ROSE : PINE },
     { j: "KETIDAKHADIRAN", v: `S: ${ab.sakit}   I: ${ab.izin}   A: ${ab.alpa}`, s: "Sakit · Izin · Alpa", warna: PINE },
   ];
   const wE = LEBAR / 3, hE = 13;
