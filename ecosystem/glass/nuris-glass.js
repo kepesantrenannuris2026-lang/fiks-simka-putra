@@ -15,15 +15,18 @@
   if (location.pathname.startsWith('/mutabaah') && typeof window.fetch === 'function' && !window.__nspFetch) {
     window.__nspFetch = true;
     const peta = (window.__nspTahsin = window.__nspTahsin || {});
+    // Teks Tahsin yang diisi musyrif tetapi belum disimpan: santri_id → kunci periode (JSON args getSetoranFormData).
+    // Muat ulang data periode yang sama (mis. refetch otomatis saat layar aktif lagi) tidak boleh menimpanya (12 Des 2026).
+    const ubah = (window.__nspTahsinUbah = window.__nspTahsinUbah || {});
     const asli = window.fetch.bind(window);
     window.__nspFetchAsli = asli;
     window.fetch = async (input, init) => {
-      let fn = '';
+      let fn = '', kunci = '', disimpan = [];
       try {
         const url = typeof input === 'string' ? input : input?.url || '';
         if (/supabase\.co\/functions\/v1\//.test(url) && init && typeof init.body === 'string' && init.body.startsWith('{"fn":"')) {
           const b = JSON.parse(init.body); fn = b.fn;
-          if (fn === 'getSetoranFormData') window.__nspSetorArgs = b.args || [];
+          if (fn === 'getSetoranFormData') { window.__nspSetorArgs = b.args || []; kunci = JSON.stringify(b.args || []); }
           // Nilai hadis Arbain yang dipilih lewat nuris-shell untuk hadis yang baru ditandai (lihat nilaiHadis di nuris-shell).
           if (fn === 'saveArbain' && Array.isArray(b.args?.[1]) && window.__nhNilai?.[b.args[0]]) {
             const m = window.__nhNilai[b.args[0]];
@@ -32,12 +35,22 @@
           }
           if (fn === 'saveSetoranBatch' && Array.isArray(b.args?.[1])) {
             b.args[1] = b.args[1].map((it) => (it && it.santri_id in peta ? { ...it, tahsin_teks: peta[it.santri_id] } : it));
+            disimpan = b.args[1].map((it) => it?.santri_id).filter((id) => id && id in ubah);
             init = { ...init, body: JSON.stringify(b) };
           }
         }
       } catch {}
       const res = await asli(input, init);
-      if (fn === 'getSetoranFormData') res.clone().json().then((j) => { (j?.data?.rows || []).forEach((r) => { if (r && r.santri_id && 'tahsin_teks' in r) peta[r.santri_id] = r.tahsin_teks || ''; }); window.dispatchEvent(new Event('nsp-tahsin')); }).catch(() => {});
+      if (fn === 'getSetoranFormData') res.clone().json().then((j) => {
+        (j?.data?.rows || []).forEach((r) => {
+          if (!r || !r.santri_id || !('tahsin_teks' in r)) return;
+          // Periode sama (atau isian dibuat sebelum periode diketahui): pertahankan; periode lain: isian lama dibuang.
+          if (r.santri_id in ubah) { if (ubah[r.santri_id] === kunci || ubah[r.santri_id] === '[]') { ubah[r.santri_id] = kunci; return; } delete ubah[r.santri_id]; }
+          peta[r.santri_id] = r.tahsin_teks || '';
+        });
+        window.dispatchEvent(new Event('nsp-tahsin'));
+      }).catch(() => {});
+      if (fn === 'saveSetoranBatch' && disimpan.length) res.clone().json().then((j) => { if (j && j.ok !== false && !j.error) disimpan.forEach((id) => delete ubah[id]); }).catch(() => {});
       return res;
     };
   }

@@ -856,7 +856,11 @@
     const h = stepper(kartu, mode, 'halaman'), b = stepper(kartu, mode, 'baris');
     if (h) setInput(h, String(hal)); if (b) setInput(b, String(baris));
     kartu.dataset['nsp' + mode] = teks;
-    if (mode === 't') { const r = rowKartu(kartu); if (r?.santri_id) tahsinTeks[r.santri_id] = teks; return; }
+    if (mode === 't') {
+      const r = rowKartu(kartu);
+      if (r?.santri_id) { tahsinTeks[r.santri_id] = teks; (window.__nspTahsinUbah = window.__nspTahsinUbah || {})[r.santri_id] = JSON.stringify(window.__nspSetorArgs || []); }
+      return;
+    }
     const tulisTeks = () => { const inp = teksInput(kartu, mode); if (inp) { setInput(inp, teks); return true; } return false; };
     if (!tulisTeks()) {
       bukaBagian(kartu);
