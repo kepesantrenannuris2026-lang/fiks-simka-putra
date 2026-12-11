@@ -261,7 +261,7 @@ export const AktivitasPemberitahuanPanel: React.FC<AktivitasPemberitahuanPanelPr
                     </h4>
 
                     {/* Detail Description */}
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-2 leading-snug">
+                    <p className="nama-pel text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
                       {act.desc}
                     </p>
 
@@ -340,9 +340,9 @@ export const AktivitasPemberitahuanPanel: React.FC<AktivitasPemberitahuanPanelPr
                   {hideTarget.santriNama} ({hideTarget.santriKelas})
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400 font-medium">Kasus/Tindakan:</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-400 font-medium shrink-0">Kasus/Tindakan:</span>
+                <span className="nama-pel font-semibold text-slate-800 dark:text-slate-200 text-right max-w-[240px]">
                   {hideTarget.caseType}
                 </span>
               </div>
@@ -410,9 +410,9 @@ export const AktivitasPemberitahuanPanel: React.FC<AktivitasPemberitahuanPanelPr
                   {completeTarget.santriNama} ({completeTarget.santriKelas})
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400 font-medium">Jenis Kasus:</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-400 font-medium shrink-0">Jenis Kasus:</span>
+                <span className="nama-pel font-semibold text-slate-800 dark:text-slate-200 text-right max-w-[240px]">
                   {completeTarget.caseType}
                 </span>
               </div>

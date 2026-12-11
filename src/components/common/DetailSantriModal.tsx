@@ -113,12 +113,12 @@ export const DetailSantriModal: React.FC = () => {
                         <td className="py-2 px-2.5 sm:px-3 whitespace-nowrap text-slate-500 dark:text-slate-400 font-mono text-[10px]">
                           {log.tanggal}
                         </td>
-                        <td className="py-2 px-2.5 sm:px-3 font-semibold text-slate-900 dark:text-white max-w-[160px] sm:max-w-xs">
-                          <div className="truncate leading-tight">{log.jenisPelanggaranNama}</div>
+                        <td className="py-2 px-2.5 sm:px-3 font-semibold text-slate-900 dark:text-white min-w-[180px] max-w-[260px] sm:max-w-xs align-top">
+                          <div className="nama-pel leading-snug">{log.jenisPelanggaranNama}</div>
                           {log.catatan && (
-                            <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 font-normal mt-0.5 flex items-center gap-1 truncate">
-                              <FileText className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                              <span className="truncate">{log.catatan}</span>
+                            <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 font-normal mt-0.5 flex items-start gap-1">
+                              <FileText className="w-2.5 h-2.5 text-slate-400 shrink-0 mt-px" />
+                              <span className="nama-pel">{log.catatan}</span>
                             </div>
                           )}
                         </td>
@@ -131,7 +131,7 @@ export const DetailSantriModal: React.FC = () => {
                         <td className="py-2 px-2 sm:px-3 text-slate-700 dark:text-slate-300 text-[10px] max-w-[100px] truncate" title={log.pencatat || 'Petugas'}>
                           <span className="truncate">{log.pencatat || 'Petugas'}</span>
                         </td>
-                        <td className="py-2 px-2.5 sm:px-3 text-slate-600 dark:text-slate-300 text-[10px] max-w-[120px] truncate" title={log.hukuman || '-'}>
+                        <td className="nama-pel py-2 px-2.5 sm:px-3 text-slate-600 dark:text-slate-300 text-[10px] min-w-[120px] max-w-[180px] leading-snug" title={log.hukuman || '-'}>
                           {log.hukuman || '-'}
                         </td>
                         <td className="py-2 px-2.5 sm:px-3 text-center whitespace-nowrap">

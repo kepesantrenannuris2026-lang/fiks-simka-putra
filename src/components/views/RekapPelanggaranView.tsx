@@ -105,7 +105,7 @@ export const RekapPelanggaranView: React.FC = () => {
   const [completingLog, setCompletingLog] = useState<RiwayatPelanggaran | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
 
-  const handleDownloadMutabaah = (log: RiwayatPelanggaran) => {
+  const handleDownloadMutabaah = async (log: RiwayatPelanggaran) => {
     // 1. Resolve santri strictly by ID first, then fallback to name + unit matching
     const santri = allSantriList.find((s) => s.id === log.santriId) ||
       allSantriList.find(
@@ -203,7 +203,7 @@ export const RekapPelanggaranView: React.FC = () => {
       });
 
       // Murni operasi READ-ONLY: hanya menghasilkan file PDF untuk diunduh pengguna
-      exportMutabaahPembinaanPDF(formData);
+      await exportMutabaahPembinaanPDF(formData);
 
       showToast(
         'Mutaba\'ah Pembinaan Diunduh',
@@ -533,9 +533,9 @@ export const RekapPelanggaranView: React.FC = () => {
 
                       <td
                         onClick={() => santri && setSelectedSantriForDetail(santri)}
-                        className={`py-2 px-3 max-w-[170px] ${santri ? 'cursor-pointer' : ''}`}
+                        className={`py-2 px-3 min-w-[140px] max-w-[200px] ${santri ? 'cursor-pointer' : ''}`}
                       >
-                        <div className="font-bold text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" title={displaySantriNama}>
+                        <div className="nama-pel font-bold text-slate-900 dark:text-white leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" title={displaySantriNama}>
                           {displaySantriNama}
                         </div>
                       </td>
@@ -547,14 +547,14 @@ export const RekapPelanggaranView: React.FC = () => {
                         </span>
                       </td>
 
-                      <td className="py-2 px-3 max-w-[200px]">
-                        <div className="font-semibold text-slate-900 dark:text-white truncate text-xs leading-snug" title={displayJenis}>
+                      <td className="py-2 px-3 min-w-[220px] max-w-[320px] align-top">
+                        <div className="nama-pel font-semibold text-slate-900 dark:text-white text-xs leading-snug" title={displayJenis}>
                           {displayJenis}
                         </div>
                         {log.catatan && (
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1 truncate" title={log.catatan}>
-                            <FileText className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="truncate">{log.catatan}</span>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-start gap-1" title={log.catatan}>
+                            <FileText className="w-3 h-3 text-slate-400 shrink-0 mt-px" />
+                            <span className="nama-pel">{log.catatan}</span>
                           </div>
                         )}
                       </td>
@@ -581,7 +581,7 @@ export const RekapPelanggaranView: React.FC = () => {
                         </div>
                       </td>
 
-                      <td className="py-2 px-3 max-w-[160px] text-slate-600 dark:text-slate-300 text-[11px] truncate" title={displayHukuman}>
+                      <td className="nama-pel py-2 px-3 min-w-[150px] max-w-[220px] text-slate-600 dark:text-slate-300 text-[11px] leading-snug" title={displayHukuman}>
                         {displayHukuman}
                       </td>
 
@@ -800,9 +800,9 @@ export const RekapPelanggaranView: React.FC = () => {
                   {completingLog.santriNama} ({completingLog.santriKelas || completingLog.santriUnit})
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400 font-medium">Jenis Kasus:</span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[220px]">
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-400 font-medium shrink-0">Jenis Kasus:</span>
+                <span className="nama-pel font-semibold text-slate-800 dark:text-slate-200 text-right max-w-[240px]">
                   {completingLog.jenisPelanggaranNama}
                 </span>
               </div>

@@ -1,493 +1,229 @@
-import {campus,campusName} from './ekosistem';
+import { campus, campusName } from './ekosistem';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { PembinaanFormData } from './pembinaanHelper';
 import { getAdaptiveWrappedText, fitSingleLineFontSize } from './pdfAdaptiveHelpers';
 
 /**
- * Generate and download pure vector, publication-grade A4 Portrait PDF for MUTABA'AH PEMBINAAN SANTRI
- * Adheres strictly to adaptive layout principles:
- * - Dynamic font scaling and multi-line wrapping
- * - Exact height calculations to prevent collisions
- * - Independent 4-column signature grid with generous physical signing area
- * - Zero overlap, zero clipping, zero unhandled overflow
+ * PDF vektor MUTABA'AH PEMBINAAN SANTRI — kertas F4 (215 × 330 mm), satu halaman (revisi 12 Des 2026):
+ * - Kop: lambang pesantren di kiri, judul & lembaga di tengah, garis ganda.
+ * - Identitas 2 kolom yang membungkus (tidak terpotong), tabel butir pembinaan & tabel mutaba'ah harian
+ *   yang tinggi barisnya mengisi sisa halaman.
+ * - Tanda tangan 4 kolom sejajar: jabatan pada satu garis, ruang tanda tangan sama tinggi, nama bergaris bawah sejajar.
+ * - Keterangan kertas F4 di kaki halaman & nama berkas.
  */
-export function exportMutabaahPembinaanPDF(data: PembinaanFormData): void {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-    compress: true
-  });
+export const F4_MM = { w: 215, h: 330 } as const;
+const LOGO_PATH = 'assets/logo-nuris-kotak.png';
+
+let logoCache: Promise<string | null> | null = null;
+/** Lambang pesantren (PNG) sebagai data URL; null bila gagal dimuat (PDF tetap dibuat tanpa logo). */
+export function muatLogoPesantren(): Promise<string | null> {
+  if (!logoCache) {
+    const base = (import.meta as any).env?.BASE_URL || '/';
+    logoCache = fetch(base + LOGO_PATH)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('logo'))))
+      .then((b) => new Promise<string>((ok, gagal) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = gagal; fr.readAsDataURL(b); }))
+      .catch(() => { logoCache = null; return null; });
+  }
+  return logoCache;
+}
+
+export async function exportMutabaahPembinaanPDF(data: PembinaanFormData): Promise<void> {
+  const logo = await muatLogoPesantren();
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [F4_MM.w, F4_MM.h], compress: true });
 
   const { header, santri, pelanggaran, pembinaan, mutabaahRows, officers } = data;
   const codes = pembinaan.itemsWithCode;
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const mx = 15;
+  const cw = W - mx * 2; // 185 mm
+  const tinta: [number, number, number] = [15, 23, 42];
+  let y = 12;
 
-  const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
-  const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
-  const marginX = 14;
-  const contentWidth = pageWidth - marginX * 2; // 182mm
-
-  let currentY = 13;
-
-  // ============================================================
-  // 1. KOP SURAT & DOKUMEN RESMI (Bersih, Formal, Tanpa Garis Tebal Berlebih)
-  // ============================================================
-  // Judul Dokumen Utama
+  // ── 1. KOP ───────────────────────────────────────────────
+  const logoSize = 21;
+  if (logo) { try { doc.addImage(logo, 'PNG', mx, y - 1, logoSize, logoSize, undefined, 'FAST'); } catch { /* tanpa logo */ } }
+  const tengah = W / 2 + (logo ? logoSize / 4 : 0);
+  doc.setTextColor(...tinta);
   doc.setFont('times', 'bold');
-  doc.setFontSize(15);
-  doc.setTextColor(15, 23, 42); // Slate 900
-  doc.text(header.title, pageWidth / 2, currentY, { align: 'center' });
-  currentY += 4.8;
-
-  // Subjudul Lembaga
-  doc.setFontSize(11);
-  doc.setTextColor(4, 120, 87); // Emerald 700
-  doc.text(header.institution.toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
-  currentY += 3.8;
-
-  // SIMKA.ID Pro V1 Tagline
+  doc.setFontSize(fitSingleLineFontSize(doc, header.title, cw - logoSize * 2 - 6, 17, 13, 'times', 'bold'));
+  doc.text(header.title, tengah, y + 5, { align: 'center' });
+  doc.setFontSize(12.5);
+  doc.setTextColor(4, 120, 87);
+  doc.text(header.institution.toUpperCase(), tengah, y + 11, { align: 'center' });
   doc.setFont('times', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`SIMKA.ID ${campus} — Sistem Monitoring Karakter & Akhlak Santri ${campusName}`, pageWidth / 2, currentY, { align: 'center' });
-  currentY += 3.2;
+  doc.setFontSize(8.8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`SIMKA.ID ${campus} — Sistem Monitoring Karakter & Akhlak Santri ${campusName}`, tengah, y + 16, { align: 'center' });
+  y += logoSize + 1.5;
+  doc.setDrawColor(...tinta);
+  doc.setLineWidth(0.7); doc.line(mx, y, W - mx, y);
+  doc.setLineWidth(0.2); doc.line(mx, y + 0.9, W - mx, y + 0.9);
+  y += 4;
 
-  // Garis Pembatas Kop Surat Resmi (Double Line)
-  doc.setDrawColor(30, 41, 59);
-  doc.setLineWidth(0.55);
-  doc.line(marginX, currentY, pageWidth - marginX, currentY);
-  doc.setLineWidth(0.18);
-  doc.line(marginX, currentY + 0.7, pageWidth - marginX, currentY + 0.7);
-  currentY += 3.5;
-
-  // ============================================================
-  // 2. LEVEL & DURASI BAR (Adaptif dalam Satu Baris)
-  // ============================================================
-  const levelBarHeight = 6.5;
-  doc.setFillColor(241, 245, 249); // Slate 100
+  // ── 2. LEVEL · POIN · DURASI (tiga bagian sama lebar) ────
+  const barH = 7.5;
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.2);
+  doc.rect(mx, y, cw, barH, 'FD');
+  const seg = cw / 3;
+  const isiBar = [
+    `LEVEL: ${header.levelName}`,
+    `POIN: ${header.rangePoin} (${pelanggaran.poin} Poin)`,
+    `DURASI: ${header.durasiText}`
+  ];
+  doc.setFont('times', 'bold');
+  const fsBar = Math.min(...isiBar.map((t) => fitSingleLineFontSize(doc, t, seg - 4, 9.5, 7, 'times', 'bold')));
+  doc.setFontSize(fsBar);
+  doc.setTextColor(...tinta);
+  isiBar.forEach((t, i) => doc.text(t, mx + seg * i + seg / 2, y + barH / 2 + fsBar * 0.12, { align: 'center' }));
   doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(marginX, currentY, contentWidth, levelBarHeight, 1, 1, 'FD');
+  doc.line(mx + seg, y + 1.2, mx + seg, y + barH - 1.2);
+  doc.line(mx + seg * 2, y + 1.2, mx + seg * 2, y + barH - 1.2);
+  y += barH + 3;
 
-  doc.setFont('times', 'bold');
-  const levelFontSize = fitSingleLineFontSize(
-    doc,
-    `LEVEL: ${header.levelName}   POIN: ${header.rangePoin} (${pelanggaran.poin} Poin)   DURASI: ${header.durasiText}`,
-    contentWidth - 6,
-    8.2,
-    7.0,
-    'times',
-    'bold'
-  );
-  doc.setFontSize(levelFontSize);
-  doc.setTextColor(15, 23, 42);
-
-  doc.text(`LEVEL: ${header.levelName}`, marginX + 3, currentY + 4.3);
-  doc.text(`POIN PELANGGARAN: ${header.rangePoin} (${pelanggaran.poin} Poin)`, marginX + (contentWidth * 0.36), currentY + 4.3);
-  doc.text(`DURASI: ${header.durasiText}`, pageWidth - marginX - 3, currentY + 4.3, { align: 'right' });
-
-  currentY += levelBarHeight + 2.5;
-
-  // ============================================================
-  // 3. IDENTITAS SANTRI & DETAIL PELANGGARAN (2-KOLOM DINAMIS)
-  // ============================================================
-  const colHalf = (contentWidth - 4) / 2;
-  const leftColX = marginX + 3;
-  const rightColX = marginX + colHalf + 5;
-  const labelWidthLeft = 24;
-  const labelWidthRight = 28;
-  const maxValWidthLeft = colHalf - labelWidthLeft - 4;
-  const maxValWidthRight = colHalf - labelWidthRight - 4;
-
-  // Adaptive wrapping untuk teks dinamis
-  const namaAdaptive = getAdaptiveWrappedText(doc, santri.nama.toUpperCase(), maxValWidthLeft, {
-    initialFontSize: 8.5,
-    minFontSize: 7.2,
-    fontName: 'times',
-    fontStyle: 'bold',
-    lineHeightFactor: 1.25,
-    maxLines: 3
-  });
-
-  const jenisAdaptive = getAdaptiveWrappedText(doc, pelanggaran.jenis, maxValWidthRight, {
-    initialFontSize: 8.5,
-    minFontSize: 7.0,
-    fontName: 'times',
-    fontStyle: 'normal',
-    lineHeightFactor: 1.25,
-    maxLines: 4
-  });
-
-  const musyrifAdaptive = getAdaptiveWrappedText(doc, officers.musyrifNama, maxValWidthRight, {
-    initialFontSize: 8.5,
-    minFontSize: 7.2,
-    fontName: 'times',
-    fontStyle: 'normal',
-    lineHeightFactor: 1.25,
-    maxLines: 2
-  });
-
-  const kelasInfo = `${santri.kelas} (${santri.unit}) / ${santri.kamar}`;
-
-  // Hitung tinggi vertikal kolom kiri & kanan
-  const leftLinesHeight = 3.5 + namaAdaptive.totalHeightMm + 4.0 + 4.0 + 3.0;
-  const rightLinesHeight = 3.5 + jenisAdaptive.totalHeightMm + 4.0 + 4.0 + musyrifAdaptive.totalHeightMm + 3.0;
-  const idBoxHeight = Math.max(leftLinesHeight, rightLinesHeight, 25);
-
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(marginX, currentY, contentWidth, idBoxHeight, 1.2, 1.2, 'FD');
-
-  let rowLeftY = currentY + 3.8;
-  let rowRightY = currentY + 3.8;
-
-  // Kolom Kiri: Nama Santri
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.2);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Nama Santri', leftColX, rowLeftY);
-  doc.text(':', leftColX + labelWidthLeft - 2, rowLeftY);
-
-  doc.setFont('times', 'bold');
-  doc.setFontSize(namaAdaptive.fontSize);
-  let curNamaY = rowLeftY;
-  namaAdaptive.lines.forEach((line) => {
-    doc.text(line, leftColX + labelWidthLeft, curNamaY);
-    curNamaY += namaAdaptive.lineHeightMm;
-  });
-  rowLeftY = curNamaY + 0.5;
-
-  // Kolom Kiri: Kelas / Kamar
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.2);
-  doc.text('Kelas / Kamar', leftColX, rowLeftY);
-  doc.text(':', leftColX + labelWidthLeft - 2, rowLeftY);
-  doc.setFont('times', 'normal');
-  doc.text(kelasInfo, leftColX + labelWidthLeft, rowLeftY);
-  rowLeftY += 4.0;
-
-  // Kolom Kiri: Total Akumulasi Poin
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.2);
-  doc.text('Total Akumulasi', leftColX, rowLeftY);
-  doc.text(':', leftColX + labelWidthLeft - 2, rowLeftY);
-  doc.setTextColor(185, 28, 28); // Red
-  doc.text(`${santri.totalPoin} Poin`, leftColX + labelWidthLeft, rowLeftY);
-  doc.setTextColor(15, 23, 42);
-
-  // Kolom Kanan: Jenis Pelanggaran (Auto-wrapped, dynamic font)
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.2);
-  doc.text('Pelanggaran', rightColX, rowRightY);
-  doc.text(':', rightColX + labelWidthRight - 2, rowRightY);
-
-  doc.setFont('times', 'normal');
-  doc.setFontSize(jenisAdaptive.fontSize);
-  let curJenisY = rowRightY;
-  jenisAdaptive.lines.forEach((line) => {
-    doc.text(line, rightColX + labelWidthRight, curJenisY);
-    curJenisY += jenisAdaptive.lineHeightMm;
-  });
-  rowRightY = curJenisY + 0.5;
-
-  // Kolom Kanan: Tanggal Kasus Pelanggaran
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.2);
-  doc.text('Waktu Kejadian', rightColX, rowRightY);
-  doc.text(':', rightColX + labelWidthRight - 2, rowRightY);
-  doc.setFont('times', 'normal');
-  doc.text(pelanggaran.tanggalKejadian || pembinaan.tanggalMulai, rightColX + labelWidthRight, rowRightY);
-  rowRightY += 4.0;
-
-  // Kolom Kanan: Periode Pembinaan
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.2);
-  doc.text('Periode Bina', rightColX, rowRightY);
-  doc.text(':', rightColX + labelWidthRight - 2, rowRightY);
-  doc.setFont('times', 'normal');
-  doc.text(pembinaan.periodeText, rightColX + labelWidthRight, rowRightY);
-  rowRightY += 4.0;
-
-  // Kolom Kanan: Musyrif / Musyrifah
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.2);
-  doc.text('Musyrif/ah', rightColX, rowRightY);
-  doc.text(':', rightColX + labelWidthRight - 2, rowRightY);
-
-  doc.setFont('times', 'normal');
-  doc.setFontSize(musyrifAdaptive.fontSize);
-  let curMusyrifY = rowRightY;
-  musyrifAdaptive.lines.forEach((line) => {
-    doc.text(line, rightColX + labelWidthRight, curMusyrifY);
-    curMusyrifY += musyrifAdaptive.lineHeightMm;
-  });
-
-  currentY += idBoxHeight + 1.8;
-
-  // Petunjuk singkat
-  doc.setFont('times', 'italic');
-  doc.setFontSize(6.8);
-  doc.setTextColor(100, 116, 139);
-  doc.text('* Tanda (✓) = kegiatan pembinaan telah dilaksanakan. Kolom \'Paraf\' wajib divalidasi oleh Musyrif/ah pendamping.', marginX, currentY);
-  currentY += 2.8;
-
-  // ============================================================
-  // 4. TABEL KETERANGAN KOLOM JENIS PEMBINAAN (P1 - Pn)
-  // ============================================================
+  // ── 3. IDENTITAS (2 kolom, teks membungkus) ──────────────
+  const kiri: [string, string][] = [
+    ['Nama Santri', santri.nama.toUpperCase()],
+    ['Kelas / Kamar', `${santri.kelas} (${santri.unit}) / ${santri.kamar || '-'}`],
+    ['Total Akumulasi', `${santri.totalPoin} Poin`]
+  ];
+  const kanan: [string, string][] = [
+    ['Jenis Pelanggaran', pelanggaran.jenis],
+    ['Waktu Kejadian', pelanggaran.tanggalKejadian || pembinaan.tanggalMulai],
+    ['Periode Pembinaan', pembinaan.periodeText],
+    ['Musyrif/ah', officers.musyrifNama]
+  ];
+  const nBaris = Math.max(kiri.length, kanan.length);
+  const body = Array.from({ length: nBaris }, (_, i) => [
+    kiri[i]?.[0] || '', kiri[i] ? ':' : '', kiri[i]?.[1] || '',
+    kanan[i]?.[0] || '', kanan[i] ? ':' : '', kanan[i]?.[1] || ''
+  ]);
   autoTable(doc, {
-    startY: currentY,
-    margin: { left: marginX, right: marginX },
+    startY: y,
+    margin: { left: mx, right: mx },
+    theme: 'plain',
+    body,
+    styles: { font: 'times', fontSize: 9.5, cellPadding: { top: 0.9, bottom: 0.9, left: 1, right: 1 }, textColor: tinta, overflow: 'linebreak', valign: 'top' },
+    columnStyles: {
+      0: { cellWidth: 27, fontStyle: 'bold' }, 1: { cellWidth: 3 }, 2: { cellWidth: 58 },
+      3: { cellWidth: 31, fontStyle: 'bold' }, 4: { cellWidth: 3 }, 5: { cellWidth: 'auto' }
+    },
+    tableLineColor: [203, 213, 225],
+    tableLineWidth: 0.25,
+    didParseCell: (c) => {
+      if (c.section !== 'body') return;
+      if (c.column.index === 2 && c.row.index === 0) c.cell.styles.fontStyle = 'bold';
+      if (c.column.index === 2 && c.row.index === 2) { c.cell.styles.fontStyle = 'bold'; c.cell.styles.textColor = [185, 28, 28]; }
+    }
+  });
+  y = (doc as any).lastAutoTable.finalY + 2.6;
+
+  doc.setFont('times', 'italic');
+  doc.setFontSize(8.3);
+  doc.setTextColor(71, 85, 105);
+  // Font standar PDF (WinAnsi) tidak memuat "✓" (dulu tercetak rusak) → huruf v.
+  doc.text("* Beri tanda centang (v) bila kegiatan pembinaan telah dilaksanakan. Kolom 'Paraf' wajib divalidasi oleh Musyrif/ah pendamping.", mx, y);
+  y += 2.2;
+
+  // ── 4. KETERANGAN BUTIR PEMBINAAN ───────────────────────
+  autoTable(doc, {
+    startY: y,
+    margin: { left: mx, right: mx },
     theme: 'grid',
     head: [['Kode', 'Uraian Butir Jenis Pembinaan']],
-    body: codes.map((c) => [c.code, c.uraian]),
-    styles: {
-      font: 'times',
-      fontSize: 7.2,
-      cellPadding: 1.0,
-      textColor: [15, 23, 42],
-      lineColor: [30, 41, 59],
-      lineWidth: 0.12,
-      overflow: 'linebreak'
-    },
-    headStyles: {
-      fillColor: [30, 41, 59], // Slate 800
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 7.2,
-      halign: 'left',
-      cellPadding: 1.2
-    },
-    columnStyles: {
-      0: { cellWidth: 12, halign: 'center', fontStyle: 'bold' },
-      1: { cellWidth: 'auto', halign: 'left', overflow: 'linebreak' }
-    }
+    body: codes.map((o) => [o.code, o.uraian]),
+    styles: { font: 'times', fontSize: 8.8, cellPadding: { top: 0.9, bottom: 0.9, left: 1.6, right: 1.6 }, textColor: tinta, lineColor: [30, 41, 59], lineWidth: 0.15, overflow: 'linebreak' },
+    headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 13, halign: 'center', fontStyle: 'bold' }, 1: { cellWidth: 'auto' } }
   });
+  y = (doc as any).lastAutoTable.finalY + 3;
 
-  currentY = (doc as any).lastAutoTable.finalY + 2.5;
-
-  // ============================================================
-  // 5. TABEL MUTABA'AH HARIAN (Dinamis Sesuai Durasi Hari)
-  // ============================================================
-  const codeHeaders = codes.map((c) => c.code);
-  const emptyHeadersCount = Math.max(0, 11 - codes.length);
-  const extraHeaders = Array.from({ length: emptyHeadersCount }, () => '-');
-
-  const tableHead = [
-    ['No', 'Tanggal', ...codeHeaders, ...extraHeaders, 'Paraf', 'Keterangan']
-  ];
-
-  const tableBody = mutabaahRows.map((row) => [
-    row.no,
-    '..../..../20....',
-    ...codes.map(() => ''),
-    ...extraHeaders.map(() => ''),
-    '',
-    ''
-  ]);
-
-  // Baris Ringkasan Target
-  tableBody.push([
-    'Jumlah Hari Terlaksana:',
-    '',
-    `.......... Hari (Target: ${header.durasiHari} Hari)`,
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    ''
-  ]);
-
-  const colStyles: any = {
-    0: { cellWidth: 7.5, halign: 'center', fontStyle: 'bold' },
-    1: { cellWidth: 20, halign: 'center', fontSize: 6.2, font: 'courier' }
+  // ── 5. TABEL MUTABA'AH HARIAN (tinggi baris mengisi sisa halaman) ──
+  const ttdH = 46; // blok tanda tangan + kaki halaman
+  const kolomKode = Math.max(codes.length, 11);
+  const kodeHead = [...codes.map((o) => o.code), ...Array.from({ length: kolomKode - codes.length }, () => '')];
+  const head = [['No', 'Tanggal', ...kodeHead, 'Paraf', 'Keterangan']];
+  const rows = mutabaahRows.map((r) => [String(r.no), '..... / ..... / 20.....', ...kodeHead.map(() => ''), '', '']);
+  const sisa = H - 10 - ttdH - y - 7 /* kepala */ - 7 /* ringkasan */;
+  const tinggiBaris = Math.max(6.2, Math.min(11, sisa / Math.max(1, rows.length)));
+  const ringkasan = ['Jumlah hari terlaksana:', '', `.......... hari   (Target: ${header.durasiHari} hari)`, ...Array.from({ length: kolomKode + 1 }, () => '')];
+  const colStyles: Record<number, any> = {
+    0: { cellWidth: 8, halign: 'center', fontStyle: 'bold' },
+    1: { cellWidth: 27, halign: 'center', textColor: [148, 163, 184], fontSize: 7.8 }
   };
-
-  // Lebar kolom P1 s/d P11
-  for (let i = 0; i < 11; i++) {
-    colStyles[2 + i] = { cellWidth: 5.8, halign: 'center' };
-  }
-  colStyles[13] = { cellWidth: 13, halign: 'center' };
-  colStyles[14] = { cellWidth: 'auto', halign: 'left' };
-
-  // Hitung cellPadding dinamis berdasarkan jumlah hari agar seluruh dokumen muat rapi di 1 halaman A4
-  const rowCount = mutabaahRows.length;
-  const harianCellPadding = rowCount > 10 ? 0.6 : rowCount > 7 ? 0.8 : 1.1;
-
+  for (let i = 0; i < kolomKode; i++) colStyles[2 + i] = { cellWidth: 6.4, halign: 'center', fillColor: i >= codes.length ? [248, 250, 252] : undefined };
+  colStyles[2 + kolomKode] = { cellWidth: 14, halign: 'center' };
+  colStyles[3 + kolomKode] = { cellWidth: 'auto' };
   autoTable(doc, {
-    startY: currentY,
-    margin: { left: marginX, right: marginX },
+    startY: y,
+    margin: { left: mx, right: mx },
     theme: 'grid',
-    head: tableHead,
-    body: tableBody,
-    styles: {
-      font: 'times',
-      fontSize: 6.8,
-      cellPadding: harianCellPadding,
-      textColor: [15, 23, 42],
-      lineColor: [30, 41, 59],
-      lineWidth: 0.12
-    },
-    headStyles: {
-      fillColor: [30, 41, 59],
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 6.8,
-      halign: 'center',
-      cellPadding: 1.0
-    },
+    head,
+    body: [...rows, ringkasan],
+    styles: { font: 'times', fontSize: 8.8, cellPadding: 0.8, minCellHeight: tinggiBaris, valign: 'middle', textColor: tinta, lineColor: [30, 41, 59], lineWidth: 0.15 },
+    headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center', minCellHeight: 7 },
     columnStyles: colStyles,
-    didParseCell: (dataCell) => {
-      // Styling summary row di bagian bawah tabel
-      if (dataCell.row.index === tableBody.length - 1) {
-        dataCell.cell.styles.fillColor = [241, 245, 249];
-        dataCell.cell.styles.fontStyle = 'bold';
-        if (dataCell.column.index === 0) {
-          dataCell.cell.colSpan = 2;
-          dataCell.cell.styles.halign = 'right';
-        } else if (dataCell.column.index === 2) {
-          dataCell.cell.colSpan = 13;
-          dataCell.cell.styles.halign = 'center';
-        }
-      }
+    didParseCell: (c) => {
+      if (c.section !== 'body' || c.row.index !== rows.length) return;
+      c.cell.styles.minCellHeight = 7;
+      c.cell.styles.fillColor = [241, 245, 249];
+      c.cell.styles.fontStyle = 'bold';
+      c.cell.styles.textColor = tinta;
+      c.cell.styles.fontSize = 8.8;
+      if (c.column.index === 0) { c.cell.colSpan = 2; c.cell.styles.halign = 'right'; }
+      if (c.column.index === 2) { c.cell.colSpan = kolomKode + 2; c.cell.styles.halign = 'left'; }
     }
   });
+  y = (doc as any).lastAutoTable.finalY;
 
-  // Spacing proporsional setelah tabel mutaba'ah: ~8.5 mm (~24-30px)
-  currentY = (doc as any).lastAutoTable.finalY + 8.5;
-
-  // ============================================================
-  // 6. AREA TANDA TANGAN 4 KOLOM SEIMBANG (REVISI FINAL)
-  // ============================================================
-  const sigColWidth = contentWidth / 4;
-  const colCenters = [
-    marginX + sigColWidth * 0.5,
-    marginX + sigColWidth * 1.5,
-    marginX + sigColWidth * 2.5,
-    marginX + sigColWidth * 3.5
-  ];
-
-  const maxSigTextWidth = sigColWidth - 3.5; // ~42mm
-
-  // Cek apakah posisi Y aman dari batas bawah A4
-  const estimatedSigHeight = 32; // mm
-  if (currentY + estimatedSigHeight > pageHeight - 10) {
-    currentY = pageHeight - estimatedSigHeight - 10;
-  }
-
-  // --- BAGIAN ATAS AREA TANDA TANGAN (HEADER & LABEL PERAN) ---
-  const headerBlockStartY = currentY;
-
-  // Kolom 4: Tanggal & Kota (Tengaran, ...)
+  // ── 6. TANDA TANGAN 4 KOLOM SEJAJAR ─────────────────────
+  const kol = cw / 4;
+  const pusat = [0, 1, 2, 3].map((i) => mx + kol * i + kol / 2);
+  const lebarNama = kol - 6;
+  let ty = Math.min(Math.max(y + 8, H - 10 - ttdH + 4), H - 10 - ttdH + 10);
+  doc.setTextColor(...tinta);
   doc.setFont('times', 'normal');
-  doc.setFontSize(8.0);
-  doc.setTextColor(15, 23, 42);
-  doc.text(officers.kotaTanggal, colCenters[3], headerBlockStartY, { align: 'center' });
-
-  // Kolom 4: Mengetahui,
-  const mengetahuiY = headerBlockStartY + 3.8;
-  doc.setFont('times', 'normal');
-  doc.setFontSize(8.0);
-  doc.text('Mengetahui,', colCenters[3], mengetahuiY, { align: 'center' });
-
-  // Baris Label Peran Utama (Sejajar Horisontal di ke-4 Kolom)
-  const roleLabelY = headerBlockStartY + 7.8;
-
+  doc.setFontSize(9.5);
+  doc.text(officers.kotaTanggal, pusat[3], ty, { align: 'center' });
+  ty += 4.6;
+  doc.text('Mengetahui,', pusat[3], ty, { align: 'center' });
+  ty += 4.6;
   doc.setFont('times', 'bold');
-  doc.setFontSize(9.0);
-  doc.setTextColor(15, 23, 42);
-
-  // Kolom 1: Santri
-  doc.text('Santri', colCenters[0], roleLabelY, { align: 'center' });
-
-  // Kolom 2: Orang Tua / Wali
-  doc.text('Orang Tua / Wali', colCenters[1], roleLabelY, { align: 'center' });
-
-  // Kolom 3: Musyrif / Musyrifah
-  doc.text('Musyrif / Musyrifah', colCenters[2], roleLabelY, { align: 'center' });
-
-  // Kolom 4: Koordinator Unit
-  doc.setFontSize(8.5);
-  doc.text(`Koordinator Unit ${officers.unitName}`, colCenters[3], roleLabelY, { align: 'center' });
-
-  // --- RUANG KOSONG TANDA TANGAN (± 13.5 mm) ---
-  const ttdGapMm = 13.5;
-  const nameStartY = roleLabelY + ttdGapMm;
-
-  // --- NAMA-NAMA PEJABAT / SANTRI (ADAPTIF, WRAP 2 BARIS, CENTER) ---
-  // Kolom 1: Santri
-  const santriSig = getAdaptiveWrappedText(doc, santri.nama.toUpperCase(), maxSigTextWidth, {
-    initialFontSize: 8.8,
-    minFontSize: 7.2,
-    fontName: 'times',
-    fontStyle: 'bold',
-    maxLines: 2,
-    lineHeightFactor: 1.2
+  const jabatan = ['Santri', 'Orang Tua / Wali', 'Musyrif / Musyrifah', `Koordinator Unit ${officers.unitName}`];
+  jabatan.forEach((t, i) => {
+    doc.setFontSize(fitSingleLineFontSize(doc, t, lebarNama, 9.8, 8, 'times', 'bold'));
+    doc.text(t, pusat[i], ty, { align: 'center' });
+  });
+  const yNama = ty + 21; // ruang tanda tangan ±19 mm, sama untuk semua kolom
+  const nama = [santri.nama.toUpperCase(), '', officers.musyrifNama, officers.koordinatorNama || ''];
+  nama.forEach((t, i) => {
+    if (i === 1 || !t.trim()) {
+      doc.setFont('times', 'normal'); doc.setFontSize(9.8);
+      doc.text('( .................................... )', pusat[i], yNama, { align: 'center' });
+      return;
+    }
+    const a = getAdaptiveWrappedText(doc, t, lebarNama, { initialFontSize: 9.8, minFontSize: 8, fontName: 'times', fontStyle: 'bold', maxLines: 2, lineHeightFactor: 1.2 });
+    doc.setFont('times', 'bold'); doc.setFontSize(a.fontSize);
+    a.lines.forEach((l, k) => {
+      const yl = yNama + k * a.lineHeightMm;
+      doc.text(l, pusat[i], yl, { align: 'center' });
+      if (k === a.lines.length - 1) {
+        const w = Math.min(lebarNama, Math.max(...a.lines.map((x) => doc.getTextWidth(x))));
+        doc.setLineWidth(0.25); doc.setDrawColor(...tinta);
+        doc.line(pusat[i] - w / 2, yl + 0.9, pusat[i] + w / 2, yl + 0.9);
+      }
+    });
   });
 
-  // Kolom 3: Musyrif / Musyrifah
-  const musyrifSig = getAdaptiveWrappedText(doc, officers.musyrifNama, maxSigTextWidth, {
-    initialFontSize: 8.8,
-    minFontSize: 7.2,
-    fontName: 'times',
-    fontStyle: 'bold',
-    maxLines: 2,
-    lineHeightFactor: 1.2
-  });
+  // ── 7. KAKI HALAMAN: keterangan kertas F4 ────────────────
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(148, 163, 184);
+  doc.text(`Kertas F4 (215 × 330 mm) · Dicetak dari SIMKA.ID ${campusName}`, W / 2, H - 6, { align: 'center' });
 
-  // Kolom 4: Koordinator Unit
-  const koordinatorSig = getAdaptiveWrappedText(doc, officers.koordinatorNama, maxSigTextWidth, {
-    initialFontSize: 8.8,
-    minFontSize: 7.2,
-    fontName: 'times',
-    fontStyle: 'bold',
-    maxLines: 2,
-    lineHeightFactor: 1.2
-  });
-
-  // Render Kolom 1: Nama Santri (Center)
-  doc.setFont('times', 'bold');
-  doc.setFontSize(santriSig.fontSize);
-  doc.setTextColor(15, 23, 42);
-  let yS = nameStartY;
-  santriSig.lines.forEach((line) => {
-    doc.text(line, colCenters[0], yS, { align: 'center' });
-    yS += santriSig.lineHeightMm;
-  });
-
-  // Render Kolom 2: Titik-titik Orang Tua / Wali (Center)
-  doc.setFont('times', 'bold');
-  doc.setFontSize(8.8);
-  doc.setTextColor(15, 23, 42);
-  doc.text('..........................', colCenters[1], nameStartY, { align: 'center' });
-
-  // Render Kolom 3: Nama Musyrif (Center)
-  doc.setFont('times', 'bold');
-  doc.setFontSize(musyrifSig.fontSize);
-  doc.setTextColor(15, 23, 42);
-  let yM = nameStartY;
-  musyrifSig.lines.forEach((line) => {
-    doc.text(line, colCenters[2], yM, { align: 'center' });
-    yM += musyrifSig.lineHeightMm;
-  });
-
-  // Render Kolom 4: Nama Koordinator (Center)
-  doc.setFont('times', 'bold');
-  doc.setFontSize(koordinatorSig.fontSize);
-  doc.setTextColor(15, 23, 42);
-  let yK = nameStartY;
-  koordinatorSig.lines.forEach((line) => {
-    doc.text(line, colCenters[3], yK, { align: 'center' });
-    yK += koordinatorSig.lineHeightMm;
-  });
-
-  // Simpan dan Unduh File PDF
-  const sanitizedName = santri.nama.replace(/[\\/:*?"<>|]/g, '').trim() || 'Santri';
-  const fileName = `Form Mutabaah Pembinaan - ${sanitizedName} - Tingkat ${header.levelNumber}.pdf`;
-  doc.save(fileName);
+  const bersih = santri.nama.replace(/[\\/:*?"<>|]/g, '').trim() || 'Santri';
+  doc.save(`Form Mutabaah Pembinaan - ${bersih} - Tingkat ${header.levelNumber} (F4).pdf`);
 }

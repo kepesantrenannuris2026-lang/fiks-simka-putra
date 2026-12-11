@@ -20,13 +20,21 @@ export async function integratedLogin(username: string,password: string) {
   return {success:true,user:sessionUser(s)};
  }catch(e:any){return {success:false,message:e.message};}
 }
+/** Kolom jsonb (mis. rekomendasi_pembinaan) dikirim sebagai teks JSON: gerbang meneruskan nilai apa adanya ke Postgres,
+ *  dan array JS di sana menjadi literal array Postgres ('{...}') yang ditolak jsonb → "invalid input syntax for type json"
+ *  (penyebab gagal revisi kasus, 12 Des 2026). Semua kolom array/objek di tabel SIMKA bertipe jsonb. */
+function kolomJson(payload:any):any{
+ if(Array.isArray(payload))return payload.map(kolomJson);
+ if(!payload||typeof payload!=='object')return payload;
+ const o:any={};for(const [k,v] of Object.entries(payload))o[k]=v!==null&&typeof v==='object'&&!(v instanceof Date)?JSON.stringify(v):v;return o;
+}
 export class PortalQuery implements PromiseLike<any> {
  q:any; private request:Promise<any>|null=null;
  constructor(table:string){this.q={table,op:'select',filters:[],orders:[]};}
  select(_columns='*',options?:any){if(options?.head)this.q.head=true;return this;}
- insert(payload:any){this.q.op='insert';this.q.payload=payload;return this;}
- upsert(payload:any,options?:any){this.q.op='upsert';this.q.payload=payload;this.q.conflict=options?.onConflict;return this;}
- update(payload:any){this.q.op='update';this.q.payload=payload;return this;}
+ insert(payload:any){this.q.op='insert';this.q.payload=kolomJson(payload);return this;}
+ upsert(payload:any,options?:any){this.q.op='upsert';this.q.payload=kolomJson(payload);this.q.conflict=options?.onConflict;return this;}
+ update(payload:any){this.q.op='update';this.q.payload=kolomJson(payload);return this;}
  delete(){this.q.op='delete';return this;}
  eq(column:string,value:any){this.q.filters.push({op:'eq',column,value});return this;}
  neq(column:string,value:any){this.q.filters.push({op:'neq',column,value});return this;}

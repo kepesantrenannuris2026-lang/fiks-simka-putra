@@ -340,8 +340,8 @@ export const DataPelanggaranView: React.FC = () => {
                       <td className="py-2 px-3 whitespace-nowrap text-center font-mono font-bold text-[11px] text-emerald-600 dark:text-emerald-400">
                         {item.kode}
                       </td>
-                      <td className="py-2 px-3.5 max-w-[260px]">
-                        <div className="font-bold text-slate-900 dark:text-white truncate text-xs leading-snug" title={item.jenis}>
+                      <td className="py-2 px-3.5 min-w-[220px] max-w-[340px] align-top">
+                        <div className="nama-pel font-bold text-slate-900 dark:text-white text-xs leading-snug" title={item.jenis}>
                           {item.jenis}
                         </div>
                       </td>
@@ -353,8 +353,8 @@ export const DataPelanggaranView: React.FC = () => {
                           +{item.poin}
                         </span>
                       </td>
-                      <td className="py-2 px-3.5 max-w-[300px]">
-                        <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate leading-snug" title={item.konsekuensi || '-'}>
+                      <td className="py-2 px-3.5 min-w-[160px] max-w-[300px] align-top">
+                        <div className="nama-pel text-[11px] text-slate-600 dark:text-slate-300 leading-snug" title={item.konsekuensi || '-'}>
                           {item.konsekuensi || '-'}
                         </div>
                       </td>

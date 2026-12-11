@@ -104,6 +104,10 @@
     size: A4 portrait;
     margin: 8mm 10mm 8mm 10mm;
   }
+  @page f4 {
+    size: 215mm 330mm;
+    margin: 0;
+  }
 
   body {
     background-color: #FFFFFF !important;
@@ -129,15 +133,18 @@
     display: block !important;
   }
 
+  /* Mutaba'ah Pembinaan: halaman F4 asli (215 × 330 mm); skala pratinjau layar dibatalkan saat dicetak (12 Des 2026). */
+  .form-pembinaan-wadah { padding: 0 !important; overflow: visible !important; background: #fff !important; }
+  .form-pembinaan-skala { width: auto !important; height: auto !important; }
   .form-pembinaan-a4-page {
+    page: f4;
     display: flex !important;
     visibility: visible !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: 100% !important;
-    min-height: 270mm !important;
+    transform: none !important;
+    width: 215mm !important;
+    max-width: 215mm !important;
+    height: 330mm !important;
     margin: 0 !important;
-    padding: 0 !important;
     box-shadow: none !important;
     border: none !important;
     background-color: #FFFFFF !important;
@@ -161,3 +168,6 @@
 }
 
 
+
+/* Nama/uraian pelanggaran: dibungkus ke baris berikutnya, tidak dipotong (12 Des 2026) — terbaca lengkap di HP. */
+.nama-pel { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; word-break: normal; hyphens: auto; }

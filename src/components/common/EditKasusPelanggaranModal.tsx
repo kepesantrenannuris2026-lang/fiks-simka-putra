@@ -213,13 +213,14 @@ export const EditKasusPelanggaranModal: React.FC<EditKasusPelanggaranModalProps>
             <label className="block font-bold text-slate-800 dark:text-slate-200">
               Uraian / Judul Pelanggaran <span className="text-rose-500">*</span>
             </label>
-            <input
-              type="text"
+            {/* Area teks (bukan input satu baris) agar uraian panjang terbaca lengkap di HP (12 Des 2026). */}
+            <textarea
               value={jenisPelanggaranNama}
               onChange={(e) => setJenisPelanggaranNama(e.target.value)}
               required
+              rows={Math.min(4, Math.max(2, Math.ceil((jenisPelanggaranNama || '').length / 38)))}
               placeholder="Contoh: Terlambat Sholat Berjamaah di Masjid"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0A1322] border border-slate-200 dark:border-[#1E3048] text-slate-900 dark:text-white font-medium focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0A1322] border border-slate-200 dark:border-[#1E3048] text-slate-900 dark:text-white font-medium leading-snug resize-y focus:outline-none focus:border-emerald-500 transition-colors"
             />
           </div>
 

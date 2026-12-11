@@ -361,6 +361,14 @@ export const CatatPelanggaranView: React.FC = () => {
               )}
             </div>
 
+            {/* Nama lengkap pelanggaran terpilih: kolom isian satu baris tidak bisa menampilkan nama panjang di HP (12 Des 2026). */}
+            {selectedPelanggaran && !isPelanggaranDropdownOpen && (
+              <div className="mt-1.5 flex items-start gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30" aria-live="polite">
+                <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0 leading-snug">{selectedPelanggaran.kode}</span>
+                <span className="nama-pel text-xs font-semibold text-slate-900 dark:text-white leading-snug">{selectedPelanggaran.jenis}</span>
+              </div>
+            )}
+
             {/* Violation Autocomplete Dropdown */}
             {isPelanggaranDropdownOpen && (
               <div className="absolute left-0 right-0 top-full mt-1.5 z-40 max-h-56 overflow-y-auto rounded-xl bg-white dark:bg-[#0F1B2E] border border-slate-200 dark:border-[#1E304F] shadow-xl divide-y divide-slate-100 dark:divide-[#182740]">
@@ -377,22 +385,22 @@ export const CatatPelanggaranView: React.FC = () => {
                         setPelanggaranSearch(pel.jenis);
                         setIsPelanggaranDropdownOpen(false);
                       }}
-                      className="p-2.5 hover:bg-slate-50 dark:hover:bg-[#152642] cursor-pointer flex items-center justify-between gap-3 transition-colors"
+                      className="p-2.5 hover:bg-slate-50 dark:hover:bg-[#152642] cursor-pointer flex items-start justify-between gap-3 transition-colors"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start gap-2">
+                          <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0 leading-snug">
                             {pel.kode}
                           </span>
-                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          <span className="nama-pel text-xs font-bold text-slate-900 dark:text-white leading-snug">
                             {pel.jenis}
                           </span>
                         </div>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <p className="nama-pel text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                           {pel.konsekuensi}
                         </p>
                       </div>
-                      <PointBadge points={pel.poin} size="sm" />
+                      <span className="shrink-0"><PointBadge points={pel.poin} size="sm" /></span>
                     </div>
                   ))
                 )}
@@ -420,7 +428,7 @@ export const CatatPelanggaranView: React.FC = () => {
               </label>
               <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#090F1B] border border-slate-200 dark:border-[#182740] text-xs font-medium text-slate-700 dark:text-slate-300">
                 <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0" />
-                <span className="truncate">
+                <span className="nama-pel leading-snug">
                   {selectedPelanggaran ? selectedPelanggaran.konsekuensi : 'Pilih jenis pelanggaran'}
                 </span>
               </div>
