@@ -1,5 +1,5 @@
 import {jsPDF} from 'jspdf';import autoTable from 'jspdf-autotable';
-import {activities,monthlyReport,semesterReport,todayWIB,Entry} from './model';
+import {activities,monthlyReport,semesterReport,todayWIB,Entry} from './model-harian';
 import {coordinatorName} from '../lib/coordinators';
 export const monthLabel=(s:string)=>new Date(s+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
 const clean=(s:any)=>String(s??'').replace(/[’‘]/g,"'").replace(/[–—]/g,'-').replace(/≥/g,'>=');

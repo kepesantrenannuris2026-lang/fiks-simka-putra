@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {BookOpen,CalendarDays,Check,Download,LayoutGrid,LoaderCircle,RefreshCw,Save} from 'lucide-react';
 import {portalRequest} from '../lib/ekosistem';
-import {activities,monthlyReport,semesterReport,semesterMonths,todayWIB,Entry} from './model';
+import {activities,monthlyReport,semesterReport,semesterMonths,todayWIB,Entry} from './model-harian';
 import {downloadYaumiyyahPdf,monthLabel} from './reportPdf';
 import './style.css';
 const fresh=(date:string):Entry=>({date,values:{},excused:[],note:''});
