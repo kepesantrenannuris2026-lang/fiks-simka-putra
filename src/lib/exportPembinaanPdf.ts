@@ -28,11 +28,20 @@ export function muatLogoPesantren(): Promise<string | null> {
   return logoCache;
 }
 
+/** Font standar PDF (WinAnsi) di jsPDF merusak tanda kutip/pisah tipografis (mis. "21–50" → "21â€“50"): ganti dengan ASCII. */
+function bersihkanTeks(v: any): any {
+  if (typeof v === 'string') return v.replace(/[\u2013\u2014\u2212]/g, '-').replace(/[\u2018\u2019\u02BC]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2026/g, '...').replace(/[\u00A0\u202F]/g, ' ');
+  if (Array.isArray(v)) return v.map(bersihkanTeks);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bersihkanTeks(x)]));
+  return v;
+}
+
 export async function exportMutabaahPembinaanPDF(data: PembinaanFormData): Promise<void> {
   const logo = await muatLogoPesantren();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [F4_MM.w, F4_MM.h], compress: true });
 
-  const { header, santri, pelanggaran, pembinaan, mutabaahRows, officers } = data;
+  const data2 = bersihkanTeks(data) as PembinaanFormData;
+  const { header, santri, pelanggaran, pembinaan, mutabaahRows, officers } = data2;
   const codes = pembinaan.itemsWithCode;
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -148,7 +157,7 @@ export async function exportMutabaahPembinaanPDF(data: PembinaanFormData): Promi
   const head = [['No', 'Tanggal', ...kodeHead, 'Paraf', 'Keterangan']];
   const rows = mutabaahRows.map((r) => [String(r.no), '..... / ..... / 20.....', ...kodeHead.map(() => ''), '', '']);
   const sisa = H - 10 - ttdH - y - 7 /* kepala */ - 7 /* ringkasan */;
-  const tinggiBaris = Math.max(6.2, Math.min(11, sisa / Math.max(1, rows.length)));
+  const tinggiBaris = Math.max(6.2, Math.min(18, sisa / Math.max(1, rows.length)));
   const ringkasan = ['Jumlah hari terlaksana:', '', `.......... hari   (Target: ${header.durasiHari} hari)`, ...Array.from({ length: kolomKode + 1 }, () => '')];
   const colStyles: Record<number, any> = {
     0: { cellWidth: 8, halign: 'center', fontStyle: 'bold' },
@@ -183,7 +192,7 @@ export async function exportMutabaahPembinaanPDF(data: PembinaanFormData): Promi
   const kol = cw / 4;
   const pusat = [0, 1, 2, 3].map((i) => mx + kol * i + kol / 2);
   const lebarNama = kol - 6;
-  let ty = Math.min(Math.max(y + 8, H - 10 - ttdH + 4), H - 10 - ttdH + 10);
+  let ty = Math.min(y + 8, H - 10 - ttdH + 10);
   doc.setTextColor(...tinta);
   doc.setFont('times', 'normal');
   doc.setFontSize(9.5);
@@ -199,13 +208,16 @@ export async function exportMutabaahPembinaanPDF(data: PembinaanFormData): Promi
   });
   const yNama = ty + 21; // ruang tanda tangan ±19 mm, sama untuk semua kolom
   const nama = [santri.nama.toUpperCase(), '', officers.musyrifNama, officers.koordinatorNama || ''];
+  const opsiNama = { initialFontSize: 9.8, minFontSize: 8, fontName: 'times', fontStyle: 'bold', maxLines: 2, lineHeightFactor: 1.2 };
+  // Satu ukuran huruf untuk semua nama agar baris nama sejajar dan seimbang.
+  const fsNama = Math.min(...nama.filter((t, i) => i !== 1 && t.trim()).map((t) => getAdaptiveWrappedText(doc, t, lebarNama, opsiNama).fontSize), 9.8);
   nama.forEach((t, i) => {
     if (i === 1 || !t.trim()) {
       doc.setFont('times', 'normal'); doc.setFontSize(9.8);
       doc.text('( .................................... )', pusat[i], yNama, { align: 'center' });
       return;
     }
-    const a = getAdaptiveWrappedText(doc, t, lebarNama, { initialFontSize: 9.8, minFontSize: 8, fontName: 'times', fontStyle: 'bold', maxLines: 2, lineHeightFactor: 1.2 });
+    const a = getAdaptiveWrappedText(doc, t, lebarNama, { ...opsiNama, initialFontSize: fsNama });
     doc.setFont('times', 'bold'); doc.setFontSize(a.fontSize);
     a.lines.forEach((l, k) => {
       const yl = yNama + k * a.lineHeightMm;
@@ -222,7 +234,7 @@ export async function exportMutabaahPembinaanPDF(data: PembinaanFormData): Promi
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text(`Kertas F4 (215 × 330 mm) · Dicetak dari SIMKA.ID ${campusName}`, W / 2, H - 6, { align: 'center' });
+  doc.text(`Kertas F4 (215 x 330 mm) - Dicetak dari SIMKA.ID ${campusName}`, W / 2, H - 6, { align: 'center' });
 
   const bersih = santri.nama.replace(/[\\/:*?"<>|]/g, '').trim() || 'Santri';
   doc.save(`Form Mutabaah Pembinaan - ${bersih} - Tingkat ${header.levelNumber} (F4).pdf`);

@@ -50,7 +50,7 @@ export const FormPembinaanModal: React.FC<FormPembinaanModalProps> = ({ isOpen, 
   const kosong = Math.max(0, KOLOM_KODE - codes.length);
   const base = (import.meta as any).env?.BASE_URL || '/';
   // Tinggi baris harian mengisi sisa halaman (selaras dengan PDF): 14 hari ±26 px, 3 hari maksimum 42 px.
-  const tinggiBaris = Math.max(24, Math.min(42, Math.round(560 / Math.max(1, mutabaahRows.length))));
+  const tinggiBaris = Math.max(24, Math.min(64, Math.round(560 / Math.max(1, mutabaahRows.length))));
 
   const handlePrint = () => window.print();
 
