@@ -24,6 +24,10 @@ cap, tw, th = cap_mm / U, ttd_w_mm / U, ttd_h_mm / U
 inject = (f'e.addImage({json.dumps(CAP)},"PNG",$-{cap*0.86:.2f},X-{cap*0.9:.2f},{cap:.2f},{cap:.2f},"nuris-cap","FAST"),'
           f'e.addImage({json.dumps(TTD)},"PNG",$-{tw*0.2:.2f},X-{th*0.87:.2f},{tw:.2f},{th:.2f},"nuris-ttd","FAST"),')
 CH = '/mutabaah/_next/static/chunks/'
+TAHSIN_FIND = '"Belum lulus":"Belum ada hasil",s:C.materi?"Materi: ".concat(C.materi):"ujian"===C.sumber?"Dari ujian tahsin semester":'
+TAHSIN_REPLACE = ('"Belum lulus":"rerata"===C.sumber?"Rerata ".concat(C.rata_teks," (").concat(C.predikat,")"):"Belum ada hasil",'
+                  's:C.materi?"Materi: ".concat(C.materi):"ujian"===C.sumber?"Dari ujian tahsin semester":'
+                  '"rerata"===C.sumber?"Rerata tahsin harian/pekanan \\xb7 ".concat(C.n," penilaian"):')
 out = {
     'fetch': [
         {'from': 'https://kepesantrenannuris.netlify.app/mutabaah/_next/static/chunks/' + n, 'to': CH + n}
@@ -46,6 +50,8 @@ out = {
         {'path': '/portal.js', 'find': "for(const app of window.NURIS_APPS){\n   const allowed=", 'replace': "for(const app of window.NURIS_APPS.filter(a=>!a.admin||session.apps[a.id])){\n   const allowed=", 'marker': 'a=>!a.admin'},
         {'path': '/portal.js', 'find': "const icons={", 'replace': "const icons={server:'<rect x=\"3\" y=\"4\" width=\"18\" height=\"7\" rx=\"2\"/><rect x=\"3\" y=\"13\" width=\"18\" height=\"7\" rx=\"2\"/><path d=\"M7 7.5h.01M7 16.5h.01\"/>',", 'marker': 'icons={server:'},
         {'path': CH + '443.c56b9f41dc7a083f.js', 'find': 'ee(a.ttd.kepala.nama,$),', 'replace': 'ee(a.ttd.kepala.nama,$),' + inject, 'marker': 'nuris-cap'},
+        # Rapor Al-Qur'an (PDF): Tahsin/Iqro' dari rerata nilai tahsin harian/pekanan bila tidak ada isian/ujian tahsin (11 Des 2026).
+        {'path': CH + '443.c56b9f41dc7a083f.js', 'find': TAHSIN_FIND, 'replace': TAHSIN_REPLACE, 'marker': 'Rerata tahsin harian/pekanan'},
     ],
 }
 pathlib.Path(sys.argv[1]).write_text(json.dumps(out))
