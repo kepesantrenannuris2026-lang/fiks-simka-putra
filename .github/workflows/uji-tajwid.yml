@@ -5,6 +5,10 @@ on:
     branches: [uji-tajwid]
 permissions:
   contents: write
+# Push baru membatalkan uji yang masih berjalan, supaya dua run tidak berebut menyimpan hasil.
+concurrency:
+  group: uji-tajwid-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   uji:
     runs-on: ubuntu-latest
@@ -36,8 +40,9 @@ jobs:
       - run: (npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium) > uji/hasil/pasang.log 2>&1 || true
       - run: node uji/peramban.mjs > uji/hasil/peramban.log 2>&1 || true
       - name: simpan hasil
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           cd uji/hasil && rm -rf *.f32 pyvendor kasus_lev.json fz && cd ../..
           git config user.name "uji-tajwid" && git config user.email "uji@users.noreply.github.com"
-          git add -f uji/hasil && git commit -m "hasil uji-tajwid [skip ci]" && git push
+          git add -f uji/hasil && git commit -m "hasil uji-tajwid [skip ci]"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push
