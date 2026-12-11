@@ -24,6 +24,33 @@ jobs:
           cp -r dist hasil/simka-putri
           (cd hasil && find . -type f | sort > daftar.txt)
           npx tsc --noEmit > hasil/tsc.log 2>&1 || echo "tsc: ada catatan (lihat tsc.log)"
+      - name: bandingkan dengan produksi (isi chunk, nama hash dinormalkan)
+        run: |
+          set +e
+          PROD=https://kepesantrenan-nuris.kepesantrenannuris.workers.dev
+          for v in simka simka-putri; do
+            mkdir -p prod/$v && curl -sf "$PROD/$v/index.html" -o prod/$v/index.html
+            node -e '
+              const fs=require("fs"),v=process.argv[1],base="https://kepesantrenan-nuris.kepesantrenannuris.workers.dev/"+v+"/";
+              (async()=>{const seen=new Set(),q=[...fs.readFileSync("prod/"+v+"/index.html","utf8").matchAll(/assets\/[\w.-]+\.(?:js|css)/g)].map(m=>m[0]);
+                while(q.length){const p=q.shift();if(seen.has(p))continue;seen.add(p);const r=await fetch(base+p);if(!r.ok)continue;const t=await r.text();fs.mkdirSync("prod/"+v+"/assets",{recursive:true});fs.writeFileSync("prod/"+v+"/"+p,t);
+                  for(const m of t.matchAll(/(?:assets\/|\.\/)([\w.-]+\.(?:js|css))/g))q.push("assets/"+m[1]);}
+                console.log(v,"produksi:",seen.size,"berkas");})();' $v
+          done
+          node -e '
+            const fs=require("fs"),path=require("path");let out="";
+            const norm=s=>s.replace(/[\w.]+-[\w-]{8}\.(js|css)/g,"X.$1").replace(/;/g,";\n").replace(/\}/g,"}\n");
+            const key=f=>f.replace(/-[\w-]{8}\.(js|css)$/,".$1");
+            for(const v of ["simka","simka-putri"]){
+              const P="prod/"+v+"/assets",B="hasil/"+v+"/assets";if(!fs.existsSync(P))continue;
+              const bp=Object.fromEntries(fs.readdirSync(B).map(f=>[key(f),f])),pp=Object.fromEntries(fs.readdirSync(P).map(f=>[key(f),f]));
+              out+=`== ${v}: hanya di produksi: ${Object.keys(pp).filter(k=>!bp[k]).join(", ")||"-"}\n== ${v}: hanya di build: ${Object.keys(bp).filter(k=>!pp[k]).join(", ")||"-"}\n`;
+              for(const k of Object.keys(pp))if(bp[k]){const a=norm(fs.readFileSync(path.join(P,pp[k]),"utf8")).split("\n"),b=norm(fs.readFileSync(path.join(B,bp[k]),"utf8")).split("\n");
+                const sa=new Set(a),sb=new Set(b),xa=a.filter(l=>!sb.has(l)),xb=b.filter(l=>!sa.has(l));
+                out+=`-- ${v}/${k}: ${xa.length||xb.length?"BEDA":"sama"} (prod ${a.length} baris, build ${b.length})\n`;
+                if(xa.length||xb.length){out+=xa.slice(0,25).map(l=>"  < "+l.slice(0,220)).join("\n")+"\n"+xb.slice(0,25).map(l=>"  > "+l.slice(0,220)).join("\n")+"\n";}}
+            }
+            fs.writeFileSync("hasil/banding-produksi.txt",out);console.log(out.slice(0,3000));'
       - name: simpan ke cabang hasil-simka
         run: |
           SRC=$(git rev-parse HEAD)
