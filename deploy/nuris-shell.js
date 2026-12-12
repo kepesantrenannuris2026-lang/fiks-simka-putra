@@ -792,8 +792,11 @@
     mtPeta()[id] = { mk: v.mk || '', tj: v.tj || '' };
     (window.__nspMTUbah = window.__nspMTUbah || {})[id] = JSON.stringify(window.__nspSetorArgs || []);
     // Tandai kartu React "berubah" agar ikut terkirim saat Simpan (nilai makhraj/tajwid disisipkan penyadap fetch).
-    const b = stepper(kartu, 't', 'baris');
-    if (b) { const asal = b.value, lain = asal === '1' ? '2' : '1'; setInput(b, lain); setInput(b, asal); }
+    // Tombol +/− stepper baris Tahsin diklik bergantian (nilai kembali sama), cukup untuk menandai kartu berubah.
+    // Elemen tombol bisa diganti React setelah klik pertama, jadi tombol kedua dicari ulang.
+    const tombol = (arah) => stepper(kartu, 't', 'baris')?.parentElement?.querySelector(`button[aria-label^="${arah}"]`);
+    const naik = (Number(stepper(kartu, 't', 'baris')?.value) || 0) < 14, x = tombol(naik ? 'Tambah' : 'Kurangi');
+    if (x) { x.click(); setTimeout(() => tombol(naik ? 'Kurangi' : 'Tambah')?.click(), 30); }
   }
   const togelBagian = (kartu) => [...kartu.querySelectorAll('button[aria-expanded]')].find((x) => /Nilai, surat|^\s*Catatan/.test(x.textContent || ''));
   function bukaBagian(kartu) {
