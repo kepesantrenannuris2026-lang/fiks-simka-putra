@@ -62,6 +62,10 @@ function viewIsi() {
   const d = st.data, e = d.entri, w = jendela(), buka = jendelaBuka();
   const sapa = `<section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(tanggalLabel(d.hari_ini))}</p><h2>${e ? 'Jazakallahu khairan, absensi hari ini tercatat.' : buka ? 'Isi absensi kerja Anda hari ini.' : 'Absensi hari ini belum dibuka atau sudah ditutup.'}</h2>
     <p>Isi setelah jam kerja selesai, pukul ${jam(w.mulai)}–${jam(w.selesai)} WIB. Absensi tidak dapat dirapel; isian dapat diubah pada hari yang sama selama waktu pengisian masih terbuka.</p></section>`;
+  const berlaku = (w as any).berlaku || '';
+  if (berlaku && d.hari_ini < berlaku) return `<section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(tanggalLabel(d.hari_ini))}</p><h2>Absensi musyrif/ah dimulai semester depan.</h2>
+    <p>Pengisian dibuka mulai ${esc(tanggalLabel(berlaku))}, setiap hari pukul ${jam(w.mulai)}–${jam(w.selesai)} WIB. Sampai saat itu belum ada yang perlu diisi.</p></section>`
+    + (kasiSaya().length ? `<p class="ns-muted kj-tengah">Laporan Kinerja Bulanan Kasi sudah dapat diisi di menu <a href="#laporan" data-nav="laporan">Laporan Kasi</a>.</p>` : '');
   if (e && !st.edit) return sapa + ringkasEntri(e) + (buka ? `<div class="kj-aksi"><button class="ns-btn" data-act="ubah">${icon(I.edit)}Ubah isian</button></div>` : '<p class="ns-muted kj-tengah">Waktu pengisian sudah ditutup. Bila ada kekeliruan, hubungi koordinator unit atau pimpinan.</p>');
   if (!buka) return sapa + empty(`Waktu pengisian: ${jam(w.mulai)}–${jam(w.selesai)} WIB`, `Sekarang pukul ${jam(jamWIB())} WIB. Silakan kembali pada waktu pengisian. Lihat isian sebelumnya di menu Riwayat.`, '<a class="ns-btn" href="#riwayat" data-nav="riwayat">Lihat riwayat</a>');
   st.form ??= formBaru(e);

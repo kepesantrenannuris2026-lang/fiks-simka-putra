@@ -300,6 +300,7 @@ async function handle(path: string, a: Aktor, body: any) {
     const username = koreksi ? String(body.username) : a.username;
     const tanggal = koreksi ? String(body.tanggal || '') : t;
     if (!TGL_RE.test(tanggal)) throw fail('Tanggal tidak valid.');
+    if (!koreksi && t < BERLAKU) throw fail(`Absensi musyrif/ah dimulai ${BERLAKU.split('-').reverse().join('-')}. Belum perlu diisi.`, 403);
     if (!koreksi) {
       const { mulai, selesai } = set.jendela; const j = jamKini();
       if (j < mulai || j > selesai) throw fail(`Absensi diisi setelah jam kerja selesai, pukul ${mulai}–${selesai} WIB. Di luar waktu itu hubungi koordinator atau pimpinan.`, 403);
