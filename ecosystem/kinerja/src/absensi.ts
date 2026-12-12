@@ -70,7 +70,8 @@ function viewIsi() {
     <h2>${e ? 'Absensi hari tugas ini sudah tersimpan.' : 'Isi absensi hari tugas ini.'}</h2>
     <p>Isian dapat dicicil sejak mulai kerja pukul ${batas} dan dilengkapi kapan saja sampai pukul ${batas} keesokan harinya. Setelah itu hari tugas berganti dan isian tidak dapat diubah lagi (tidak bisa dirapel).</p></section>`
     + (d.penyesuaian ? ketPenyesuaian(d.berlaku) : '')
-    + (akhirKerja ? `<div class="kj-ingat" role="status">${icon(I2.clock, 20)}<span><b>Jam kerja telah selesai.</b> ${e ? 'Pastikan absensi sudah lengkap' : 'Silakan isi absensi'} sebelum pukul ${batas} WIB.</span></div>` : '')
+    + (akhirKerja && !e && jamWIB() >= '14:00' ? `<div class="kj-ingat kj-darurat" role="alert">${icon(I2.clock, 20)}<span><b>Batas akhir absensi!</b> Anda belum mengisi absensi hari tugas ini. Pengisian ditutup pukul ${batas} WIB dan tidak dapat diisi susulan. Segera isi sekarang.</span></div>`
+      : akhirKerja ? `<div class="kj-ingat" role="status">${icon(I2.clock, 20)}<span><b>Jam kerja telah selesai.</b> ${e ? 'Pastikan absensi sudah lengkap' : 'Silakan isi absensi'} sebelum pukul ${batas} WIB.</span></div>` : '')
     + (e ? `<p class="kj-simpan-info">${icon(I.check, 16)} Terakhir disimpan ${esc(new Date(e.diubah_pada).toLocaleString('id-ID', { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }))} WIB${e.hadir ? ` · ${e.poin}/${e.poin_maks} poin` : ''}</p>` : '');
   st.form ??= formBaru(e);
   const f = st.form, keg = d.pengaturan.kegiatan as any[], non = d.pengaturan.nonharian as any[], lem = d.pengaturan.lembur as string[];

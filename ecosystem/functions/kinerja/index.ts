@@ -303,7 +303,8 @@ function bersihLaporan(d: any) {
 /* ---------------- Pengingat 07.30 (pg_cron) ---------------- */
 // Dipanggil pg_cron setiap pukul 07.30 WIB dengan kunci pemanggil privat. Web Push ke perangkat musyrif/ah yang mengaktifkan notifikasi:
 // belum mengisi → ajakan mengisi; sudah mencicil → ajakan melengkapi sebelum hari tugas berakhir (14.30).
-async function pengingat(req: Request) {
+// Pukul 14.00 WIB (tahap 'akhir'): peringatan kedua yang lebih tegas untuk yang belum mengisi.
+async function pengingat(req: Request, body: any) {
   const k = req.headers.get('x-cadangan-key') || '';
   const sah = k && (await q(`SELECT 1 FROM cadangan_sistem.pengaturan WHERE kunci='kunci_pemanggil' AND nilai=$1`, [k])).rows.length > 0;
   if (!sah) throw fail('Tidak diizinkan.', 403);
@@ -315,6 +316,12 @@ async function pengingat(req: Request) {
   const batas = BATAS.replace(':', '.');
   const penyesuaian = t < BERLAKU ? ' (masa penyesuaian)' : '';
   const belum = subs.filter((s: any) => !s.sudah), cicil = subs.filter((s: any) => s.sudah);
+  // Tahap akhir (14.00 WIB): peringatan tegas hanya untuk yang BELUM mengisi sama sekali, 30 menit sebelum hari tugas ditutup.
+  if (body?.tahap === 'akhir') {
+    const r = belum.length ? await kirimPush(q, belum, { title: '⚠️ Batas akhir absensi' + penyesuaian, body: `Anda BELUM mengisi absensi hari tugas ini. Pengisian ditutup pukul ${batas} WIB (30 menit lagi) dan tidak dapat diisi susulan. Segera isi sekarang.`, url: '/#absensi', tag: 'absensi-akhir-' + t, requireInteraction: true }) : { terkirim: 0, gagal: 0 };
+    await q(`INSERT INTO kinerja.audit(username,aksi,sasaran,sesudah) VALUES('sistem','pengingat-akhir',$1,$2)`, [t, JSON.stringify({ belum: r })]);
+    return { tanggal: t, tahap: 'akhir', belum: r };
+  }
   const a = belum.length ? await kirimPush(q, belum, { title: 'Absensi musyrif/ah' + penyesuaian, body: `Jam kerja telah selesai. Silakan isi absensi hari ini sebelum pukul ${batas} WIB.`, url: '/#absensi', tag: 'absensi-' + t }) : { terkirim: 0, gagal: 0 };
   const b = cicil.length ? await kirimPush(q, cicil, { title: 'Lengkapi absensi' + penyesuaian, body: `Jam kerja telah selesai. Pastikan absensi hari ini sudah lengkap sebelum pukul ${batas} WIB.`, url: '/#absensi', tag: 'absensi-' + t }) : { terkirim: 0, gagal: 0 };
   await q(`INSERT INTO kinerja.audit(username,aksi,sasaran,sesudah) VALUES('sistem','pengingat',$1,$2)`, [t, JSON.stringify({ belum: a, cicil: b })]);
@@ -509,7 +516,7 @@ Deno.serve(async (req: Request) => {
     if (Number(req.headers.get('content-length')) > 200000) throw fail('Permintaan terlalu besar.');
     const body = await req.json().catch(() => ({}));
     const path = new URL(req.url).pathname.split('/').pop() || '';
-    if (path === 'pengingat') return reply(req, { ok: true, ...(await pengingat(req)) });
+    if (path === 'pengingat') return reply(req, { ok: true, ...(await pengingat(req, body)) });
     const a = await identity(req);
     return reply(req, { ok: true, ...(await handle(path, a, body)) });
   } catch (e: any) {

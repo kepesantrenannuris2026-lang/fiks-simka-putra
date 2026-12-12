@@ -201,3 +201,4 @@
 .kj-ingat svg{color:var(--saffron);flex:none}
 .kj-simpan-info{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:13px;color:#0d6b33;font-weight:600}
 .kj-dl dt small{font-weight:600;color:var(--muted)}
+.kj-darurat{background:#fde2e1;border-color:#d64545;color:#7a1610}.kj-darurat svg{color:#d64545}
