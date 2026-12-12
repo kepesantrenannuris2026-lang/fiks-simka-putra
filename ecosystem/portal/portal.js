@@ -25,6 +25,19 @@
  const VARIAN_KEY='nuris_varian_';
  function pathOf(app){if(!app.varian)return app.path;let pick='';try{pick=localStorage.getItem(VARIAN_KEY+app.id)||'';}catch{}const ok=app.varian.filter(v=>session.apps[v.id]);const v=ok.find(x=>x.id===pick)||ok[0]||app.varian[0];return v.path;}
  const appOfId=id=>window.NURIS_APPS.find(a=>a.id===id||(a.varian||[]).some(v=>v.id===id));
+ // Warna khas tiap aplikasi (sama dengan logo & nuris-shell): kartu Beranda diberi tepi kanan & bawah berwarna seperti tombol 3D (12 Des 2026).
+ const WARNA_APP={mutabaah:'#1d5fa8',yaumiyyah:'#0b7285','rapor-pesantren':'#6f42a6',simka:'#b3343a',infrastruktur:'#52606d',absensi:'#9a5b13',monitoring:'#3b4a8c'};
+ (function(){if(document.getElementById('kartu-3d'))return;const st=document.createElement('style');st.id='kartu-3d';st.textContent=
+  '#app-grid .app-card[data-app-id]{position:relative;border:1.5px solid color-mix(in srgb,var(--app-warna) 45%,#fff)!important;border-radius:22px!important;box-shadow:6px 7px 0 0 var(--app-warna),0 10px 22px -12px color-mix(in srgb,var(--app-warna) 55%,transparent)!important;margin:0 6px 8px 0;transition:transform .12s ease,box-shadow .12s ease,background-color .15s ease!important}'+
+  '#app-grid .app-card[data-app-id] .label{color:var(--app-warna)!important;font-weight:700}'+
+  '#app-grid .app-card[data-app-id] .card-action{color:var(--app-warna)!important}'+
+  '#app-grid .app-card[data-app-id] .icon{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--app-warna) 35%,#fff)}'+
+  '#app-grid .app-card[data-app-id][href]:hover{background:color-mix(in srgb,var(--app-warna) 7%,#fff)!important;transform:translate(-1px,-1px);box-shadow:7px 8px 0 0 var(--app-warna),0 14px 26px -12px color-mix(in srgb,var(--app-warna) 60%,transparent)!important}'+
+  '#app-grid .app-card[data-app-id][href]:active{transform:translate(5px,6px);box-shadow:1px 1px 0 0 var(--app-warna)!important;background:color-mix(in srgb,var(--app-warna) 10%,#fff)!important}'+
+  '#app-grid .app-card[data-app-id][href]:focus-visible{outline:3px solid var(--app-warna);outline-offset:3px}'+
+  '#app-grid .app-card.disabled[data-app-id]{box-shadow:6px 7px 0 0 #d5dbd7!important;border-color:#e3e8e5!important;opacity:.85}'+
+  '@media (prefers-reduced-motion:reduce){#app-grid .app-card[data-app-id]{transition:none!important}#app-grid .app-card[data-app-id][href]:hover,#app-grid .app-card[data-app-id][href]:active{transform:none}}';
+  document.head.append(st);})();
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
  function mount() {
   session.apps.infrastruktur=['pimpinan','admin'].includes(String(session.mutabaahUser.role||'').toLowerCase());$('login').hidden=true;$('loading').hidden=true;$('workspace').hidden=false;document.querySelector('.skip-link').href='#home';
@@ -36,7 +49,7 @@
   $('app-grid').replaceChildren();$('apps-empty').hidden=window.NURIS_APPS.length>0;
   for(const app of window.NURIS_APPS.filter(a=>(!a.admin||session.apps[a.id])&&(!a.hanya||allowedOf(a)))){
    const allowed=allowedOf(app), card=document.createElement(allowed?'a':'article');
-   card.className='app-card'+(allowed?'':' disabled');if(allowed)card.href='#'+app.id;
+   card.className='app-card'+(allowed?'':' disabled');if(allowed)card.href='#'+app.id;card.dataset.appId=app.id;card.style.setProperty('--app-warna',WARNA_APP[app.id]||'#0d4a28');
    card.innerHTML='<div class="icon app-logo"><img src="/logo-app/'+app.id+'.svg?v=20261124d" alt="" width="34" height="34" decoding="async"></div><div class="label"></div><h3></h3><p></p><div class="card-action"></div>';
    card.querySelector('.label').textContent=app.label;card.querySelector('h3').textContent=app.name;card.querySelector('p').textContent=app.description;
    card.querySelector('.card-action').textContent=allowed?'Buka '+app.short:'Belum ada penugasan. Hubungi pimpinan.';
