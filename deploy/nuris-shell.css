@@ -422,3 +422,14 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsp-mtc{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .nsp-mtc i{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;line-height:16px}
 .nsp-mtc i.h-a{background:#2f8f5b;color:#fff}.nsp-mtc i.h-bp{background:#1d5fa8;color:#fff}.nsp-mtc i.h-b{background:#f2b632;color:#0b3d2e}.nsp-mtc i.h-c{background:#c2414b;color:#fff}
+/* Perbaikan 12 Des i: tombol Simpan selalu terlihat. Tinggi lembar mengikuti layar yang benar-benar tampak (dvh),
+   isi lembar boleh mengecil, dan area nilai (Makhraj/Tajwid/Nilai + deskripsi) bergulir sendiri bila layar pendek. */
+.nsp-sheet{max-height:92vh;max-height:92dvh}
+@media(min-width:700px){.nsp-sheet{max-height:86vh;max-height:86dvh}}
+.nsp-body{min-height:0}
+.nsp-foot{flex-shrink:0}
+.nsp-nilai-area{max-height:min(36dvh,300px);overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}
+@supports not (height:1dvh){.nsp-nilai-area{max-height:min(32vh,280px)}}
+.nsp-foot-t .nsp-nilai button{height:34px}
+.nsp-desk{font-size:11px;margin-bottom:6px}
+@media(max-height:640px){.nsp-nilai-area{max-height:30dvh}.nsp-nilai button{height:32px}}

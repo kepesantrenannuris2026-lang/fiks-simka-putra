@@ -885,7 +885,7 @@
     root.innerHTML = `<div class="nsp-scrim" data-tutup></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="${judul}">
       <header class="nsp-head"><div class="nsp-grip"></div><h2>${judul}</h2><p>${esc(nama)}${nama ? ' · ' : ''}halaman & baris dihitung otomatis (Mushaf Madinah 15 baris)</p></header>
       <div class="nsp-body"></div>
-      <footer class="nsp-foot${mode === 't' ? ' nsp-foot-t' : ''}">${mode === 't' ? nilaiBaris('mk', 'Makhraj', 'data-mk') + nilaiBaris('tj', 'Tajwid', 'data-tj') : ''}${nilaiBaris(mode, 'Nilai', 'data-nilai').replace('aria-label="Nilai Nilai"', `aria-label="Nilai ${judul}"`)}<div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
+      <footer class="nsp-foot${mode === 't' ? ' nsp-foot-t' : ''}"><div class="nsp-nilai-area">${mode === 't' ? nilaiBaris('mk', 'Makhraj', 'data-mk') + nilaiBaris('tj', 'Tajwid', 'data-tj') : ''}${nilaiBaris(mode, 'Nilai', 'data-nilai').replace('aria-label="Nilai Nilai"', `aria-label="Nilai ${judul}"`)}</div><div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
     document.body.append(root); document.documentElement.classList.add('nsp-kunci');
     spRender(); ikutiPasang(root);
   }
