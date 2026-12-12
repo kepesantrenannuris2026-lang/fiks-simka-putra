@@ -249,6 +249,8 @@ export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan:
       tahsin: barisToHal(r ? r.tahsin_baris : 0), ziyadah: barisToHal(r ? r.ziyadah_baris : 0), murajaah: barisToHal(r ? r.murajaah_baris : 0),
       nilai_tahsin: r && r.nilai_tahsin != null ? r.nilai_tahsin : "", nilai_ziyadah: r && r.nilai_ziyadah != null ? r.nilai_ziyadah : "",
       nilai_murajaah: r && r.nilai_murajaah != null ? r.nilai_murajaah : "",
+      // Makhraj & tajwid dinilai di lembar Setor › Tahsin (12 Des 2026); rerata bulanan menggantikan penilaian menu Santri.
+      nilai_makhraj: r && r.nilai_makhraj != null ? r.nilai_makhraj : "", nilai_tajwid: r && r.nilai_tajwid != null ? r.nilai_tajwid : "",
       ziyadah_surat: r ? r.ziyadah_surat : "", murajaah_juz: r ? r.murajaah_juz : "", catatan: r ? r.catatan : "",
       tahsin_teks: r ? r.tahsin_teks || "" : "", // surat/Iqro' tahsin (diisi lewat pemilih di nuris-shell)
       terakhir: r ? r.dicatat_pada_str : "", hafalan: hafalan[x.id]?.total?.teks || "0", lulus_target: !!hafalan[x.id]?.lulus_target, target_lulusan_juz: hafalan[x.id]?.target_juz,
@@ -302,6 +304,9 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
         ziyadah_surat: U.safeText(d.ziyadah_surat, 300), murajaah_juz: U.safeText(d.murajaah_juz, 200), catatan: U.safeText(d.catatan, 1000),
         // Teks tahsin hanya dikirim oleh pemilih (nuris-shell); bila tidak dikirim, nilai lama tetap.
         ...(d.tahsin_teks !== undefined ? { tahsin_teks: U.safeText(d.tahsin_teks, 200) } : {}),
+        // Makhraj & tajwid hanya dikirim oleh lembar Tahsin (nuris-shell); bila tidak dikirim, nilai lama tetap.
+        ...(d.nilai_makhraj !== undefined ? { nilai_makhraj: nilaiSetoran(d.nilai_makhraj, L + "nilai makhraj") } : {}),
+        ...(d.nilai_tajwid !== undefined ? { nilai_tajwid: nilaiSetoran(d.nilai_tajwid, L + "nilai tajwid") } : {}),
       },
     };
   });
@@ -316,7 +321,7 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
       // Kehadiran tidak diisi sama sekali pada catatan baru → semua hadir sesuai jumlah pertemuan pekanan.
       if (!old && v.kosongAbsen) v.f.hadir = T.pertemuanPekan(x);
       // Huruf yang tidak berubah dari nilai lama (mis. 88 = B+) tetap memakai angka lamanya.
-      (["nilai_tahsin", "nilai_ziyadah", "nilai_murajaah"] as const).forEach((k) => {
+      (["nilai_tahsin", "nilai_ziyadah", "nilai_murajaah", "nilai_makhraj", "nilai_tajwid"] as const).forEach((k) => {
         const f: any = v.f;
         if (f[k] && typeof f[k] === "object") f[k] = old && old[k] != null && T.hurufNilai(old[k]) === f[k].huruf ? Number(old[k]) : T.hurufKeNilai(f[k].huruf);
       });
@@ -333,6 +338,9 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
   });
   // Juz yang tuntas lewat ziyadah otomatis ditandai "juz selesai" (tanda manual tidak pernah dihapus).
   try { await rekapJuzZiyadah(valid.filter((v) => v.f.ziyadah_surat).map((v) => v.x.id), u, ctx); } catch (e) { console.error("rekap juz ziyadah", e); }
+  // Penilaian makhraj & tajwid bulanan = rerata nilai pekanan dari lembar Tahsin.
+  const mt = valid.filter((v) => "nilai_makhraj" in v.f || "nilai_tajwid" in v.f).map((v) => v.x);
+  if (mt.length) { try { await rekapTajwidBulanan(u, ym, mt); } catch (e) { console.error("rekap tajwid bulanan", e); } }
   await ctx.kick();
   return { ok: true, count: valid.length, periode: { tahun, bulan, pekan } };
 }
@@ -1435,6 +1443,49 @@ export async function savePenilaianTajwid(u: User, santriId: any, d: any, ctx: C
   await ctx.kick();
   return { ok: true, makhraj: rec.makhraj, tajwid: rec.tajwid, ym: rec.ym };
 }
+/** Rekap penilaian makhraj & tajwid bulanan dari nilai pekanan Setor › Tahsin (12 Des 2026).
+ *  Rerata semua pekan di bulan itu → satu baris penilaian_tajwid (santri, bulan) yang dipakai dashboard, kartu santri,
+ *  ujian semester & rapor. Aspek yang tidak punya nilai pekanan memakai nilai yang sudah ada (bila ada). */
+const PENILAI_REKAP = "Rekap setoran tahsin";
+async function rekapTajwidBulanan(u: User, ym: string, santri: any[]) {
+  const ids = santri.map((x) => x.id);
+  const rows = await q("SELECT santri_id, nilai_makhraj, nilai_tajwid FROM setoran WHERE ym=$1 AND santri_id = ANY($2) AND (nilai_makhraj IS NOT NULL OR nilai_tajwid IS NOT NULL)", [ym, ids]);
+  const by: Record<string, any[]> = {}; rows.forEach((r: any) => (by[r.santri_id] ||= []).push(r));
+  const rata = (a: any[], k: string) => { const v = a.map((r) => r[k]).filter((x) => x != null).map(Number); return v.length ? { n: v.length, avg: Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 } : null; };
+  await tx(async (run) => {
+    const olds = await run("SELECT * FROM penilaian_tajwid WHERE ym=$1 AND santri_id = ANY($2)", [ym, ids]);
+    const om: Record<string, any> = {}; olds.forEach((o: any) => (om[o.santri_id] = o));
+    for (const x of santri) {
+      const a = by[x.id] || [], old = om[x.id] || null, mk = rata(a, "nilai_makhraj"), tj = rata(a, "nilai_tajwid");
+      if (!mk && !tj) {
+        // Semua nilai pekanan dikosongkan → hapus hanya rekap otomatis (penilaian manual lama dibiarkan).
+        if (old && old.penilai === PENILAI_REKAP) {
+          await run("DELETE FROM penilaian_tajwid WHERE id=$1", [old.id]);
+          await enqueue(run, "PenilaianTajwid", "delete", { id: old.id });
+          await audit(run, u, "DELETE", "PenilaianTajwid", old.id, old, null);
+        }
+        continue;
+      }
+      const asp = (k: "makhraj" | "tajwid", r: { n: number; avg: number } | null) => {
+        if (r) { const p = T.predikatNilai(r.avg); return { [k + "_nilai"]: r.avg, [k]: p, ["ket_" + k]: T.INDIKATOR[k]?.[p] || "" }; }
+        return { [k + "_nilai"]: old ? old[k + "_nilai"] : null, [k]: old ? old[k] || "" : "", ["ket_" + k]: old ? old["ket_" + k] || "" : "" };
+      };
+      const n = Math.max(mk?.n || 0, tj?.n || 0);
+      const rec: any = {
+        id: old ? old.id : `${x.id}|${ym}`, santri_id: x.id, santri_nama: U.clip(x.nama, 200), unit: x.unit || "", tingkat: x.tingkat || "", halaqah: x.halaqah || "", musyrif: x.musyrif || "",
+        ym, tanggal: U.todayWib().slice(0, 7) === ym ? U.todayWib() : (old?.tanggal || `${ym}-01`),
+        ...asp("makhraj", mk), ...asp("tajwid", tj),
+        catatan: `Rerata ${n} penilaian pekanan (Setor › Tahsin)`, penilai: PENILAI_REKAP,
+        diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString(),
+      };
+      const cols = Object.keys(rec);
+      await run(`INSERT INTO penilaian_tajwid (${cols.join(",")}) VALUES (${cols.map((_, i) => "$" + (i + 1)).join(",")})
+        ON CONFLICT (santri_id, ym) DO UPDATE SET ${cols.filter((c) => !["id", "santri_id", "ym"].includes(c)).map((c) => c + "=EXCLUDED." + c).join(",")}`, cols.map((c) => rec[c]));
+      await enqueue(run, "PenilaianTajwid", "upsert", { ...rec, makhraj_nilai: rec.makhraj_nilai ?? "", tajwid_nilai: rec.tajwid_nilai ?? "" });
+      await audit(run, u, old ? "UPDATE" : "CREATE", "PenilaianTajwid", rec.id, old, rec);
+    }
+  });
+}
 /** Penilaian terakhir dalam rentang semester (untuk ujian & raport). */
 async function penilaianSemester(santriId: string, sem: { dari: string; sampai: string }) {
   return (await q("SELECT makhraj_nilai, makhraj, ket_makhraj, tajwid_nilai, tajwid, ket_tajwid FROM penilaian_tajwid WHERE santri_id=$1 AND ym >= $2 AND ym <= $3 ORDER BY ym DESC LIMIT 1", [santriId, sem.dari, sem.sampai]))[0] || null;
@@ -2405,6 +2456,7 @@ export async function getSetoranHarian(u: User, tanggal: any, hk?: string) {
       hadir: r ? r.hadir : pertemuanHarian(x), sakit: r ? r.sakit || "" : "", izin: r ? r.izin || "" : "", alfa: r ? r.alfa || "" : "",
       tahsin: barisToHal(r ? r.tahsin_baris : 0), ziyadah: barisToHal(r ? r.ziyadah_baris : 0), murajaah: barisToHal(r ? r.murajaah_baris : 0),
       nilai_tahsin: r?.nilai_tahsin || "", nilai_ziyadah: r?.nilai_ziyadah || "", nilai_murajaah: r?.nilai_murajaah || "",
+      nilai_makhraj: r?.nilai_makhraj || "", nilai_tajwid: r?.nilai_tajwid || "",
       tahsin_teks: r?.tahsin_teks || "", ziyadah_surat: r?.ziyadah_surat || "", murajaah_juz: r?.murajaah_juz || "", catatan: r?.catatan || "",
       hari_terisi: hs.map((h) => h.tgl), pekan_ada: S.adaPekan.has(x.id), pekan_manual: !!S.manual[x.id],
     };
@@ -2434,6 +2486,8 @@ export async function saveSetoranHarian(u: User, tanggal: any, items: any[], ops
       tahsin_baris: validateAmount(d, "tahsin", L + "tahsin"), ziyadah_baris: validateAmount(d, "ziyadah", L + "ziyadah"), murajaah_baris: validateAmount(d, "murajaah", L + "murajaah"),
       nilai_tahsin: nl(d.nilai_tahsin, L + "nilai tahsin"), nilai_ziyadah: nl(d.nilai_ziyadah, L + "nilai ziyadah"), nilai_murajaah: nl(d.nilai_murajaah, L + "nilai murajaah"),
       tahsin_teks: U.safeText(d.tahsin_teks, 200), ziyadah_surat: U.safeText(d.ziyadah_surat, 300), murajaah_juz: U.safeText(d.murajaah_juz, 200), catatan: U.safeText(d.catatan, 1000),
+      ...(d.nilai_makhraj !== undefined ? { nilai_makhraj: nl(d.nilai_makhraj, L + "nilai makhraj") } : {}),
+      ...(d.nilai_tajwid !== undefined ? { nilai_tajwid: nl(d.nilai_tajwid, L + "nilai tajwid") } : {}),
     };
     ["hadir", "sakit", "izin", "alfa"].forEach((k) => (f[k] = f[k] ?? 0));
     if (["hadir", "sakit", "izin", "alfa"].every((k) => d[k] === "" || d[k] == null)) f.hadir = pertemuanHarian(x);
@@ -2472,6 +2526,7 @@ export async function saveSetoranHarian(u: User, tanggal: any, items: any[], ops
       santri_id: id, hadir: cap(sum("hadir")), sakit: cap(sum("sakit")), izin: cap(sum("izin")), alfa: cap(sum("alfa")),
       ...hb("tahsin"), ...hb("ziyadah"), ...hb("murajaah"),
       nilai_tahsin: hurufRata(hs.map((r) => r.nilai_tahsin)), nilai_ziyadah: hurufRata(hs.map((r) => r.nilai_ziyadah)), nilai_murajaah: hurufRata(hs.map((r) => r.nilai_murajaah)),
+      nilai_makhraj: hurufRata(hs.map((r) => r.nilai_makhraj)), nilai_tajwid: hurufRata(hs.map((r) => r.nilai_tajwid)),
       tahsin_teks: gabung(hs.map((r) => r.tahsin_teks), 200), ziyadah_surat: gabung(hs.map((r) => r.ziyadah_surat), 300), murajaah_juz: gabung(hs.map((r) => r.murajaah_juz), 200),
       catatan: U.clip(hs.filter((r) => String(r.catatan || "").trim()).map((r) => tglPendek(r.tgl) + ": " + String(r.catatan).trim()).join(" · "), 1000),
     });

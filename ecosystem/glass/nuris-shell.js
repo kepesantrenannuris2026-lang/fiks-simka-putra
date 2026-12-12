@@ -430,7 +430,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); tajwidPindah(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -756,13 +756,45 @@
     root.querySelector('.nsp-sum').innerHTML = h.ada ? `<b>${esc(h.teks)}</b><br>= ${hitung}${sp.tab === 'iqro' ? '' : ' <small>(Mushaf Madinah)</small>'}${kepanjangan ? `<br><span class="nsp-warn">Teks ${h.teks.length} karakter, maksimal ${maksTeks}. Gabungkan bagian yang bersambung atau pilih per juz.</span>` : ''}` : 'Belum ada yang dipilih.';
     if (sp.rg && sp.rgMulai && sp.tab === 'surat') root.querySelector('.nsp-sum').insertAdjacentHTML('afterbegin', `<span class="nsp-rgnow">Rentang mulai <b>${esc(SURAT[sp.rgMulai - 1][0])}</b> — ketuk surat terakhir.</span><br>`);
     root.querySelectorAll('[data-nilai]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nilai === sp.nilai)));
-    const nilaiBerubah = sp.nilai !== sp.nilaiAwal;
+    root.querySelectorAll('[data-mk]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mk === sp.mk)));
+    root.querySelectorAll('[data-tj]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tj === sp.tj)));
+    root.querySelectorAll('[data-desk]').forEach((p) => { const k = p.dataset.desk, h = k === 'mk' ? sp.mk : k === 'tj' ? sp.tj : sp.nilai; const t = (h && DESK[k]?.[h]) || ''; if (p.textContent !== t) p.textContent = t; p.hidden = !t; });
+    const nilaiBerubah = sp.nilai !== sp.nilaiAwal || (sp.mode === 't' && (sp.mk !== sp.mkAwal || sp.tj !== sp.tjAwal));
     root.querySelector('[data-ok]').disabled = !((h.ada && valid && h.L != null) || (!h.ada && nilaiBerubah));
   }
   // Nilai A/B+/B/C tiap aspek kini dipilih di lembar pemilih masing-masing (Tahsin/Ziyadah/Murajaah).
   // Tombol nilai asli (React, di bagian yang dulu "Nilai, surat, dan catatan") disembunyikan dan diklik dari sini,
   // sehingga catatan otomatis dari nilai tetap berjalan seperti biasa.
   const NILAI_H = ['A', 'B+', 'B', 'C'];
+  /* Makhraj & tajwid dinilai di lembar Tahsin (12 Des 2026), menggantikan "Penilaian makhraj & tajwid" di menu Santri.
+     Rerata nilai pekanan sebulan dihitung server → penilaian bulanan (dashboard, kartu santri, ujian semester, rapor).
+     Deskripsi tiap huruf tampil kecil di bawah tombol begitu huruf dipilih. */
+  const DESK = {
+    t: { A: 'Bacaan tartil; makhraj dan hukum tajwid sudah tepat.', 'B+': 'Bacaan baik; sesekali makhraj atau tajwid kurang tepat.', B: 'Bacaan cukup; masih ada kesalahan makhraj/tajwid yang perlu dibenahi.', C: 'Bacaan perlu bimbingan intensif pada makhraj dan tajwid.' },
+    z: { A: 'Hafalan baru sangat lancar tanpa kesalahan.', 'B+': 'Hafalan baru lancar, sedikit tersendat.', B: 'Hafalan baru cukup lancar, beberapa kali lupa/tersendat.', C: 'Hafalan baru belum lancar; perlu diulang sebelum menambah.' },
+    m: { A: 'Murajaah sangat lancar, hafalan lama terjaga.', 'B+': 'Murajaah lancar, sesekali perlu dituntun.', B: 'Murajaah cukup; beberapa bagian mulai lupa.', C: 'Murajaah lemah; hafalan lama perlu dikuatkan.' },
+    mk: { A: 'Semua huruf keluar dari makhraj yang tepat dan tepat membedakan huruf yang serupa.', 'B+': 'Hampir semua huruf tepat; beberapa huruf kurang jelas dan makhraj serupa kadang tertukar, namun tidak mengganggu bacaan.', B: 'Mayoritas huruf tepat, namun kesalahan masih terlihat dan makhraj huruf serupa sering tertukar. Perlu penguatan dasar makhraj.', C: 'Banyak huruf keluar dari makhraj yang kurang tepat sehingga bunyi berubah. Perlu bimbingan khusus.' },
+    tj: { A: 'Menerapkan hukum tajwid dengan benar dan konsisten; panjang pendek mad sangat terkontrol.', 'B+': "Menerapkan tajwid dengan kesalahan minor sesekali (ikhfa'/idgham kurang sempurna, mad kurang pas).", B: 'Menerapkan banyak hukum tajwid, tetapi kesalahan cukup sering (mad tidak stabil, dengung kadang hilang). Perlu latihan penguatan.', C: 'Hukum tajwid belum diterapkan. Perlu pembinaan dasar dari awal.' },
+  };
+  const hcls = (h) => 'h-' + (h === 'B+' ? 'bp' : h.toLowerCase());
+  const nilaiBaris = (key, label, attr) => `<div class="nsp-nilai" role="group" aria-label="Nilai ${label}"><span>${label}</span>${NILAI_H.map((h) => `<button type="button" ${attr}="${h}" class="${hcls(h)}">${h}</button>`).join('')}</div><p class="nsp-desk" data-desk="${key}" aria-live="polite"></p>`;
+  const mtChip = (mt) => (mt && (mt.mk || mt.tj) ? `<span class="nsp-mtc">${mt.mk ? `<i class="${hcls(mt.mk)}" title="Makhraj">Makhraj ${esc(mt.mk)}</i>` : ''}${mt.tj ? `<i class="${hcls(mt.tj)}" title="Tajwid">Tajwid ${esc(mt.tj)}</i>` : ''}</span>` : '');
+  const hurufAngka = (v) => { if (v === '' || v == null || isNaN(Number(v))) return ''; const n = Number(v); return n >= 90 ? 'A' : n >= 80 ? 'B+' : n >= 70 ? 'B' : 'C'; };
+  const mtPeta = () => (window.__nspMT = window.__nspMT || {});
+  function mtKini(kartu) {
+    if (kartu._nsh) return kartu._nsh.mt();
+    const id = rowKartu(kartu)?.santri_id; const v = id && mtPeta()[id];
+    return { mk: v?.mk || '', tj: v?.tj || '' };
+  }
+  function mtTulis(kartu, v) {
+    if (kartu._nsh) return kartu._nsh.setMt(v);
+    const id = rowKartu(kartu)?.santri_id; if (!id) return;
+    mtPeta()[id] = { mk: v.mk || '', tj: v.tj || '' };
+    (window.__nspMTUbah = window.__nspMTUbah || {})[id] = JSON.stringify(window.__nspSetorArgs || []);
+    // Tandai kartu React "berubah" agar ikut terkirim saat Simpan (nilai makhraj/tajwid disisipkan penyadap fetch).
+    const b = stepper(kartu, 't', 'baris');
+    if (b) { const asal = b.value, lain = asal === '1' ? '2' : '1'; setInput(b, lain); setInput(b, asal); }
+  }
   const togelBagian = (kartu) => [...kartu.querySelectorAll('button[aria-expanded]')].find((x) => /Nilai, surat|^\s*Catatan/.test(x.textContent || ''));
   function bukaBagian(kartu) {
     const tg = togelBagian(kartu); if (!tg || tg.getAttribute('aria-expanded') === 'true') return;
@@ -824,7 +856,7 @@
     if (!token) return;
     const f = window.__nspFetchAsli || window.fetch;
     f('https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'x-region': 'ap-southeast-1' }, body: JSON.stringify({ fn: 'getSetoranFormData', args: [H.t, H.b, H.p] }) })
-      .then((r) => r.json()).then((j) => { (j?.data?.rows || []).forEach((r) => { if (r?.santri_id && !(r.santri_id in tahsinTeks) && 'tahsin_teks' in r) tahsinTeks[r.santri_id] = r.tahsin_teks || ''; }); jadwal(); }).catch(() => {});
+      .then((r) => r.json()).then((j) => { (j?.data?.rows || []).forEach((r) => { if (r?.santri_id && !(r.santri_id in tahsinTeks) && 'tahsin_teks' in r) tahsinTeks[r.santri_id] = r.tahsin_teks || ''; if (r?.santri_id && 'nilai_makhraj' in r && !(r.santri_id in mtPeta())) mtPeta()[r.santri_id] = { mk: hurufAngka(r.nilai_makhraj), tj: hurufAngka(r.nilai_tajwid) }; }); jadwal(); }).catch(() => {});
   }
   /** Teks surat/juz tersimpan untuk kartu ini (kolom asli bila terbuka, selain itu dari state React). */
   function teksKartu(kartu, mode) {
@@ -840,6 +872,7 @@
     const v = teksKartu(kartu, mode);
     sp = { kartu, mode, q: '', jf: 30, pick: true, segs: [], juz: new Set(), iqro: [], tab: mode === 'm' ? 'juz' : 'surat', lama: '', rg: mode !== 't', rgMulai: 0 };
     sp.nilai = sp.nilaiAwal = nilaiKini(kartu, mode);
+    if (mode === 't') { const v = mtKini(kartu); sp.mk = sp.mkAwal = v.mk; sp.tj = sp.tjAwal = v.tj; }
     if (mode === 'z') { const g = parseSeg(v); if (g) sp.segs = g; else sp.lama = v; }
     else if (mode === 'm') { const j = parseJuz(v); if (j) sp.juz = new Set(j); else { const g = parseSeg(v); if (g) { sp.segs = g; sp.tab = 'surat'; } else sp.lama = v; } }
     else { const t = v; const iq = [...t.matchAll(/Iqro' (\d) hal (\d+)(?:–(\d+))?/g)].map((m) => ({ j: +m[1], a: +m[2], b: +(m[3] || m[2]) })); if (iq.length) { sp.iqro = iq; sp.tab = 'iqro'; } else { const g = parseSeg(t); if (g && g.length) sp.segs = g; } }
@@ -849,7 +882,7 @@
     root.innerHTML = `<div class="nsp-scrim" data-tutup></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="${judul}">
       <header class="nsp-head"><div class="nsp-grip"></div><h2>${judul}</h2><p>${esc(nama)}${nama ? ' · ' : ''}halaman & baris dihitung otomatis (Mushaf Madinah 15 baris)</p></header>
       <div class="nsp-body"></div>
-      <footer class="nsp-foot"><div class="nsp-nilai" role="group" aria-label="Nilai ${judul}"><span>Nilai</span>${NILAI_H.map((h) => `<button type="button" data-nilai="${h}" class="h-${h === 'B+' ? 'bp' : h.toLowerCase()}">${h}</button>`).join('')}</div><div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
+      <footer class="nsp-foot${mode === 't' ? ' nsp-foot-t' : ''}">${mode === 't' ? nilaiBaris('mk', 'Makhraj', 'data-mk') + nilaiBaris('tj', 'Tajwid', 'data-tj') : ''}${nilaiBaris(mode, 'Nilai', 'data-nilai').replace('aria-label="Nilai Nilai"', `aria-label="Nilai ${judul}"`)}<div class="nsp-sum"></div><div class="nsp-btns"><button type="button" data-kosong>Kosongkan</button><button type="button" data-tutup>Batal</button><button type="button" class="pri" data-ok>Simpan</button></div></footer></section>`;
     document.body.append(root); document.documentElement.classList.add('nsp-kunci');
     spRender(); ikutiPasang(root);
   }
@@ -879,6 +912,8 @@
     if (!t) return;
     const d = t.dataset, i = +d.i;
     if (d.nilai) { sp.nilai = sp.nilai === d.nilai ? '' : d.nilai; spRender(); return; }
+    if (d.mk) { sp.mk = sp.mk === d.mk ? '' : d.mk; spRender(); return; }
+    if (d.tj) { sp.tj = sp.tj === d.tj ? '' : d.tj; spRender(); return; }
     if (d.ok !== undefined) {
       const h = spHitung();
       if (h.ada) {
@@ -888,6 +923,7 @@
         spTulis(sp.kartu, sp.mode, h.teks, hal, baris);
       }
       if (sp.nilai !== sp.nilaiAwal) nilaiTulis(sp.kartu, sp.mode, sp.nilai);
+      if (sp.mode === 't' && (sp.mk !== sp.mkAwal || sp.tj !== sp.tjAwal)) mtTulis(sp.kartu, { mk: sp.mk, tj: sp.tj });
       spTutup(); return;
     }
     if (d.kosong !== undefined) { spTulis(sp.kartu, sp.mode, '', 0, 0); spTutup(); return; }
@@ -950,9 +986,9 @@
       const hal = Number(h.value) || 0, baris = Number(stepper(kartu, mode, 'baris')?.value) || 0;
       const teks = teksKartu(kartu, mode);
       const isi = hal || baris ? `${teksHB(hal * 15 + baris)}${teks ? ' · ' + teks : ''}` : teks;
-      const nl = nilaiKini(kartu, mode);
-      const sig = isi + '|' + mode + '|' + nl;
-      if (btn.dataset.sig !== sig) { btn.dataset.sig = sig; btn.innerHTML = `<span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span></span>${nl ? `<span class="nsp-nl h-${nl === 'B+' ? 'bp' : nl.toLowerCase()}" title="Nilai ${LABEL[mode]}">${esc(nl)}</span>` : ''}<span class="nsp-go">›</span>`; }
+      const nl = nilaiKini(kartu, mode), mt = mode === 't' ? mtKini(kartu) : null;
+      const sig = isi + '|' + mode + '|' + nl + (mt ? '|' + mt.mk + '|' + mt.tj : '');
+      if (btn.dataset.sig !== sig) { btn.dataset.sig = sig; btn.innerHTML = `<span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span>${mtChip(mt)}</span>${nl ? `<span class="nsp-nl h-${nl === 'B+' ? 'bp' : nl.toLowerCase()}" title="Nilai ${LABEL[mode]}">${esc(nl)}</span>` : ''}<span class="nsp-go">›</span>`; }
       if (mode === 'm') nujPasang(btn, kartu);
     }
     // 2) Kolom teks surat/juz di "Nilai, surat, dan catatan" disembunyikan (sudah diisi lewat pemilih di atas).
@@ -1137,6 +1173,17 @@
   }
   const setorAwal = new WeakSet(), setorAmat = new WeakSet();
   /** Tampilkan teks pengganti tanpa menyentuh node teks milik React: elemen asli disembunyikan, salinan di sebelahnya. */
+  /* Menu ⋯ kartu Santri: "Penilaian makhraj & tajwid" dihapus (dinilai di Setor › Tahsin sejak 12 Des 2026). */
+  function tajwidPindah() {
+    if (APP !== 'mutabaah') return;
+    for (const b of document.querySelectorAll('button.block.w-full')) if (b.textContent.trim() === 'Penilaian makhraj & tajwid' && b.style.display !== 'none') b.style.display = 'none';
+    for (const el of document.querySelectorAll('p, span')) {
+      if (el.dataset.npSalin || el.children.length > 3) continue;
+      const t = el.textContent.trim();
+      if (t === 'Dari penilaian makhraj & tajwid di menu Santri') salinTeks(el, 'Rerata nilai makhraj & tajwid pekanan (Setor › Tahsin)');
+      else if (/^Belum dinilai semester ini\. Isi di menu Santri/.test(t)) salinTeks(el, 'Belum dinilai semester ini. Nilai makhraj & tajwid diisi di Setor → Tahsin; rerata bulanannya terisi otomatis.');
+    }
+  }
   function salinTeks(el, teks) {
     let c = el.nextElementSibling?.dataset?.npSalin ? el.nextElementSibling : null;
     if (teks == null || teks === el.textContent) { if (c) { c.remove(); el.style.display = ''; } return; }
@@ -1292,7 +1339,7 @@
     return { id: r.santri_id, nama: r.nama, meta: [r.unit, r.tingkat ? 'tingkat ' + r.tingkat : '', r.program].filter(Boolean).join(' · '), pertemuan: r.pertemuan, ada: r.ada,
       hadir: v(r.hadir), sakit: v(r.sakit), izin: v(r.izin), alfa: v(r.alfa),
       t: { teks: r.tahsin_teks || '', L: r.tahsin.baris_total }, z: { teks: r.ziyadah_surat || '', L: r.ziyadah.baris_total }, m: { teks: r.murajaah_juz || '', L: r.murajaah.baris_total },
-      nilai: { t: r.nilai_tahsin || '', z: r.nilai_ziyadah || '', m: r.nilai_murajaah || '' }, catatan: r.catatan || '', hari: r.hari_terisi || [], manual: r.pekan_manual, kosong: false };
+      nilai: { t: r.nilai_tahsin || '', z: r.nilai_ziyadah || '', m: r.nilai_murajaah || '' }, mk: r.nilai_makhraj || '', tj: r.nilai_tajwid || '', catatan: r.catatan || '', hari: r.hari_terisi || [], manual: r.pekan_manual, kosong: false };
   }
   function nshHk() { const a = window.__nspSetorArgs; return a ? a[3] : undefined; }
   async function nshMuat(tgl) {
@@ -1312,6 +1359,8 @@
       row: () => ({ santri_id: id, santri_nama: r()?.nama || '' }),
       nilai: (mode) => r()?.nilai[mode] || '',
       setNilai: (mode, h) => { const x = r(); if (!x) return; x.nilai[mode] = h || ''; ubah(); },
+      mt: () => ({ mk: r()?.mk || '', tj: r()?.tj || '' }),
+      setMt: (v) => { const x = r(); if (!x) return; x.mk = v.mk || ''; x.tj = v.tj || ''; ubah(); },
       teks: (mode) => r()?.[mode].teks || '',
       tulis: (mode, teks, hal, baris) => { const x = r(); if (!x) return; x[mode] = { teks, L: hal * 15 + baris }; ubah(); },
     };
@@ -1319,7 +1368,7 @@
   function nshPick(mode, x) {
     const L = x[mode].L, teks = x[mode].teks, nl = x.nilai[mode];
     const isi = L ? `${teksHB(L)}${teks ? ' · ' + teks : ''}` : teks;
-    return `<button type="button" class="nsp-pick nsp-pick-${mode}" data-nsp-buka="${mode}"><span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${LABEL[mode]} · ${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span></span>${nl ? `<span class="nsp-nl h-${nl === 'B+' ? 'bp' : nl.toLowerCase()}" title="Nilai ${LABEL[mode]}">${esc(nl)}</span>` : ''}<span class="nsp-go">›</span></button>`;
+    return `<button type="button" class="nsp-pick nsp-pick-${mode}" data-nsp-buka="${mode}"><span class="nsp-ic">${mode === 'z' ? '+' : mode === 'm' ? '↺' : 'ت'}</span><span class="nsp-val"><small>${LABEL[mode]} · ${mode === 't' ? "Al-Qur'an / Iqro'" : mode === 'z' ? 'Surat/ayat' : 'Juz atau surat'}</small><span>${isi ? esc(isi) : '<em>Ketuk untuk memilih</em>'}</span>${mode === 't' ? mtChip({ mk: x.mk, tj: x.tj }) : ''}</span>${nl ? `<span class="nsp-nl h-${nl === 'B+' ? 'bp' : nl.toLowerCase()}" title="Nilai ${LABEL[mode]}">${esc(nl)}</span>` : ''}<span class="nsp-go">›</span></button>`;
   }
   function nshKartu(x) {
     const d = nsh.data, senin = nshTgl(d.dari), ubah = nsh.dirty.has(x.id);
@@ -1369,7 +1418,7 @@
       if (x.kosong) { items.push({ santri_id: x.id, kosong: true }); continue; }
       const hb = (m) => ({ [`${m}_hal`]: Math.floor(x[m[0]].L / 15), [`${m}_baris`]: x[m[0]].L % 15 });
       items.push({ santri_id: x.id, hadir: x.hadir, sakit: x.sakit, izin: x.izin, alfa: x.alfa, ...hb('tahsin'), ...hb('ziyadah'), ...hb('murajaah'),
-        nilai_tahsin: x.nilai.t, nilai_ziyadah: x.nilai.z, nilai_murajaah: x.nilai.m, tahsin_teks: x.t.teks, ziyadah_surat: x.z.teks, murajaah_juz: x.m.teks, catatan: x.catatan });
+        nilai_tahsin: x.nilai.t, nilai_ziyadah: x.nilai.z, nilai_murajaah: x.nilai.m, nilai_makhraj: x.mk, nilai_tajwid: x.tj, tahsin_teks: x.t.teks, ziyadah_surat: x.z.teks, murajaah_juz: x.m.teks, catatan: x.catatan });
     }
     if (!items.length) return;
     nsh.simpan = true; nsh.pesan = ''; nshRender();

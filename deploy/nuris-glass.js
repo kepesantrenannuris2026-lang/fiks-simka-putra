@@ -18,10 +18,13 @@
     // Teks Tahsin yang diisi musyrif tetapi belum disimpan: santri_id → kunci periode (JSON args getSetoranFormData).
     // Muat ulang data periode yang sama (mis. refetch otomatis saat layar aktif lagi) tidak boleh menimpanya (12 Des 2026).
     const ubah = (window.__nspTahsinUbah = window.__nspTahsinUbah || {});
+    // Nilai makhraj & tajwid dari lembar Tahsin (12 Des 2026): santri_id → {mk, tj}; yang diubah dikirim saat saveSetoranBatch.
+    const mt = (window.__nspMT = window.__nspMT || {}), mtUbah = (window.__nspMTUbah = window.__nspMTUbah || {});
+    const huruf = (v) => { if (v === '' || v == null || isNaN(Number(v))) return ''; const n = Number(v); return n >= 90 ? 'A' : n >= 80 ? 'B+' : n >= 70 ? 'B' : 'C'; };
     const asli = window.fetch.bind(window);
     window.__nspFetchAsli = asli;
     window.fetch = async (input, init) => {
-      let fn = '', kunci = '', disimpan = [];
+      let fn = '', kunci = '', disimpan = [], mtKirim = [];
       try {
         const url = typeof input === 'string' ? input : input?.url || '';
         if (/supabase\.co\/functions\/v1\//.test(url) && init && typeof init.body === 'string' && init.body.startsWith('{"fn":"')) {
@@ -36,6 +39,8 @@
           if (fn === 'saveSetoranBatch' && Array.isArray(b.args?.[1])) {
             b.args[1] = b.args[1].map((it) => (it && it.santri_id in peta ? { ...it, tahsin_teks: peta[it.santri_id] } : it));
             disimpan = b.args[1].map((it) => it?.santri_id).filter((id) => id && id in ubah);
+            b.args[1] = b.args[1].map((it) => (it && it.santri_id in mtUbah ? { ...it, nilai_makhraj: mt[it.santri_id]?.mk || '', nilai_tajwid: mt[it.santri_id]?.tj || '' } : it));
+            mtKirim = b.args[1].map((it) => it?.santri_id).filter((id) => id && id in mtUbah);
             init = { ...init, body: JSON.stringify(b) };
           }
         }
@@ -48,8 +53,14 @@
           if (r.santri_id in ubah) { if (ubah[r.santri_id] === kunci || ubah[r.santri_id] === '[]') { ubah[r.santri_id] = kunci; return; } delete ubah[r.santri_id]; }
           peta[r.santri_id] = r.tahsin_teks || '';
         });
+        (j?.data?.rows || []).forEach((r) => {
+          if (!r || !r.santri_id || !('nilai_makhraj' in r)) return;
+          if (r.santri_id in mtUbah) { if (mtUbah[r.santri_id] === kunci || mtUbah[r.santri_id] === '[]') { mtUbah[r.santri_id] = kunci; return; } delete mtUbah[r.santri_id]; }
+          mt[r.santri_id] = { mk: huruf(r.nilai_makhraj), tj: huruf(r.nilai_tajwid) };
+        });
         window.dispatchEvent(new Event('nsp-tahsin'));
       }).catch(() => {});
+      if (fn === 'saveSetoranBatch' && mtKirim.length) res.clone().json().then((j) => { if (j && j.ok !== false && !j.error) mtKirim.forEach((id) => delete mtUbah[id]); }).catch(() => {});
       if (fn === 'saveSetoranBatch' && disimpan.length) res.clone().json().then((j) => { if (j && j.ok !== false && !j.error) disimpan.forEach((id) => delete ubah[id]); }).catch(() => {});
       return res;
     };
