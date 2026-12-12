@@ -7,14 +7,14 @@ import { api, ketPenyesuaian, hariIniWIB, bulanLabel, tanggalLabel, hariSingkat,
 
 const APP = 'Monitoring Kinerja';
 const app = document.getElementById('app')!;
-const I2 = { target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', unit: '<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', note: '<path d="M5 3h14v14l-4 4H5z"/><path d="M15 21v-4h4M8 8h8M8 12h6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' };
+const I2 = { target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', unit: '<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', note: '<path d="M5 3h14v14l-4 4H5z"/><path d="M15 21v-4h4M8 8h8M8 12h6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', wa: '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z"/>' };
 const NAV: NavItem[] = [
   { id: 'ringkas', label: 'Ringkasan', icon: I.home },
   { id: 'kasi', label: 'Kasi', icon: I2.target, group: 'Kinerja' }, { id: 'unit', label: 'Koordinator unit', icon: I2.unit, group: 'Kinerja' }, { id: 'musyrif', label: 'Musyrif/ah', icon: I2.person, group: 'Kinerja' },
-  { id: 'absensi', label: 'Absensi', icon: I2.clock, group: 'Data' }, { id: 'catatan', label: 'Catatan', icon: I2.note, group: 'Data' }, { id: 'pengaturan', label: 'Pengaturan', icon: I.gear, group: 'Data' },
+  { id: 'pengingat', label: 'Pengingat WA', icon: I2.wa, group: 'Data' }, { id: 'absensi', label: 'Absensi', icon: I2.clock, group: 'Data' }, { id: 'catatan', label: 'Catatan', icon: I2.note, group: 'Data' }, { id: 'pengaturan', label: 'Pengaturan', icon: I.gear, group: 'Data' },
 ];
 const BOTTOM = ['ringkas', 'kasi', 'unit', 'musyrif'].map((id) => NAV.find((n) => n.id === id)!);
-const JUDUL: Record<string, string> = { ringkas: 'Ringkasan kinerja', kasi: 'Kinerja Kasi', unit: 'Koordinator unit', musyrif: 'Musyrif/ah', absensi: 'Absensi musyrif/ah', catatan: 'Catatan tindak lanjut', pengaturan: 'Pengaturan', detail: 'Rincian musyrif/ah' };
+const JUDUL: Record<string, string> = { pengingat: 'Pengingat WhatsApp', ringkas: 'Ringkasan kinerja', kasi: 'Kinerja Kasi', unit: 'Koordinator unit', musyrif: 'Musyrif/ah', absensi: 'Absensi musyrif/ah', catatan: 'Catatan tindak lanjut', pengaturan: 'Pengaturan', detail: 'Rincian musyrif/ah' };
 const st: any = { view: location.hash.slice(1) || 'ringkas', user: null, bulan: hariIniWIB().slice(0, 7), data: null, loading: true, err: '', cari: '', unitF: '', urut: 'skor', detail: null, detailU: '', kasiLap: {}, catatan: null, catF: 'terbuka', set: null, absTgl: hariIniWIB(), absHarian: null, koreksi: null, busy: false };
 
 const pilihBulan = () => pemilihBulan(st.bulan);
@@ -24,8 +24,8 @@ function render() {
   const v = st.view;
   let body = '';
   if (!st.data || st.loading) body = pilihBulan() + loading();
-  else body = v === 'kasi' ? viewKasi() : v === 'unit' ? viewUnit() : v === 'musyrif' ? viewMusyrif() : v === 'detail' ? viewDetail() : v === 'absensi' ? viewAbsensi() : v === 'catatan' ? viewCatatan() : v === 'pengaturan' ? viewPengaturan() : viewRingkas();
-  app.innerHTML = shell({ app: APP, title: JUDUL[v] || APP, nav: NAV, bottom: BOTTOM, active: v === 'detail' ? 'musyrif' : v, back: v === 'detail', user: st.user && { nama: st.user.nama, peran: 'Pimpinan · monitoring' } }, body);
+  else body = v === 'kasi' ? viewKasi() : v === 'unit' ? viewUnit() : v === 'musyrif' ? viewMusyrif() : v === 'detail' ? viewDetail() : v === 'pengingat' ? viewPengingat() : v === 'absensi' ? viewAbsensi() : v === 'catatan' ? viewCatatan() : v === 'pengaturan' ? viewPengaturan() : viewRingkas();
+  app.innerHTML = shell({ app: APP, title: JUDUL[v] || APP, nav: NAV, bottom: BOTTOM, active: v === 'detail' ? 'musyrif' : v, back: v === 'detail', user: st.user && { nama: st.user.nama, peran: 'Pimpinan · monitoring' } }, body + (st.wa && st.data ? dialogWa() : ''));
 }
 async function muat() {
   st.loading = true; render();
@@ -61,14 +61,14 @@ function kartuKasi(k: any, ringkas = false) {
   return `<section class="ns-card kj-kasi"><header><div><b>${esc(k.nama)}</b><small>${esc(k.nama_orang)}</small></div><span class="kj-status ${esc(lap?.status || 'baru')}">${esc(lap ? STATUS_LAP[lap.status] : 'Belum ada laporan')}</span></header>
     <ul class="kj-ind">${(k.indikator as any[]).map((i) => `<li><span>${esc(i.label)}${i.ket ? `<small>${esc(i.ket)}</small>` : ''}</span><b class="${i.satuan === '%' ? 'kj-nilai ' + nada(i.nilai) : ''}">${i.nilai == null ? '–' : i.satuan === '%' ? persen(i.nilai) : esc(angka(i.nilai, 0)) + ' ' + esc(i.satuan)}</b></li>`).join('')}</ul>
     ${lap?.tinjauan?.nilai ? `<p class="kj-mini">Tinjauan: ${hkm(lap.tinjauan.nilai)} ${esc(STATUS_HKM[lap.tinjauan.nilai] || '')}</p>` : ''}
-    ${ringkas ? `<a class="ns-btn sm" href="#kasi" data-nav="kasi" data-kasi="${esc(k.bidang)}">Buka laporan</a>` : ''}</section>`;
+    <div class="kj-aksi-kecil">${ringkas ? `<a class="ns-btn sm" href="#kasi" data-nav="kasi" data-kasi="${esc(k.bidang)}">Buka laporan</a>` : ''}${k.username ? `<button class="ns-btn sm kj-wa-btn" data-wa="kasi:${esc(k.bidang)}">${icon(I2.wa, 16)}Pengingat WA</button>` : ''}</div></section>`;
 }
 function kartuUnit(u: any) {
   return `<section class="ns-card kj-unitk"><header><div><b>${esc(unitLabel(u.unit))}</b><small>${u.koordinator.length ? esc(u.koordinator.map((k: any) => k.nama).join(', ')) : 'Koordinator belum diatur'}</small></div>${nilai(u.skor)}</header>
     <dl class="kj-dl"><div><dt>Musyrif/ah · santri</dt><dd>${u.musyrif} · ${u.santri}</dd></div><div><dt>Poin kegiatan${st.data.resmi ? '' : ' <small>(penyesuaian)</small>'}</dt><dd>${bilah(u.absensi.persen)}</dd></div>
       <div><dt>Setoran pekanan</dt><dd>${bilah(u.setoran.persen)}</dd></div><div><dt>Isian Yaumiyyah</dt><dd>${bilah(u.yaumiyyah.persen)}</dd></div>
       <div><dt>Kasus SIMKA</dt><dd>${u.simka.kasus} kasus · ${persen(u.simka.persen)} selesai</dd></div>${st.data.resmi ? `<div><dt>Absensi belum diisi</dt><dd>${u.absensi.belum} hari-orang</dd></div>` : ''}</dl>
-    <a class="ns-btn sm" href="#musyrif" data-nav="musyrif" data-unit="${esc(u.unit)}">Lihat musyrif/ah</a></section>`;
+    <div class="kj-aksi-kecil"><a class="ns-btn sm" href="#musyrif" data-nav="musyrif" data-unit="${esc(u.unit)}">Lihat musyrif/ah</a>${u.koordinator.length ? `<button class="ns-btn sm kj-wa-btn" data-wa="unit:${esc(u.unit)}">${icon(I2.wa, 16)}Pengingat WA</button>` : ''}</div></section>`;
 }
 
 /* ================= Kasi ================= */
@@ -143,6 +143,7 @@ function viewDetail() {
   const hadir = (D.absensi as any[]).filter((e) => e.hadir);
   const perKeg = keg.map((k) => ({ ...k, n: hadir.filter((e) => e.kegiatan[k.k]).length }));
   return `<p class="kj-balik"><a href="#musyrif" data-nav="musyrif">${icon(I.back, 16)}Semua musyrif/ah</a></p>
+    <div class="kj-aksi-kecil kj-wa-atas"><button class="ns-btn sm kj-wa-btn" data-wa="musyrif:${esc(m.username)}">${icon(I2.wa, 16)}Pengingat WA</button></div>
     <section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(unitLabel(m.unit || ''))}${m.koordinator ? ' · Koordinator unit' : ''}${m.kasi.length ? ' · ' + esc(m.kasi.join(', ')) : ''}</p><h2>${esc(m.nama)}</h2>
       <div class="ns-kpi"><div><strong>${persen(m.skor)}</strong><span>Skor ${esc(bulanLabel(st.bulan))}</span></div><div><strong>${persen(m.absensi.persen)}</strong><span>Poin kegiatan · ${m.absensi.isi} hari isi</span></div>
       <div><strong>${persen(m.setoran.persen)}</strong><span>Setoran ${m.setoran.santri} santri</span></div><div><strong>${persen(m.yaumiyyah.persen)}</strong><span>Yaumiyyah ${m.yaumiyyah.terisi}/${m.yaumiyyah.santri}</span></div><div><strong>${m.simka.catat}</strong><span>Pelanggaran dicatat</span></div><div><strong>${m.absensi.lembur}</strong><span>Jam lembur</span></div></div></section>
@@ -212,6 +213,86 @@ async function segarkan() {
   const v = st.view, u = st.detailU;
   st.absHarian = null; await muat();
   if (v === 'detail' && u) await muatDetail(u); else { st.view = v; render(); }
+}
+
+/* ================= Pengingat WhatsApp ================= */
+// Seperti pesan otomatis Monitoring Mutabaah Tahfidz: pesan disusun dari data yang belum tuntas, lalu dibuka di WhatsApp
+// (wa.me) ke nomor dari direktori musyrif/ah. Pimpinan dapat menyunting pesan dan nomor sebelum mengirim.
+const AWAL = () => location.origin + '/';
+const salamNama = (nama: string) => `Assalamu'alaikum warahmatullahi wabarakatuh, ${nama}.`;
+const PENUTUP = 'Jazakumullahu khairan.\n\n— Pimpinan Kepesantrenan';
+const nomorWa = (n: string) => String(n || '').replace(/\D/g, '').replace(/^0/, '62');
+let catTerbuka: any[] | null = null;
+async function muatCatTerbuka() { try { catTerbuka = (await api('catatan-list', { status: 'terbuka' })).catatan; } catch { catTerbuka = []; } }
+const catUntuk = (sasaran: string) => (catTerbuka || []).filter((c) => c.sasaran === sasaran);
+const daftarNama = (xs: any[], f: (m: any) => string, maks = 10) => xs.slice(0, maks).map((m) => `   - ${m.nama.replace(/^Ust(h)?\.?\s*/i, '')}${f(m)}`).join('\n') + (xs.length > maks ? `\n   - dan ${xs.length - maks} lainnya` : '');
+
+/** Butir pekerjaan yang belum tuntas untuk Kasi / Koordinator / Musyrif (dipakai pesan & daftar pengingat). */
+function tugasKasi(k: any) {
+  const out: string[] = []; const lap = k.laporan;
+  if (!lap) out.push(`Laporan Kinerja Bulanan ${bulanLabel(st.bulan)} belum dibuat. Mohon diisi melalui aplikasi Absensi, menu Laporan Kasi.`);
+  else if (lap.status === 'draf') out.push(`Laporan Kinerja Bulanan ${bulanLabel(st.bulan)} masih berupa draf dan belum dikirim ke pimpinan.`);
+  for (const i of k.indikator as any[]) if (i.satuan === '%' && i.nilai != null && i.nilai < 70 && (st.data.resmi || !/poin kegiatan/i.test(i.label))) out.push(`${i.label} baru ${persen(i.nilai)}${i.ket ? ` (${i.ket})` : ''}.`);
+  if (lap?.tinjauan?.catatan && lap.status !== 'ditinjau') out.push(`Tindak lanjuti catatan pimpinan pada laporan: "${lap.tinjauan.catatan.slice(0, 200)}".`);
+  for (const c of catUntuk('kasi:' + k.bidang)) out.push(`Catatan pimpinan: ${c.isi.slice(0, 200)}`);
+  return out;
+}
+function tugasUnit(u: any) {
+  const ms = (st.data.musyrif as any[]).filter((m) => m.unit === u.unit), out: string[] = [];
+  const setoran = ms.filter((m) => m.setoran.persen != null && m.setoran.persen < 100).sort((a, b) => a.setoran.persen - b.setoran.persen);
+  if (setoran.length) out.push(`Setoran pekanan Mutabaah Tahfidz belum lengkap (unit ${persen(u.setoran.persen)}):\n${daftarNama(setoran, (m) => ` (${persen(m.setoran.persen)})`)}`);
+  const yaum = ms.filter((m) => m.yaumiyyah.santri && (m.yaumiyyah.persen ?? 0) < 100).sort((a, b) => (a.yaumiyyah.persen ?? 0) - (b.yaumiyyah.persen ?? 0));
+  if (yaum.length) out.push(`Isian Mutabaah Yaumiyyah ${bulanLabel(st.bulan)} belum lengkap (unit ${persen(u.yaumiyyah.persen)}):\n${daftarNama(yaum, (m) => ` (${m.yaumiyyah.terisi}/${m.yaumiyyah.santri} santri)`)}`);
+  if (u.simka.kasus - u.simka.selesai > 0) out.push(`${u.simka.kasus - u.simka.selesai} kasus SIMKA bulan ini belum selesai ditindaklanjuti.`);
+  if (st.data.resmi) { const ab = ms.filter((m) => m.absensi.belum > 0).sort((a, b) => b.absensi.belum - a.absensi.belum); if (ab.length) out.push(`Absensi musyrif/ah belum diisi:\n${daftarNama(ab, (m) => ` (${m.absensi.belum} hari)`)}`); }
+  for (const c of catUntuk('unit:' + u.unit)) out.push(`Catatan pimpinan: ${c.isi.slice(0, 200)}`);
+  return out;
+}
+function tugasMusyrif(m: any) {
+  const out: string[] = [];
+  if (m.setoran.persen != null && m.setoran.persen < 100) out.push(`Setoran pekanan halaqah baru ${persen(m.setoran.persen)} terisi (${m.setoran.santri} santri).`);
+  if (m.yaumiyyah.santri && (m.yaumiyyah.persen ?? 0) < 100) out.push(`Isian Mutabaah Yaumiyyah santri kamar ${m.yaumiyyah.terisi}/${m.yaumiyyah.santri}.`);
+  if (st.data.resmi && m.absensi.belum) out.push(`Absensi kerja belum diisi ${m.absensi.belum} hari.`);
+  for (const c of catUntuk(m.username)) out.push(`Catatan pimpinan: ${c.isi.slice(0, 200)}`);
+  return out;
+}
+const bernomor = (xs: string[]) => xs.map((x, i) => `${i + 1}. ${x}`).join('\n\n');
+function pesan(kind: string, id: string) {
+  const periode = bulanLabel(st.bulan);
+  if (kind === 'kasi') {
+    const k = (st.data.kasi as any[]).find((x) => x.bidang === id); const t = tugasKasi(k);
+    return { ke: [{ username: k.username, nama: k.nama_orang, wa: k.wa }], judul: k.nama,
+      teks: `${salamNama(k.nama_orang)}\n\n${t.length ? `Afwan, mengingatkan tugas ${k.nama} untuk periode ${periode} yang perlu segera ditindaklanjuti:\n\n${bernomor(t)}` : `Jazakumullahu khairan, tugas ${k.nama} periode ${periode} sudah berjalan baik. Mohon terus dikawal.`}\n\nAplikasi Kepesantrenan: ${AWAL()}\n\n${PENUTUP}` };
+  }
+  if (kind === 'unit') {
+    const u = (st.data.units as any[]).find((x) => x.unit === id); const t = tugasUnit(u);
+    return { ke: u.koordinator, judul: 'Koordinator ' + unitLabel(u.unit),
+      teks: `${salamNama(u.koordinator.map((k: any) => k.nama).join(' dan '))}\n\n${t.length ? `Afwan, mengingatkan pekerjaan Koordinator ${unitLabel(u.unit)} periode ${periode} yang belum tuntas:\n\n${bernomor(t)}\n\nMohon dikawal dan ditindaklanjuti bersama musyrif/ah unit.` : `Jazakumullahu khairan, kinerja unit ${unitLabel(u.unit)} periode ${periode} sudah baik. Mohon terus dikawal.`}\n\nPantau melalui aplikasi Kepesantrenan: ${AWAL()}\n\n${PENUTUP}` };
+  }
+  const m = (st.data.musyrif as any[]).find((x) => x.username === id); const t = tugasMusyrif(m);
+  return { ke: [{ username: m.username, nama: m.nama, wa: m.wa }], judul: m.nama,
+    teks: `${salamNama(m.nama)}\n\n${t.length ? `Afwan, mengingatkan hal yang perlu dilengkapi periode ${periode}:\n\n${bernomor(t)}` : `Jazakumullahu khairan atas kinerja periode ${periode}.`}\n\nAplikasi Kepesantrenan: ${AWAL()}\n\n${PENUTUP}` };
+}
+async function bukaWa(ref: string) {
+  const [kind, id] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
+  if (!catTerbuka) await muatCatTerbuka();
+  st.wa = { ref, ...pesan(kind, id) }; render();
+  $<HTMLTextAreaElement>('#kj-wa-teks')?.focus();
+}
+function dialogWa() {
+  const w = st.wa;
+  return `<div class="ns-modal" role="dialog" aria-modal="true" aria-labelledby="kj-wa-j"><div class="ns-modal-box kj-kor"><header><div><b id="kj-wa-j">Pengingat WhatsApp</b><small>${esc(w.judul)} · ${esc(bulanLabel(st.bulan))}</small></div><button type="button" class="ns-icon" data-act="tutup-wa" aria-label="Tutup">${icon(I.x)}</button></header>
+    <div class="ns-modal-body">${(w.ke as any[]).map((k, i) => `<div class="kj-wa-ke"><label class="ns-field">Kepada: ${esc(k.nama)}<input inputmode="tel" data-wa-nomor="${i}" value="${esc(k.wa || '')}" placeholder="Nomor WhatsApp, mis. 0812…"></label>
+        <div class="kj-wa-aks"><button class="ns-btn primary kj-wa-kirim" data-act="kirim-wa" data-i="${i}">${icon(I2.wa, 18)}Kirim ke ${esc(k.nama.replace(/^Ust(h)?\.?\s*/i, '').split(',')[0])}</button><button class="ns-btn sm ghost" data-act="simpan-nomor" data-i="${i}">Simpan nomor</button></div>${k.wa ? '' : '<small class="kj-wa-kosong">Nomor belum ada di direktori. Isi lalu simpan agar dipakai seterusnya.</small>'}</div>`).join('')}
+      <label class="ns-field">Isi pesan (dapat disunting)<textarea id="kj-wa-teks" rows="14">${esc(w.teks)}</textarea></label></div>
+    <footer><button class="ns-btn" data-act="salin-wa">Salin pesan</button><button class="ns-btn" data-act="tutup-wa">Tutup</button></footer></div></div>`;
+}
+function viewPengingat() {
+  if (!catTerbuka) { setTimeout(async () => { await muatCatTerbuka(); render(); }); return pilihBulan() + loading(); }
+  const baris = (ref: string, nama: string, siapa: string, wa: string, t: string[]) => `<li><div class="kj-orang-n"><b>${esc(nama)}</b><small>${esc(siapa)}${wa ? '' : ' · <span class="kj-wa-kosong">nomor belum ada</span>'}</small>${t.length ? `<small class="kj-wa-ring"><b>${t.length} hal:</b> ${esc(t.map((x) => { const y = x.split('\n')[0].replace(/:$/, ''); return y.length > 60 ? y.slice(0, 57) + '…' : y; }).join(' · '))}</small>` : '<small class="kj-wa-ok">Tidak ada tunggakan</small>'}</div><button class="ns-btn sm${t.length ? ' primary' : ''} kj-wa-btn" data-wa="${esc(ref)}">${icon(I2.wa, 16)}${t.length ? 'Kirim' : 'Apresiasi'}</button></li>`;
+  return `${pilihBulan()}<p class="ns-muted kj-ket">Pesan disusun otomatis dari data ${esc(bulanLabel(st.bulan))}: laporan Kasi, setoran pekanan, isian Yaumiyyah, kasus SIMKA${st.data.resmi ? ', absensi' : ''}, dan catatan pimpinan yang masih terbuka. Ketuk Kirim untuk membuka WhatsApp dengan pesan siap kirim; pesan masih dapat disunting.</p>
+    <section class="ns-card"><h3 class="kj-h">Kasi</h3><ul class="kj-orang">${(st.data.kasi as any[]).filter((k) => k.username).map((k) => baris('kasi:' + k.bidang, k.nama_orang, k.nama, k.wa, tugasKasi(k))).join('')}</ul></section>
+    <section class="ns-card"><h3 class="kj-h">Koordinator unit</h3><ul class="kj-orang">${(st.data.units as any[]).filter((u) => u.koordinator.length).map((u) => baris('unit:' + u.unit, u.koordinator.map((k: any) => k.nama).join(', '), 'Koordinator ' + unitLabel(u.unit), u.koordinator.every((k: any) => k.wa) ? 'ada' : '', tugasUnit(u))).join('')}</ul></section>`;
 }
 
 /* ================= Catatan ================= */
@@ -295,10 +376,24 @@ document.addEventListener('click', async (ev) => {
   const det = t.closest<HTMLElement>('[data-detail]'); if (det) { ev.preventDefault(); history.replaceState(null, '', '#detail'); return void muatDetail(det.dataset.detail!); }
   const n = t.closest<HTMLElement>('[data-nav]'); if (n) { ev.preventDefault(); if (n.dataset.unit !== undefined) st.unitF = n.dataset.unit; const kasi = n.dataset.kasi; pindah(n.dataset.nav!); if (kasi) setTimeout(() => document.getElementById('kasi-' + kasi)?.scrollIntoView({ behavior: 'smooth' }), 50); return; }
   if (t.closest('[data-act=back]')) { pindah('musyrif'); return; }
-  const b = t.closest<HTMLElement>('[data-bulan]'); if (b && !b.hasAttribute('disabled')) { st.bulan = geserBulan(st.bulan, +b.dataset.bulan!); st.kasiLap = {}; st.absHarian = null; const v = st.view, u = st.detailU; await muat(); if (v === 'detail' && u) await muatDetail(u); return; }
+  const b = t.closest<HTMLElement>('[data-bulan]'); if (b && !b.hasAttribute('disabled')) { st.bulan = geserBulan(st.bulan, +b.dataset.bulan!); st.kasiLap = {}; catTerbuka = null; st.absHarian = null; const v = st.view, u = st.detailU; await muat(); if (v === 'detail' && u) await muatDetail(u); return; }
+  const waB = t.closest<HTMLElement>('[data-wa]'); if (waB) { ev.preventDefault(); return void bukaWa(waB.dataset.wa!); }
   const cf = t.closest<HTMLElement>('[data-catf]'); if (cf) { st.catF = cf.dataset.catf!; st.catatan = null; render(); return; }
   const a = t.closest<HTMLElement>('[data-act]'); if (!a) return;
   const act = a.dataset.act;
+  if (act === 'tutup-wa') { st.wa = null; render(); return; }
+  if (act === 'salin-wa') { const tx = $<HTMLTextAreaElement>('#kj-wa-teks')!.value; try { await navigator.clipboard.writeText(tx); toast('Pesan disalin.'); } catch { $<HTMLTextAreaElement>('#kj-wa-teks')!.select(); document.execCommand('copy'); toast('Pesan disalin.'); } return; }
+  if (act === 'kirim-wa' || act === 'simpan-nomor') {
+    const i = +a.dataset.i!, k = st.wa.ke[i], n = nomorWa($<HTMLInputElement>(`[data-wa-nomor="${i}"]`)!.value);
+    st.wa.teks = $<HTMLTextAreaElement>('#kj-wa-teks')!.value;
+    if (act === 'simpan-nomor' || (n && n !== k.wa)) {
+      try { await api('pengaturan-simpan', { key: 'wa', value: { username: k.username, nomor: n } }); k.wa = n; for (const x of [...(st.data.kasi || []), ...(st.data.musyrif || []), ...(st.data.units || []).flatMap((u: any) => u.koordinator)]) if (x.username === k.username) x.wa = n; if (act === 'simpan-nomor') { toast('Nomor disimpan.'); render(); return; } }
+      catch (e: any) { toast(e.message, 'err'); return; }
+    }
+    if (!n) return toast('Isi nomor WhatsApp terlebih dahulu.', 'err');
+    window.open(`https://wa.me/${n}?text=${encodeURIComponent(st.wa.teks)}`, '_blank', 'noopener');
+    return;
+  }
   if (act === 'csv-musyrif') return csvMusyrif();
   if (act === 'csv-absen') return csvAbsen();
   if (act === 'koreksi') return void bukaKoreksi(a.dataset.u!, a.dataset.t || '');
@@ -315,7 +410,7 @@ document.addEventListener('click', async (ev) => {
     } catch (e: any) { toast(e.message, 'err'); }
   }
 });
-document.addEventListener('keydown', (ev) => { const tr = (ev.target as HTMLElement).closest<HTMLElement>('tr[data-detail]'); if (tr && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); tr.click(); } if (ev.key === 'Escape' && st.koreksi) { st.koreksi = null; render(); } });
+document.addEventListener('keydown', (ev) => { const tr = (ev.target as HTMLElement).closest<HTMLElement>('tr[data-detail]'); if (tr && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); tr.click(); } if (ev.key === 'Escape' && st.koreksi) { st.koreksi = null; render(); } if (ev.key === 'Escape' && st.wa) { st.wa = null; render(); } });
 document.addEventListener('input', (ev) => { const t = ev.target as HTMLInputElement; if (t.dataset.act === 'cari') { st.cari = t.value; const pos = t.selectionStart; render(); const el = $<HTMLInputElement>('[data-act=cari]'); el?.focus(); el?.setSelectionRange(pos, pos); } });
 document.addEventListener('change', (ev) => {
   const t = ev.target as HTMLInputElement;

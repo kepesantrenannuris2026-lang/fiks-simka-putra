@@ -202,3 +202,15 @@
 .kj-simpan-info{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:13px;color:#0d6b33;font-weight:600}
 .kj-dl dt small{font-weight:600;color:var(--muted)}
 .kj-darurat{background:#fde2e1;border-color:#d64545;color:#7a1610}.kj-darurat svg{color:#d64545}
+
+/* Pengingat WhatsApp */
+.kj-wa-btn svg{color:#1f9d55}.kj-wa-btn.primary svg{color:inherit}
+.kj-wa-kirim{background:#1f9d55!important;border-color:#1f9d55!important;color:#fff!important}
+.kj-wa-ke{border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.kj-wa-aks{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kj-wa-kosong{color:#b42318!important;font-size:12px}
+.kj-wa-ring{color:#8a5a12!important}.kj-wa-ok{color:#0d6b33!important}
+.kj-wa-atas{justify-content:flex-end;margin:-4px 0 8px}
+#kj-wa-teks{font-family:inherit;line-height:1.45;min-height:240px}
+.kj-orang-n small{display:block}
+.kj-kor header b{display:block}.kj-kor header small{display:block;color:var(--muted);font-size:12px;font-weight:600}

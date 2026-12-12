@@ -11,6 +11,7 @@
 const origins = ['https://kepesantrenan-nuris.kepesantrenannuris.workers.dev', 'https://kepesantrenannuris.netlify.app', 'http://localhost:4173', 'http://localhost:3400'];
 import { q, akunSesi } from './db.ts';
 import { kirimPush } from './webpush.ts';
+import { muatDirektori, waNama } from './wa.ts';
 const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
 function cors(req: Request) {
@@ -59,7 +60,7 @@ const menitOf = (j: string) => Number(j.slice(0, 2)) * 60 + Number(j.slice(3, 5)
 function jamLembur(dari: string, sampai: string) { let m = menitOf(sampai) - menitOf(dari); if (m < 0) m += 1440; return Math.floor(m / 60); }
 
 /* ---------------- Pengaturan ---------------- */
-const KUNCI_SET = ['kegiatan', 'nonharian', 'lembur', 'jendela', 'kasi', 'monitor'] as const;
+const KUNCI_SET = ['kegiatan', 'nonharian', 'lembur', 'jendela', 'kasi', 'monitor', 'wa'] as const;
 let setCache: { at: number; v: Record<string, any> } | null = null;
 async function pengaturan() {
   if (setCache && Date.now() - setCache.at < 30000) return setCache.v;
@@ -234,13 +235,16 @@ async function ringkasan(bulan: string) {
     SELECT santri_unit||' '||l unit, count(*)::int n, count(*) FILTER (WHERE status ILIKE 'selesai')::int selesai, coalesce(sum(poin),0)::int poin FROM p GROUP BY 1`, [bulan])).rows;
   const koorOf = (u: string) => Object.entries(koor).filter(([, us]) => us.includes(u)).map(([k]) => k);
   const namaOf = new Map((await q(`SELECT username,nama FROM public.akun`)).rows.map((r: any) => [r.username, r.nama]));
+  await muatDirektori(q);
+  const waOf = (u: string) => String((set.wa || {})[u] || '') || waNama(namaOf.get(u) || '');
+  for (const r of rows as any[]) r.wa = waOf(r.username);
   const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x != null); return v.length ? Math.round((v.reduce((t, x) => t + x, 0) / v.length) * 10) / 10 : null; };
   const units = UNITS.map((u) => {
     const ms = rows.filter((r) => r.unit === u);
     const sum = (f: (r: any) => number) => ms.reduce((t, r) => t + f(r), 0);
     const p: any = pelUnit.find((x: any) => x.unit === u) || { n: 0, selesai: 0, poin: 0 };
     return {
-      unit: u, koordinator: koorOf(u).map((k) => ({ username: k, nama: namaOf.get(k) || k })), musyrif: ms.length,
+      unit: u, koordinator: koorOf(u).map((k) => ({ username: k, nama: namaOf.get(k) || k, wa: waOf(k) })), musyrif: ms.length,
       santri: (santriUnit.find((x: any) => x.unit === u) as any)?.n || 0,
       absensi: { persen: avg(ms.map((r) => r.absensi.persen)), isi: sum((r) => r.absensi.isi), belum: sum((r) => r.absensi.belum), tidak: sum((r) => r.absensi.tidak), lembur: sum((r) => r.absensi.lembur) },
       setoran: { persen: pct(sum((r) => r.setoran.terisi), sum((r) => r.setoran.harap)), ziyadah: sum((r) => r.setoran.ziyadah) },
@@ -279,7 +283,7 @@ async function ringkasan(bulan: string) {
       { label: 'Santri sudah dinilai akhlak', nilai: pct(akhlak.dinilai, akhlak.total), satuan: '%', ket: `${akhlak.dinilai} dari ${akhlak.total} · semester ${semK} ${taK}` },
     ],
   };
-  const kasi = (set.kasi as any[]).map((k) => ({ ...k, nama_orang: namaOf.get(k.username) || k.username, laporan: lap.find((l: any) => l.bidang === k.bidang) || null, indikator: indikator[k.bidang] || [] }));
+  const kasi = (set.kasi as any[]).map((k) => ({ ...k, nama_orang: namaOf.get(k.username) || k.username, wa: k.username ? waOf(k.username) : '', laporan: lap.find((l: any) => l.bidang === k.bidang) || null, indikator: indikator[k.bidang] || [] }));
   const catatanTerbuka = (await q(`SELECT count(*)::int n FROM kinerja.catatan WHERE status='terbuka'`)).rows[0].n;
   return { bulan, pekan, hari: hariBerjalan(bulan), berlaku: BERLAKU, resmi: bulan >= BERLAKU.slice(0, 7), musyrif: rows, units, kasi, catatan_terbuka: catatanTerbuka };
 }
@@ -496,6 +500,12 @@ async function handle(path: string, a: Aktor, body: any) {
       if (!Array.isArray(v) || v.length > 10) throw fail('Daftar Kasi tidak valid.');
       bersih = v.map((x: any) => ({ bidang: String(x.bidang || '').trim(), nama: String(x.nama || '').trim().slice(0, 80), username: String(x.username || '').trim() }));
       if (bersih.some((x: any) => !/^[a-z0-9_-]{2,30}$/.test(x.bidang) || !x.nama)) throw fail('Setiap Kasi perlu kode bidang dan nama jabatan.');
+    } else if (key === 'wa') {
+      // Nomor WA per akun untuk pengingat; kosong = hapus (kembali ke direktori Mutabaah).
+      const u = String(v?.username || ''), n = String(v?.nomor || '').replace(/\D/g, '').replace(/^0/, '62');
+      if (!/^[\w.@-]{1,120}$/.test(u)) throw fail('Akun tidak valid.');
+      if (n && !/^62\d{8,13}$/.test(n)) throw fail('Nomor WhatsApp tidak valid. Gunakan format 08… atau 62….');
+      bersih = { ...(set.wa || {}) }; if (n) bersih[u] = n; else delete bersih[u];
     } else if (key === 'monitor') {
       if (!Array.isArray(v) || !v.length || v.length > 10) throw fail('Daftar akun monitoring tidak valid.');
       bersih = [...new Set(v.map((x: any) => String(x).trim()).filter(Boolean))];
