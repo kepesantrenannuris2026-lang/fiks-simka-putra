@@ -3,7 +3,7 @@
 // absensi (aplikasi Absensi), setoran pekanan (Mutabaah Tahfidz), isian bulanan (Mutabaah Yaumiyyah), pelanggaran (SIMKA),
 // penilaian akhlak (Rapor Pesantren), dan Laporan Kinerja Bulanan Kasi. Pimpinan memberi tinjauan dan catatan tindak lanjut.
 import { shell, $, esc, icon, I, toast, needLogin, loading, empty, sessionEnded, unitLabel, download, csvOf, token, NavItem } from '../../shared/ui';
-import { api, hariIniWIB, bulanLabel, tanggalLabel, hariSingkat, geserBulan, jam, angka, persen, nada, pemilihBulan, bilah, hkm, laporanBaca, STATUS_LAP, STATUS_HKM } from './common';
+import { api, ketPenyesuaian, hariIniWIB, bulanLabel, tanggalLabel, hariSingkat, geserBulan, jam, angka, persen, nada, pemilihBulan, bilah, hkm, laporanBaca, STATUS_LAP, STATUS_HKM } from './common';
 
 const APP = 'Monitoring Kinerja';
 const app = document.getElementById('app')!;
@@ -45,15 +45,15 @@ function viewRingkas() {
   const kasus = tot((u) => u.simka.kasus), selesai = tot((u) => u.simka.selesai);
   const perhatian = ms.filter((m) => m.skor != null).sort((a, b) => a.skor - b.skor).slice(0, 6);
   const belumAbsen = ms.filter((m) => m.absensi.belum > 0).sort((a, b) => b.absensi.belum - a.absensi.belum).slice(0, 6);
-  return `${pilihBulan()}<section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(bulanLabel(d.bulan))} · ${d.hari} hari absensi berjalan · ${d.pekan} pekan setoran</p><h2>Kinerja kepesantrenan bulan ini</h2>
-    <div class="ns-kpi"><div><strong>${persen(avg(ms.map((m) => m.skor)))}</strong><span>Skor rata-rata musyrif/ah</span></div><div><strong>${persen(avg(ms.map((m) => m.absensi.persen)))}</strong><span>Poin kegiatan harian</span></div>
+  return `${pilihBulan()}${d.resmi ? '' : ketPenyesuaian(d.berlaku)}<section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(bulanLabel(d.bulan))}${d.resmi ? ` · ${d.hari} hari absensi berjalan` : ''} · ${d.pekan} pekan setoran</p><h2>Kinerja kepesantrenan bulan ini</h2>
+    <div class="ns-kpi"><div><strong>${persen(avg(ms.map((m) => m.skor)))}</strong><span>Skor rata-rata musyrif/ah</span></div><div><strong>${persen(avg(ms.map((m) => m.absensi.persen)))}</strong><span>Poin kegiatan harian${d.resmi ? '' : ' · penyesuaian'}</span></div>
       <div><strong>${persen(setH ? (setT / setH) * 100 : null)}</strong><span>Setoran pekanan terisi</span></div><div><strong>${persen(yS ? (yT / yS) * 100 : null)}</strong><span>Isian Yaumiyyah</span></div>
       <div><strong>${kasus}</strong><span>Kasus SIMKA · ${persen(kasus ? (selesai / kasus) * 100 : null)} selesai</span></div><div><strong class="acc">${d.catatan_terbuka}</strong><span>Catatan terbuka</span></div></div></section>
     <h2 class="ns-section-title">Kasi</h2><div class="kj-grid3">${(d.kasi as any[]).map((k) => kartuKasi(k, true)).join('')}</div>
     <h2 class="ns-section-title">Koordinator unit</h2><div class="kj-grid3">${(d.units as any[]).map(kartuUnit).join('')}</div>
     <div class="kj-grid2"><section class="ns-card"><h3 class="kj-h">Perlu perhatian <small>skor terendah</small></h3>${daftarOrang(perhatian, (m) => nilai(m.skor))}</section>
-      <section class="ns-card"><h3 class="kj-h">Absensi belum lengkap <small>hari belum diisi</small></h3>${belumAbsen.length ? daftarOrang(belumAbsen, (m) => `<span class="ns-pill b">${m.absensi.belum} hari</span>`) : '<p class="ns-muted">Semua musyrif/ah sudah mengisi.</p>'}</section></div>
-    <p class="ns-muted kj-ket">Skor musyrif/ah = rata-rata dari poin kegiatan harian (absensi), setoran pekanan halaqah yang terisi, dan isian Yaumiyyah santri kamar, sejauh datanya tersedia.</p>`;
+      <section class="ns-card"><h3 class="kj-h">Absensi belum lengkap <small>hari belum diisi</small></h3>${!d.resmi ? `<p class="ns-muted">Dihitung mulai ${esc(tanggalLabel(d.berlaku))}.</p>` : belumAbsen.length ? daftarOrang(belumAbsen, (m) => `<span class="ns-pill b">${m.absensi.belum} hari</span>`) : '<p class="ns-muted">Semua musyrif/ah sudah mengisi.</p>'}</section></div>
+    <p class="ns-muted kj-ket">Skor musyrif/ah = rata-rata dari poin kegiatan harian (absensi; dihitung mulai semester depan), setoran pekanan halaqah yang terisi, dan isian Yaumiyyah santri kamar, sejauh datanya tersedia.</p>`;
 }
 const daftarOrang = (xs: any[], kanan: (m: any) => string) => `<ul class="kj-orang">${xs.map((m) => `<li><a href="#detail" data-detail="${esc(m.username)}" class="kj-orang-n"><b>${esc(m.nama)}</b><small>${esc(unitLabel(m.unit || ''))}</small></a>${kanan(m)}</li>`).join('')}</ul>`;
 function kartuKasi(k: any, ringkas = false) {
@@ -65,9 +65,9 @@ function kartuKasi(k: any, ringkas = false) {
 }
 function kartuUnit(u: any) {
   return `<section class="ns-card kj-unitk"><header><div><b>${esc(unitLabel(u.unit))}</b><small>${u.koordinator.length ? esc(u.koordinator.map((k: any) => k.nama).join(', ')) : 'Koordinator belum diatur'}</small></div>${nilai(u.skor)}</header>
-    <dl class="kj-dl"><div><dt>Musyrif/ah · santri</dt><dd>${u.musyrif} · ${u.santri}</dd></div><div><dt>Poin kegiatan</dt><dd>${bilah(u.absensi.persen)}</dd></div>
+    <dl class="kj-dl"><div><dt>Musyrif/ah · santri</dt><dd>${u.musyrif} · ${u.santri}</dd></div><div><dt>Poin kegiatan${st.data.resmi ? '' : ' <small>(penyesuaian)</small>'}</dt><dd>${bilah(u.absensi.persen)}</dd></div>
       <div><dt>Setoran pekanan</dt><dd>${bilah(u.setoran.persen)}</dd></div><div><dt>Isian Yaumiyyah</dt><dd>${bilah(u.yaumiyyah.persen)}</dd></div>
-      <div><dt>Kasus SIMKA</dt><dd>${u.simka.kasus} kasus · ${persen(u.simka.persen)} selesai</dd></div><div><dt>Absensi belum diisi</dt><dd>${u.absensi.belum} hari-orang</dd></div></dl>
+      <div><dt>Kasus SIMKA</dt><dd>${u.simka.kasus} kasus · ${persen(u.simka.persen)} selesai</dd></div>${st.data.resmi ? `<div><dt>Absensi belum diisi</dt><dd>${u.absensi.belum} hari-orang</dd></div>` : ''}</dl>
     <a class="ns-btn sm" href="#musyrif" data-nav="musyrif" data-unit="${esc(u.unit)}">Lihat musyrif/ah</a></section>`;
 }
 
@@ -94,10 +94,8 @@ function viewKasi() {
 
 /* ================= Unit ================= */
 function viewUnit() {
-  const ms = st.data.musyrif as any[];
-  return pilihBulan() + (st.data.units as any[]).map((u) => `<section class="kj-unit-blok">${kartuUnit(u)}
-    <div class="ns-table-wrap"><table class="ns-table kj-tab-m"><thead><tr><th>Musyrif/ah</th><th>Skor</th><th>Poin kegiatan</th><th>Setoran</th><th>Yaumiyyah</th><th>SIMKA</th></tr></thead>
-    <tbody>${ms.filter((m) => m.unit === u.unit).map(barisMusyrif).join('') || '<tr><td colspan="6" class="ns-muted">Belum ada musyrif/ah.</td></tr>'}</tbody></table></div></section>`).join('');
+  // Hanya kartu koordinator per unit; rincian musyrif/ah dibuka lewat "Lihat musyrif/ah".
+  return pilihBulan() + `<div class="kj-grid3">${(st.data.units as any[]).map(kartuUnit).join('')}</div>`;
 }
 const barisMusyrif = (m: any) => `<tr data-detail="${esc(m.username)}" tabindex="0" role="button" aria-label="Rincian ${esc(m.nama)}"><td><b>${esc(m.nama)}</b><small>${esc([unitLabel(m.unit || ''), m.koordinator ? 'Koordinator' : '', ...(m.kasi || [])].filter(Boolean).join(' · '))}</small></td>
   <td>${nilai(m.skor)}</td><td class="kj-td-bar" data-l="Poin kegiatan">${bilah(m.absensi.persen)}<small>${m.absensi.isi} hari isi${m.absensi.belum ? ` · ${m.absensi.belum} belum` : ''}${m.absensi.tidak ? ` · ${m.absensi.tidak} tidak masuk` : ''}</small></td>
@@ -126,12 +124,12 @@ function kalender(bulan: string, absensi: any[]) {
   const by = new Map(absensi.map((e) => [e.tanggal, e]));
   const n = new Date(Date.UTC(+bulan.slice(0, 4), +bulan.slice(5, 7), 0)).getUTCDate();
   const awal = new Date(Date.UTC(+bulan.slice(0, 4), +bulan.slice(5, 7) - 1, 1)).getUTCDay();
-  const hari = hariIniWIB();
+  const w = new Date(Date.now() + 7 * 3600e3); const hari = w.toISOString().slice(11, 16) >= '14:30' ? w.toISOString().slice(0, 10) : new Date(w.getTime() - 864e5).toISOString().slice(0, 10); // hari tugas berjalan (belum selesai)
   let sel = Array.from({ length: awal }, () => '<span class="kj-kal-k"></span>').join('');
   for (let d = 1; d <= n; d++) {
     const t = `${bulan}-${String(d).padStart(2, '0')}`, e = by.get(t);
-    const cls = e ? (e.hadir ? nada((e.poin / e.poin_maks) * 100) : 'tm') : t > hari || t < (st.data?.berlaku || '') ? 'nanti' : 'kosong';
-    sel += `<span class="kj-kal-h ${cls}" title="${esc(tanggalLabel(t))}: ${e ? (e.hadir ? `${e.poin}/${e.poin_maks} poin` : 'Tidak masuk · ' + e.alasan) : t > hari || t < (st.data?.berlaku || '') ? '' : 'belum mengisi'}"><b>${d}</b>${e ? `<small>${e.hadir ? e.poin : 'TM'}</small>` : ''}</span>`;
+    const cls = e ? (e.hadir ? nada((e.poin / e.poin_maks) * 100) : 'tm') : t >= hari || t < (st.data?.berlaku || '') ? 'nanti' : 'kosong';
+    sel += `<span class="kj-kal-h ${cls}" title="${esc(tanggalLabel(t))}: ${e ? (e.hadir ? `${e.poin}/${e.poin_maks} poin` : 'Tidak masuk · ' + e.alasan) : t >= hari || t < (st.data?.berlaku || '') ? '' : 'belum mengisi'}"><b>${d}</b>${e ? `<small>${e.hadir ? e.poin : 'TM'}</small>` : ''}</span>`;
   }
   return `<div class="kj-kal" role="img" aria-label="Kalender absensi ${esc(bulanLabel(bulan))}">${['Ahd', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((h) => `<span class="kj-kal-hd">${h}</span>`).join('')}${sel}</div>
     <p class="kj-leg"><span class="baik"></span>≥85% poin <span class="cukup"></span>70–84% <span class="kurang"></span>&lt;70% <span class="tm"></span>Tidak masuk <span class="kosong"></span>Belum mengisi</p>`;
@@ -148,7 +146,7 @@ function viewDetail() {
     <section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(unitLabel(m.unit || ''))}${m.koordinator ? ' · Koordinator unit' : ''}${m.kasi.length ? ' · ' + esc(m.kasi.join(', ')) : ''}</p><h2>${esc(m.nama)}</h2>
       <div class="ns-kpi"><div><strong>${persen(m.skor)}</strong><span>Skor ${esc(bulanLabel(st.bulan))}</span></div><div><strong>${persen(m.absensi.persen)}</strong><span>Poin kegiatan · ${m.absensi.isi} hari isi</span></div>
       <div><strong>${persen(m.setoran.persen)}</strong><span>Setoran ${m.setoran.santri} santri</span></div><div><strong>${persen(m.yaumiyyah.persen)}</strong><span>Yaumiyyah ${m.yaumiyyah.terisi}/${m.yaumiyyah.santri}</span></div><div><strong>${m.simka.catat}</strong><span>Pelanggaran dicatat</span></div><div><strong>${m.absensi.lembur}</strong><span>Jam lembur</span></div></div></section>
-    ${pilihBulan()}
+    ${pilihBulan()}${st.data.resmi ? '' : ketPenyesuaian(st.data.berlaku)}
     <div class="kj-grid2"><section class="ns-card"><h3 class="kj-h">Kalender absensi</h3>${kalender(st.bulan, D.absensi)}</section>
       <section class="ns-card"><h3 class="kj-h">Pelaksanaan kegiatan harian <small>${hadir.length} hari masuk</small></h3><ul class="kj-ind">${perKeg.map((k) => `<li><span>${esc(k.l)}</span>${bilah(hadir.length ? (k.n / hadir.length) * 100 : null)}</li>`).join('')}</ul></section></div>
     <div class="kj-grid2"><section class="ns-card"><h3 class="kj-h">Tren poin kegiatan <small>6 bulan</small></h3>${(D.tren as any[]).length ? `<ul class="kj-ind">${(D.tren as any[]).map((t) => `<li><span>${esc(bulanLabel(t.bulan))}<small>${t.isi} hari isi</small></span>${bilah(t.persen)}</li>`).join('')}</ul>` : '<p class="ns-muted">Belum ada data.</p>'}</section>
@@ -173,7 +171,7 @@ function viewAbsensi() {
     return `<p class="kj-mini"><b>${isi.length}</b> dari ${d.length} sudah mengisi · ${isi.filter((x) => x.entri.hadir).length} masuk · ${isi.filter((x) => !x.entri.hadir).length} tidak masuk</p>
       <ul class="kj-orang kj-orang-2">${d.map((x) => `<li><a href="#detail" data-detail="${esc(x.username)}" class="kj-orang-n"><b>${esc(x.nama)}</b><small>${esc(unitLabel(x.unit || ''))}</small></a>${x.entri ? (x.entri.hadir ? `<span class="kj-skor ${nada((x.entri.poin / x.entri.poin_maks) * 100)}">${x.entri.poin}<small>/${x.entri.poin_maks}</small></span>` : `<span class="ns-pill b">${esc(x.entri.alasan)}</span>`) : `<button class="ns-btn sm ghost" data-act="koreksi" data-u="${esc(x.username)}" data-t="${esc(st.absTgl)}">Isi</button>`}</li>`).join('')}</ul>`;
   })();
-  return `${pilihBulan()}<section class="ns-card"><div class="kj-bar-atas"><h3 class="kj-h">Isian per tanggal</h3><label class="ns-field kj-inline">Tanggal<input type="date" data-act="abs-tgl" value="${esc(st.absTgl)}" max="${hariIniWIB()}"></label></div>${harian}</section>
+  return `${pilihBulan()}${st.data.resmi ? '' : ketPenyesuaian(st.data.berlaku)}<section class="ns-card"><div class="kj-bar-atas"><h3 class="kj-h">Isian per hari tugas</h3><label class="ns-field kj-inline">Tanggal<input type="date" data-act="abs-tgl" value="${esc(st.absTgl)}" max="${hariIniWIB()}"></label></div>${harian}</section>
     <section class="ns-card"><div class="kj-bar-atas"><h3 class="kj-h">Rekap ${esc(bulanLabel(st.bulan))}</h3><button class="ns-btn sm" data-act="csv-absen">${icon(I.down)}Unduh CSV untuk SDM</button></div>
     <div class="ns-table-wrap"><table class="ns-table"><thead><tr><th>Musyrif/ah</th><th>Terisi</th><th>Masuk</th><th>Tidak masuk</th><th>Poin kegiatan</th><th>Lembur</th></tr></thead><tbody>
     ${ms.map((m) => `<tr data-detail="${esc(m.username)}" tabindex="0" role="button"><td><b>${esc(m.nama)}</b><small>${esc(unitLabel(m.unit || ''))}</small></td><td>${m.absensi.isi}${m.absensi.belum ? `<small>${m.absensi.belum} belum</small>` : ''}</td><td>${m.absensi.hadir}</td><td>${m.absensi.tidak}${m.absensi.tidak ? `<small>${esc(Object.entries(m.absensi.alasan || {}).map(([k, n]) => `${k} ${n}`).join(', '))}</small>` : ''}</td><td class="kj-td-bar">${bilah(m.absensi.persen)}</td><td>${m.absensi.lembur || '–'}</td></tr>`).join('')}</tbody></table></div></section>
@@ -183,10 +181,10 @@ function dialogKoreksi() {
   const k = st.koreksi, keg = k.keg as any[], non = k.non as any[], e = k.e || {};
   const nama = (st.data.musyrif as any[]).find((m) => m.username === k.u)?.nama || k.u;
   return `<div class="ns-modal" role="dialog" aria-modal="true" aria-labelledby="kj-kor-j"><form class="ns-modal-box kj-kor" id="kj-koreksi"><header><div><b id="kj-kor-j">Isi / koreksi absensi</b><small>${esc(nama)}</small></div><button type="button" class="ns-icon" data-act="tutup-koreksi" aria-label="Tutup">${icon(I.x)}</button></header>
-    <div class="ns-modal-body"><label class="ns-field">Tanggal<input type="date" name="tanggal" value="${esc(k.t || hariIniWIB())}" max="${hariIniWIB()}" required></label>
+    <div class="ns-modal-body"><p class="ns-muted kj-ket" id="kj-kor-ket">Tanggal = hari tugas (mulai 14.30 tanggal itu sampai 14.30 esok harinya).</p><label class="ns-field">Hari tugas<input type="date" name="tanggal" aria-describedby="kj-kor-ket" value="${esc(k.t || hariIniWIB())}" max="${hariIniWIB()}" required></label>
       <label class="ns-field">Kehadiran<select name="hadir"><option value="1"${e.hadir !== false ? ' selected' : ''}>Masuk kerja</option><option value="0"${e.hadir === false ? ' selected' : ''}>Tidak masuk kerja</option></select></label>
       <label class="ns-field">Alasan (bila tidak masuk)<input name="alasan" value="${esc(e.alasan || '')}" maxlength="200" placeholder="Libur, Sakit, Izin, Cuti, …"></label>
-      <div class="kj-2"><label class="ns-field">Mulai<input type="time" name="mulai" value="${esc(e.mulai || '14:30')}"></label><label class="ns-field">Selesai<input type="time" name="selesai" value="${esc(e.selesai || '07:00')}"></label></div>
+      <div class="kj-2"><label class="ns-field">Mulai<input type="time" name="mulai" value="${esc(e.mulai || '14:30')}"></label><label class="ns-field">Selesai<input type="time" name="selesai" value="${esc(e.selesai || '07:30')}"></label></div>
       <fieldset class="kj-fs"><legend>Kegiatan harian</legend>${keg.map((x) => `<label class="kj-cek-l"><input type="checkbox" name="k_${esc(x.k)}"${e.kegiatan?.[x.k] ? ' checked' : ''}> ${esc(x.l)} <small>${x.p} poin</small></label>`).join('')}</fieldset>
       <fieldset class="kj-fs"><legend>Kegiatan nonharian</legend>${non.map((x) => `<label class="kj-cek-l"><input type="checkbox" name="n_${esc(x.k)}"${e.nonharian?.[x.k] ? ' checked' : ''}> ${esc(x.l)}</label>`).join('')}</fieldset>
       <label class="ns-field">Catatan koreksi<input name="catatan" value="${esc(e.catatan || '')}" maxlength="500"></label></div>
@@ -259,8 +257,8 @@ function viewPengaturan() {
   return `<section class="ns-card"><h3 class="kj-h">Kasi</h3><p class="ns-muted kj-ket">Akun Kasi dapat mengisi Laporan Kinerja Bulanan bidangnya dari aplikasi Absensi.</p>
     <form data-set="kasi">${(p.kasi as any[]).map((k, i) => `<div class="kj-2"><label class="ns-field">Jabatan<input name="nama_${i}" value="${esc(k.nama)}" maxlength="80"><input type="hidden" name="bidang_${i}" value="${esc(k.bidang)}"></label><label class="ns-field">Akun<select name="username_${i}">${opsiAkun(k.username)}</select></label></div>`).join('')}
     <div class="kj-aksi"><button class="ns-btn primary" type="submit">Simpan Kasi</button></div></form></section>
-    <section class="ns-card"><h3 class="kj-h">Waktu pengisian absensi</h3><form data-set="jendela"><div class="kj-2"><label class="ns-field">Dibuka<input type="time" name="mulai" value="${esc(p.jendela.mulai)}"></label><label class="ns-field">Ditutup<input type="time" name="selesai" value="${esc(p.jendela.selesai)}"></label></div>
-      <label class="ns-field">Absensi aplikasi berlaku sejak<input type="date" name="berlaku" value="${esc(p.jendela.berlaku || '')}"></label><p class="ns-muted kj-ket">Hari sebelum tanggal ini tidak dihitung "belum mengisi".</p><div class="kj-aksi"><button class="ns-btn primary" type="submit">Simpan waktu</button></div></form></section>
+    <section class="ns-card"><h3 class="kj-h">Hari tugas & pengingat</h3><form data-set="jendela"><div class="kj-2"><label class="ns-field">Pergantian hari tugas (mulai kerja)<input type="time" name="batas" value="${esc(p.jendela.batas || '14:30')}"></label><label class="ns-field">Pengingat isi absensi (selesai kerja)<input type="time" name="pengingat" value="${esc(p.jendela.pengingat || '07:30')}"></label></div>
+      <label class="ns-field">Absensi resmi berlaku sejak<input type="date" name="berlaku" value="${esc(p.jendela.berlaku || '')}"></label><p class="ns-muted kj-ket">Sebelum tanggal ini absensi tetap dapat diisi sebagai penyesuaian, tetapi tidak dihitung dalam rekap resmi dan skor. Jam pengingat mengikuti jadwal server (07.30 WIB); hubungi pengelola bila ingin mengubahnya.</p><div class="kj-aksi"><button class="ns-btn primary" type="submit">Simpan</button></div></form></section>
     <section class="ns-card"><h3 class="kj-h">Kegiatan harian & poin</h3><p class="ns-muted kj-ket">Total poin maksimal: <b>${(p.kegiatan as any[]).reduce((t, k) => t + Number(k.p), 0)}</b>. Mengubah poin berlaku untuk isian berikutnya; isian lama tetap dengan poinnya.</p>
       <form data-set="kegiatan">${(p.kegiatan as any[]).map((k, i) => `<div class="kj-keg-row"><input type="hidden" name="k_${i}" value="${esc(k.k)}"><label class="ns-field kj-grow">Kegiatan<input name="l_${i}" value="${esc(k.l)}" maxlength="160"></label><label class="ns-field kj-poin-f">Poin<input type="number" name="p_${i}" value="${k.p}" min="0" max="10"></label></div>`).join('')}
       <div class="kj-aksi"><button class="ns-btn primary" type="submit">Simpan kegiatan</button></div></form></section>
@@ -270,7 +268,7 @@ function viewPengaturan() {
 async function simpanSet(f: HTMLFormElement) {
   const key = f.dataset.set!, fd = new FormData(f); let value: any;
   if (key === 'kasi') value = (st.set.pengaturan.kasi as any[]).map((_k, i) => ({ bidang: fd.get('bidang_' + i), nama: fd.get('nama_' + i), username: fd.get('username_' + i) }));
-  if (key === 'jendela') value = { mulai: fd.get('mulai'), selesai: fd.get('selesai'), berlaku: fd.get('berlaku') };
+  if (key === 'jendela') value = { batas: fd.get('batas'), pengingat: fd.get('pengingat'), berlaku: fd.get('berlaku') };
   if (key === 'kegiatan') value = (st.set.pengaturan.kegiatan as any[]).map((_k, i) => ({ k: fd.get('k_' + i), l: fd.get('l_' + i), p: Number(fd.get('p_' + i)) }));
   if (key === 'monitor') value = String(fd.get('monitor') || '').split(',').map((x) => x.trim()).filter(Boolean);
   try { const r = await api('pengaturan-simpan', { key, value }); st.set.pengaturan = r.pengaturan; toast('Pengaturan tersimpan.'); render(); } catch (e: any) { toast(e.message, 'err'); }
@@ -287,7 +285,7 @@ function csvAbsen() {
   const hari = Array.from({ length: n }, (_, i) => String(i + 1).padStart(2, '0'));
   const rows = [['Nama', 'Unit', 'Hari terisi', 'Belum mengisi', 'Masuk kerja', 'Tidak masuk', 'Alasan', 'Poin kegiatan %', 'Jam lembur', ...hari.map((h) => 'Tgl ' + h)],
     ...(st.data.musyrif as any[]).map((m) => [m.nama, unitLabel(m.unit || ''), m.absensi.isi, m.absensi.belum, m.absensi.hadir, m.absensi.tidak, Object.entries(m.absensi.alasan || {}).map(([k, x]) => `${k} ${x}`).join(', '), m.absensi.persen ?? '', m.absensi.lembur, ...hari.map((h) => (m.absensi.hari?.[h] === 'x' ? 'TM' : m.absensi.hari?.[h] ?? ''))])];
-  download(`Rekap Absensi Musyrif ${bulanLabel(st.bulan)}.csv`, csvOf(rows));
+  download(`${st.data.resmi ? '' : 'PENYESUAIAN (bukan resmi) - '}Rekap Absensi Musyrif ${bulanLabel(st.bulan)}.csv`, csvOf(rows));
 }
 
 /* ================= Peristiwa ================= */

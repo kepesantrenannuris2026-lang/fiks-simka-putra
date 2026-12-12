@@ -1,8 +1,9 @@
 // Absensi Musyrif/ah (12 Des 2026) — pengganti Google Form "ABSEN MUSYRIF/AH".
-// Diisi setiap hari setelah jam kerja selesai (jendela 07.30–14.00 WIB), tidak bisa dirapel; dapat diubah pada hari yang sama selama jendela terbuka.
+// Satu isian = satu hari tugas (14.30 sampai 14.30 hari berikutnya). Boleh dicicil sejak mulai kerja; dapat diubah sampai hari tugas berakhir.
+// Pengingat melengkapi absensi pukul 07.30 (akhir jam kerja). Sebelum tanggal berlaku (semester depan): masa penyesuaian, tidak masuk rekap resmi.
 // Koordinator unit: rekap & isian harian musyrif/ah unitnya. Kasi: Laporan Kinerja Bulanan bidangnya.
 import { shell, $, esc, icon, I, toast, needLogin, loading, empty, sessionEnded, unitLabel, download, csvOf, token, NavItem } from '../../shared/ui';
-import { api, hariIniWIB, bulanLabel, tanggalLabel, hariSingkat, geserBulan, jam, angka, persen, nada, pemilihBulan, bilah, BAGIAN_LAPORAN, laporanBaca, STATUS_LAP } from './common';
+import { api, ketPenyesuaian, hariIniWIB, bulanLabel, tanggalLabel, hariSingkat, geserBulan, jam, angka, persen, nada, pemilihBulan, bilah, BAGIAN_LAPORAN, laporanBaca, STATUS_LAP } from './common';
 
 const APP = 'Absensi Musyrif/ah';
 const app = document.getElementById('app')!;
@@ -38,17 +39,21 @@ function render() {
 /* ================= Absen hari ini ================= */
 function formBaru(e: any) {
   return e ? { hadir: e.hadir, alasan: e.alasan || '', mulai: e.mulai || '', selesai: e.selesai || '', kegiatan: { ...(e.kegiatan || {}) }, nonharian: { ...(e.nonharian || {}) }, izinBuka: !!e.izin, izin: { dari: '', sampai: '', ket: '', ...(e.izin || {}) }, lemburBuka: !!e.lembur, lembur: { dari: '', sampai: '', kegiatan: [...(e.lembur?.kegiatan || [])], lain: '' , ...(e.lembur ? { dari: e.lembur.dari, sampai: e.lembur.sampai } : {}) }, catatan: e.catatan || '', yakin: false }
-    : { hadir: null, alasan: '', mulai: '14:30', selesai: '07:00', kegiatan: {}, nonharian: {}, izinBuka: false, izin: { dari: '', sampai: '', ket: '' }, lemburBuka: false, lembur: { dari: '', sampai: '', kegiatan: [], lain: '' }, catatan: '', yakin: false };
+    : { hadir: null, alasan: '', mulai: '14:30', selesai: '07:30', kegiatan: {}, nonharian: {}, izinBuka: false, izin: { dari: '', sampai: '', ket: '' }, lemburBuka: false, lembur: { dari: '', sampai: '', kegiatan: [], lain: '' }, catatan: '', yakin: false };
 }
-const jendela = () => st.data.pengaturan.jendela as { mulai: string; selesai: string };
+const jendela = () => st.data.pengaturan.jendela as { batas: string; pengingat: string; berlaku: string };
 const jamWIB = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16);
-const jendelaBuka = () => { const j = jamWIB(), w = jendela(); return j >= w.mulai && j <= w.selesai && hariIniWIB() === st.data.hari_ini; };
+/** Hari tugas menurut jam perangkat (untuk mendeteksi pergantian hari tugas saat aplikasi terbuka). */
+const tugasPerangkat = () => { const w = new Date(Date.now() + 7 * 3600e3); const b = jendela().batas || '14:30'; return w.toISOString().slice(11, 16) >= b ? w.toISOString().slice(0, 10) : new Date(w.getTime() - 864e5).toISOString().slice(0, 10); };
+const besok = (t: string) => new Date(Date.parse(t + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+const tglPendek = (t: string) => new Date(t + 'T00:00:00Z').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 const poinForm = () => (st.data.pengaturan.kegiatan as any[]).reduce((t, k) => t + (st.form.kegiatan[k.k] ? Number(k.p) : 0), 0);
 const poinMaks = () => (st.data.pengaturan.kegiatan as any[]).reduce((t, k) => t + Number(k.p), 0);
 
 function ringkasEntri(e: any, judul = 'Absensi hari ini sudah tersimpan') {
   const keg = st.data.pengaturan.kegiatan as any[], non = st.data.pengaturan.nonharian as any[];
-  return `<section class="ns-card kj-ringkas"><header class="kj-ring-head"><span class="kj-ok">${icon(I.check, 20)}</span><div><b>${esc(judul)}</b><small>${esc(tanggalLabel(e.tanggal))} · disimpan ${esc(new Date(e.diubah_pada).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }))} WIB</small></div></header>
+  return `<section class="ns-card kj-ringkas"><header class="kj-ring-head"><span class="kj-ok">${icon(I.check, 20)}</span><div><b>${esc(judul)}</b><small>Hari tugas ${esc(tanggalLabel(e.tanggal))} · disimpan ${esc(new Date(e.diubah_pada).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }))} WIB</small></div></header>
     ${e.hadir ? `<div class="kj-ring-grid"><div><span>Kehadiran</span><b>Masuk kerja</b></div><div><span>Jam kerja</span><b>${jam(e.mulai)}–${jam(e.selesai)}</b></div><div><span>Poin kegiatan</span><b>${e.poin} / ${e.poin_maks}</b></div><div><span>Lembur</span><b>${e.lembur_jam ? e.lembur_jam + ' jam' : '–'}</b></div></div>
       <ul class="kj-cek">${keg.map((k) => `<li class="${e.kegiatan[k.k] ? 'ya' : 'tidak'}">${icon(e.kegiatan[k.k] ? I.check : I.x, 14)}<span>${esc(k.l)}</span><small>${k.p} poin</small></li>`).join('')}</ul>
       ${non.some((k) => e.nonharian[k.k]) ? `<p class="kj-mini"><b>Kegiatan nonharian:</b> ${non.filter((k) => e.nonharian[k.k]).map((k) => esc(k.l)).join(', ')}</p>` : ''}
@@ -59,15 +64,14 @@ function ringkasEntri(e: any, judul = 'Absensi hari ini sudah tersimpan') {
 }
 
 function viewIsi() {
-  const d = st.data, e = d.entri, w = jendela(), buka = jendelaBuka();
-  const sapa = `<section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(tanggalLabel(d.hari_ini))}</p><h2>${e ? 'Jazakallahu khairan, absensi hari ini tercatat.' : buka ? 'Isi absensi kerja Anda hari ini.' : 'Absensi hari ini belum dibuka atau sudah ditutup.'}</h2>
-    <p>Isi setelah jam kerja selesai, pukul ${jam(w.mulai)}–${jam(w.selesai)} WIB. Absensi tidak dapat dirapel; isian dapat diubah pada hari yang sama selama waktu pengisian masih terbuka.</p></section>`;
-  const berlaku = (w as any).berlaku || '';
-  if (berlaku && d.hari_ini < berlaku) return `<section class="ns-hero kj-hero"><p class="ns-eyebrow">${esc(tanggalLabel(d.hari_ini))}</p><h2>Absensi musyrif/ah dimulai semester depan.</h2>
-    <p>Pengisian dibuka mulai ${esc(tanggalLabel(berlaku))}, setiap hari pukul ${jam(w.mulai)}–${jam(w.selesai)} WIB. Sampai saat itu belum ada yang perlu diisi.</p></section>`
-    + (kasiSaya().length ? `<p class="ns-muted kj-tengah">Laporan Kinerja Bulanan Kasi sudah dapat diisi di menu <a href="#laporan" data-nav="laporan">Laporan Kasi</a>.</p>` : '');
-  if (e && !st.edit) return sapa + ringkasEntri(e) + (buka ? `<div class="kj-aksi"><button class="ns-btn" data-act="ubah">${icon(I.edit)}Ubah isian</button></div>` : '<p class="ns-muted kj-tengah">Waktu pengisian sudah ditutup. Bila ada kekeliruan, hubungi koordinator unit atau pimpinan.</p>');
-  if (!buka) return sapa + empty(`Waktu pengisian: ${jam(w.mulai)}–${jam(w.selesai)} WIB`, `Sekarang pukul ${jam(jamWIB())} WIB. Silakan kembali pada waktu pengisian. Lihat isian sebelumnya di menu Riwayat.`, '<a class="ns-btn" href="#riwayat" data-nav="riwayat">Lihat riwayat</a>');
+  const d = st.data, e = d.entri, w = jendela(), batas = jam(w.batas || '14:30'), t = d.tanggal_tugas;
+  const akhirKerja = jamWIB() >= (w.pengingat || '07:30') && jamWIB() < (w.batas || '14:30');
+  const sapa = `<section class="ns-hero kj-hero"><p class="ns-eyebrow">Hari tugas ${esc(tglPendek(t))} ${batas} – ${esc(tglPendek(besok(t)))} ${batas} WIB</p>
+    <h2>${e ? 'Absensi hari tugas ini sudah tersimpan.' : 'Isi absensi hari tugas ini.'}</h2>
+    <p>Isian dapat dicicil sejak mulai kerja pukul ${batas} dan dilengkapi kapan saja sampai pukul ${batas} keesokan harinya. Setelah itu hari tugas berganti dan isian tidak dapat diubah lagi (tidak bisa dirapel).</p></section>`
+    + (d.penyesuaian ? ketPenyesuaian(d.berlaku) : '')
+    + (akhirKerja ? `<div class="kj-ingat" role="status">${icon(I2.clock, 20)}<span><b>Jam kerja telah selesai.</b> ${e ? 'Pastikan absensi sudah lengkap' : 'Silakan isi absensi'} sebelum pukul ${batas} WIB.</span></div>` : '')
+    + (e ? `<p class="kj-simpan-info">${icon(I.check, 16)} Terakhir disimpan ${esc(new Date(e.diubah_pada).toLocaleString('id-ID', { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }))} WIB${e.hadir ? ` · ${e.poin}/${e.poin_maks} poin` : ''}</p>` : '');
   st.form ??= formBaru(e);
   const f = st.form, keg = d.pengaturan.kegiatan as any[], non = d.pengaturan.nonharian as any[], lem = d.pengaturan.lembur as string[];
   const tog = (grp: string, k: string, on: boolean, label: string, extra = '') => `<label class="kj-tog${on ? ' on' : ''}"><input type="checkbox" data-grp="${grp}" data-k="${esc(k)}"${on ? ' checked' : ''}><span class="kj-tog-box" aria-hidden="true">${icon(I.check, 14)}</span><span class="kj-tog-l">${esc(label)}</span>${extra}</label>`;
@@ -92,8 +96,8 @@ function viewIsi() {
         <label class="ns-field">Kegiatan lembur lainnya<input name="lembur_lain" maxlength="120" value="${esc(f.lembur.lain || f.lembur.kegiatan.filter((x: string) => !lem.includes(x)).join(', '))}" placeholder="Opsional"></label>
         <p class="ns-muted kj-ket" id="kj-lembur-jam">${lemburLabel()}</p>` : ''}</section>` : ''}
     ${f.hadir !== null ? `<section class="ns-card"><label class="ns-field">Catatan (opsional)<textarea name="catatan" rows="2" maxlength="500" placeholder="Hal yang perlu diketahui koordinator">${esc(f.catatan)}</textarea></label>
-      <label class="kj-tog kj-yakin${f.yakin ? ' on' : ''}"><input type="checkbox" name="yakin"${f.yakin ? ' checked' : ''}><span class="kj-tog-box" aria-hidden="true">${icon(I.check, 14)}</span><span class="kj-tog-l">Saya sudah memeriksa dan yakin data ini benar.</span></label>
-      <div class="kj-aksi">${st.edit ? '<button type="button" class="ns-btn" data-act="batal">Batal</button>' : ''}<button type="submit" class="ns-btn primary"${st.busy ? ' disabled' : ''}>${st.busy ? 'Menyimpan…' : 'Simpan absensi'}</button></div></section>` : ''}
+      <div class="kj-aksi"><button type="submit" class="ns-btn primary"${st.busy ? ' disabled' : ''}>${st.busy ? 'Menyimpan…' : e ? 'Simpan perubahan' : 'Simpan absensi'}</button></div>
+      <p class="ns-muted kj-ket">Boleh disimpan sebagian dulu, lalu dilengkapi sampai pukul ${batas} WIB.</p></section>` : ''}
   </form>`;
 }
 function lemburLabel() {
@@ -111,22 +115,20 @@ function bacaForm() {
     if (f.lemburBuka) { f.lembur.dari = v('lembur_dari'); f.lembur.sampai = v('lembur_sampai'); f.lembur.lain = v('lembur_lain'); }
   }
   f.catatan = v('catatan');
-  f.yakin = !!(el.elements.namedItem('yakin') as HTMLInputElement | null)?.checked;
 }
 async function simpan() {
   bacaForm(); const f = st.form;
   if (f.hadir === null) return toast('Pilih kehadiran terlebih dahulu.', 'err');
   if (f.hadir === false && !f.alasan.trim()) return toast('Pilih atau tulis alasan tidak masuk.', 'err');
   if (f.hadir === true && (!f.mulai || !f.selesai)) return toast('Isi waktu mulai dan selesai kerja.', 'err');
-  if (!f.yakin) return toast('Centang pernyataan bahwa data sudah benar.', 'err');
   const lem = st.data.pengaturan.lembur as string[];
   const lemburKeg = f.lemburBuka ? [...f.lembur.kegiatan.filter((x: string) => lem.includes(x)), ...String(f.lembur.lain || '').split(',').map((x) => x.trim()).filter(Boolean)] : [];
-  const body: any = { hadir: f.hadir, alasan: f.alasan, mulai: f.mulai, selesai: f.selesai, kegiatan: Object.fromEntries((st.data.pengaturan.kegiatan as any[]).map((k) => [k.k, !!f.kegiatan[k.k]])), nonharian: Object.fromEntries((st.data.pengaturan.nonharian as any[]).map((k) => [k.k, !!f.nonharian[k.k]])), catatan: f.catatan,
+  const body: any = { tanggal: st.data.tanggal_tugas, hadir: f.hadir, alasan: f.alasan, mulai: f.mulai, selesai: f.selesai, kegiatan: Object.fromEntries((st.data.pengaturan.kegiatan as any[]).map((k) => [k.k, !!f.kegiatan[k.k]])), nonharian: Object.fromEntries((st.data.pengaturan.nonharian as any[]).map((k) => [k.k, !!f.nonharian[k.k]])), catatan: f.catatan,
     izin: f.hadir && f.izinBuka && (f.izin.dari || f.izin.sampai || f.izin.ket) ? f.izin : null,
     lembur: f.hadir && f.lemburBuka && (f.lembur.dari || f.lembur.sampai || lemburKeg.length) ? { dari: f.lembur.dari, sampai: f.lembur.sampai, kegiatan: lemburKeg } : null };
   st.busy = true; render();
-  try { const r = await api('absen-simpan', body); st.data.entri = r.entri; st.edit = false; st.form = null; st.riwayat = null; toast('Absensi tersimpan.'); scrollTo({ top: 0 }); }
-  catch (e: any) { if (e.status === 401) { sessionEnded(); } toast(e.message, 'err'); }
+  try { const r = await api('absen-simpan', body); st.data.entri = r.entri; st.form = formBaru(r.entri); st.riwayat = null; toast(`Tersimpan. Masih bisa dilengkapi sampai pukul ${jam(jendela().batas || '14:30')} WIB.`); scrollTo({ top: 0 }); }
+  catch (e: any) { if (e.status === 401) { sessionEnded(); } toast(e.message, 'err'); if (e.status === 409) { st.form = null; void muat(); } }
   st.busy = false; render();
 }
 
@@ -143,7 +145,8 @@ function viewRiwayat() {
   const entri = r.entri as any[];
   const hadir = entri.filter((e) => e.hadir), poin = hadir.reduce((t, e) => t + e.poin, 0), maks = hadir.reduce((t, e) => t + e.poin_maks, 0), lembur = entri.reduce((t, e) => t + e.lembur_jam, 0);
   const lain = st.lihat && st.lihat !== user().username;
-  return `${lain ? `<p class="kj-balik"><a href="#rekap" data-nav="rekap" data-lihat="">${icon(I.back, 16)}Kembali ke rekap</a></p><h2 class="kj-nama">${esc(r.nama)}</h2>` : ''}${pemilihBulan(st.bulan)}
+  const uji = st.bulan < String(st.data.berlaku || '').slice(0, 7) ? ketPenyesuaian(st.data.berlaku) : '';
+  return `${uji}${lain ? `<p class="kj-balik"><a href="#rekap" data-nav="rekap" data-lihat="">${icon(I.back, 16)}Kembali ke rekap</a></p><h2 class="kj-nama">${esc(r.nama)}</h2>` : ''}${pemilihBulan(st.bulan)}
     <div class="ns-stats"><div class="ns-stat"><strong>${entri.length}<small>/${r.hari_berjalan}</small></strong><span>Hari terisi</span></div><div class="ns-stat"><strong>${hadir.length}</strong><span>Masuk kerja</span></div>
       <div class="ns-stat"><strong>${entri.length - hadir.length}</strong><span>Tidak masuk</span></div><div class="ns-stat acc"><strong>${persen(maks ? (poin / maks) * 100 : null)}</strong><span>Poin kegiatan</span></div><div class="ns-stat"><strong>${lembur}</strong><span>Jam lembur</span></div></div>
     ${entri.length ? `<div class="kj-hari-list">${entri.map((e) => `<details class="kj-hari"><summary><span class="kj-tgl"><b>${Number(e.tanggal.slice(8))}</b><small>${hariSingkat(e.tanggal)}</small></span>
@@ -181,7 +184,7 @@ function viewRekap() {
   if (!r || r.loading) { if (!r) setTimeout(muatRekap); return pemilihBulan(st.bulan) + loading(); }
   if (r.err) return pemilihBulan(st.bulan) + empty('Rekap belum dapat dimuat.', r.err);
   const rows = r.rekap as any[];
-  return `<div class="kj-bar-atas">${pemilihBulan(st.bulan)}<button class="ns-btn sm" data-act="csv">${icon(I.down)}Unduh CSV</button></div>
+  return `${r.resmi === false ? ketPenyesuaian(r.berlaku) : ''}<div class="kj-bar-atas">${pemilihBulan(st.bulan)}<button class="ns-btn sm" data-act="csv">${icon(I.down)}Unduh CSV</button></div>
     <div class="ns-table-wrap"><table class="ns-table kj-rekap"><thead><tr><th>Musyrif/ah</th><th>Terisi</th><th>Masuk</th><th>Tidak masuk</th><th>Poin kegiatan</th><th>Lembur</th></tr></thead>
     <tbody>${rows.map((x) => `<tr data-lihat="${esc(x.username)}" tabindex="0" role="button" aria-label="Lihat riwayat ${esc(x.nama)}"><td><b>${esc(x.nama)}</b><small>${esc(unitLabel(x.unit || ''))}</small></td>
       <td>${x.isi}<small>${x.belum ? `${x.belum} hari belum` : 'lengkap'}</small></td><td>${x.hadir}</td><td>${x.tidak}${x.tidak ? `<small>${esc(Object.entries(x.alasan || {}).map(([k, n]) => `${k} ${n}`).join(', '))}</small>` : ''}</td>
@@ -193,7 +196,7 @@ function unduhCsv() {
   const hari = Array.from({ length: new Date(Date.UTC(+st.bulan.slice(0, 4), +st.bulan.slice(5, 7), 0)).getUTCDate() }, (_, i) => String(i + 1).padStart(2, '0'));
   const rows = [['Nama', 'Unit', 'Hari terisi', 'Belum mengisi', 'Masuk kerja', 'Tidak masuk', 'Alasan tidak masuk', 'Poin', 'Poin maksimal', 'Persen poin', 'Jam lembur', 'Izin', ...hari.map((h) => `Tgl ${h}`)],
     ...(r.rekap as any[]).map((x) => [x.nama, unitLabel(x.unit || ''), x.isi, x.belum, x.hadir, x.tidak, Object.entries(x.alasan || {}).map(([k, n]) => `${k} ${n}`).join(', '), x.poin, x.maks, x.persen ?? '', x.lembur, x.izin, ...hari.map((h) => (x.hari?.[h] === 'x' ? 'TM' : x.hari?.[h] ?? ''))])];
-  download(`Rekap Absensi Musyrif ${bulanLabel(st.bulan)}.csv`, csvOf(rows));
+  download(`${r.resmi === false ? 'PENYESUAIAN (bukan resmi) - ' : ''}Rekap Absensi Musyrif ${bulanLabel(st.bulan)}.csv`, csvOf(rows));
 }
 
 /* ================= Laporan Kasi ================= */
@@ -275,7 +278,6 @@ document.addEventListener('change', (ev) => {
     else st.form[t.dataset.grp][t.dataset.k!] = t.checked;
     render(); return;
   }
-  if (t.name === 'yakin') { t.closest('.kj-tog')?.classList.toggle('on', t.checked); return; }
   if (t.dataset.act === 'tgl-harian') { st.tglHarian = t.value || hariIniWIB(); st.harian = null; render(); return; }
 });
 document.addEventListener('input', (ev) => {
@@ -296,4 +298,4 @@ async function muat() {
 }
 void muat();
 // Jendela waktu berganti saat aplikasi terbuka: perbarui tampilan tiap menit (tanpa mengganggu isian yang sedang diketik).
-setInterval(() => { if (st.view === 'isi' && !st.form && st.data) render(); }, 60000);
+setInterval(() => { if (!st.data) return; if (tugasPerangkat() !== st.data.tanggal_tugas && !st.busy) { st.form = null; void muat(); } else if (st.view === 'isi' && !st.form) render(); }, 60000);

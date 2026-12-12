@@ -1,13 +1,16 @@
 // Kinerja Kepesantrenan Nuris (12 Des 2026): Absensi Musyrif/ah + Monitoring Kinerja (Kasi, Koordinator Unit, Musyrif/ah).
 // Sesi & akun = Mutabaah (public.sesi/public.akun). Data di skema privat `kinerja`.
 // Hak akses:
-//  - Semua akun: absensi dirinya sendiri (isi pada jendela waktu hari ini, riwayat sendiri).
+//  - Semua akun: absensi dirinya sendiri. Satu isian = satu hari tugas, pukul 14.30 sampai 14.30 hari berikutnya; dapat dicicil
+//    dan diubah selama hari tugas itu belum berakhir (riwayat sendiri). Pengingat Web Push pukul 07.30 WIB (akhir jam kerja).
+//  - Sebelum tanggal berlaku (semester depan) absensi tetap dapat diisi untuk penyesuaian, tetapi tidak masuk rekap resmi/skor.
 //  - Koordinator unit: rekap absensi musyrif/ah unitnya (hanya-baca).
 //  - Kasi (Pengaturan > Kasi): laporan kinerja bulanan bidangnya.
 //  - Monitor (Pengaturan > monitor; bawaan akun `pimpinan`): seluruh Monitoring, koreksi absensi, tinjauan laporan Kasi, catatan, pengaturan.
 
 const origins = ['https://kepesantrenan-nuris.kepesantrenannuris.workers.dev', 'https://kepesantrenannuris.netlify.app', 'http://localhost:4173', 'http://localhost:3400'];
 import { q, akunSesi } from './db.ts';
+import { kirimPush } from './webpush.ts';
 const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
 function cors(req: Request) {
@@ -27,8 +30,17 @@ function bulanOf(v: any) { const b = String(v || hariIni().slice(0, 7)); if (!BU
 const hariDalam = (b: string) => new Date(Date.UTC(+b.slice(0, 4), +b.slice(5, 7), 0)).getUTCDate();
 /** Hari wajib isi yang sudah berjalan pada bulan itu, sejak absensi aplikasi berlaku (bulan lalu = penuh; bulan depan = 0). */
 let BERLAKU = '2026-12-13';
+/** Batas pergantian hari tugas (bawaan 14.30 WIB). */
+let BATAS = '14:30';
+/** Hari tugas berjalan: dimulai pukul BATAS; sebelum BATAS masih hari tugas kemarin. */
+function tugasKini() {
+  const w = wib(); if (w.toISOString().slice(11, 16) >= BATAS) return w.toISOString().slice(0, 10);
+  return new Date(w.getTime() - 864e5).toISOString().slice(0, 10);
+}
+const geserTgl = (t: string, n: number) => new Date(Date.parse(t + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+/** Hari tugas WAJIB isi yang sudah selesai pada bulan itu (hari tugas selesai = sudah lewat BATAS hari berikutnya), sejak tanggal berlaku. */
 function hariBerjalan(b: string) {
-  const t = hariIni();
+  const t = geserTgl(tugasKini(), -1);
   if (b > t.slice(0, 7) || b < BERLAKU.slice(0, 7)) return 0;
   const akhir = b < t.slice(0, 7) ? hariDalam(b) : Number(t.slice(8, 10));
   const awal = b === BERLAKU.slice(0, 7) ? Number(BERLAKU.slice(8, 10)) : 1;
@@ -36,7 +48,8 @@ function hariBerjalan(b: string) {
 }
 /** Pekan setoran yang sudah berjalan: pekan milik bulan tempat hari Seninnya berada (aturan Mutabaah). */
 function pekanBerjalan(b: string) {
-  const akhir = b < hariIni().slice(0, 7) ? hariDalam(b) : Math.min(hariBerjalan(b), hariDalam(b));
+  const kini = hariIni();
+  const akhir = b < kini.slice(0, 7) ? hariDalam(b) : b > kini.slice(0, 7) ? 0 : Number(kini.slice(8, 10));
   let n = 0;
   for (let d = 1; d <= akhir; d++) if (new Date(Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, d)).getUTCDay() === 1) n++;
   return n;
@@ -52,8 +65,9 @@ async function pengaturan() {
   if (setCache && Date.now() - setCache.at < 30000) return setCache.v;
   const rows = (await q('SELECT key,value FROM kinerja.pengaturan')).rows;
   const v: Record<string, any> = Object.fromEntries(rows.map((r: any) => [r.key, r.value]));
-  v.monitor ??= ['pimpinan']; v.kasi ??= []; v.kegiatan ??= []; v.nonharian ??= []; v.lembur ??= []; v.jendela ??= { mulai: '07:30', selesai: '14:00' };
+  v.monitor ??= ['pimpinan']; v.kasi ??= []; v.kegiatan ??= []; v.nonharian ??= []; v.lembur ??= []; v.jendela ??= { batas: '14:30', pengingat: '07:30' };
   if (/^\d{4}-\d{2}-\d{2}$/.test(v.jendela.berlaku || '')) BERLAKU = v.jendela.berlaku;
+  if (JAM_RE.test(v.jendela.batas || '')) BATAS = v.jendela.batas;
   setCache = { at: Date.now(), v };
   return v;
 }
@@ -146,15 +160,15 @@ const kolomAbsensi = `username,to_char(tanggal,'YYYY-MM-DD') tanggal,hadir,alasa
 async function rekapAbsensi(bulan: string, users: { username: string; nama: string; unit: string | null }[]) {
   const rows = (await q(`SELECT username,count(*)::int isi,count(*) FILTER (WHERE hadir)::int hadir,count(*) FILTER (WHERE NOT hadir)::int tidak,
       coalesce(sum(poin) FILTER (WHERE hadir),0)::int poin,coalesce(sum(poin_maks) FILTER (WHERE hadir),0)::int maks,coalesce(sum(lembur_jam),0)::int lembur,
-      count(*) FILTER (WHERE izin IS NOT NULL)::int izin, count(*) FILTER (WHERE imam)::int imam,
+      count(*) FILTER (WHERE izin IS NOT NULL)::int izin, count(*) FILTER (WHERE imam)::int imam, count(*) FILTER (WHERE tanggal >= $3::date AND tanggal < $4::date)::int isi_resmi,
       jsonb_object_agg(to_char(tanggal,'DD'), CASE WHEN hadir THEN poin::text ELSE 'x' END) hari,
       (SELECT jsonb_object_agg(al, n) FROM (SELECT coalesce(alasan,'-') al, count(*) n FROM kinerja.absensi b WHERE b.username=a.username AND to_char(b.tanggal,'YYYY-MM')=$1 AND NOT b.hadir GROUP BY 1) z) alasan
-    FROM kinerja.absensi a WHERE to_char(tanggal,'YYYY-MM')=$1 AND username=ANY($2::text[]) GROUP BY username`, [bulan, users.map((u) => u.username)])).rows;
+    FROM kinerja.absensi a WHERE to_char(tanggal,'YYYY-MM')=$1 AND username=ANY($2::text[]) GROUP BY username`, [bulan, users.map((u) => u.username), BERLAKU, tugasKini()])).rows;
   const by = new Map(rows.map((r: any) => [r.username, r]));
   const hb = hariBerjalan(bulan);
   return users.map((u) => {
-    const r: any = by.get(u.username) || { isi: 0, hadir: 0, tidak: 0, poin: 0, maks: 0, lembur: 0, izin: 0, imam: 0, hari: {}, alasan: {} };
-    return { ...u, ...r, hari_berjalan: hb, belum: Math.max(0, hb - r.isi), persen: r.maks ? Math.round((r.poin / r.maks) * 1000) / 10 : null };
+    const r: any = by.get(u.username) || { isi: 0, isi_resmi: 0, hadir: 0, tidak: 0, poin: 0, maks: 0, lembur: 0, izin: 0, imam: 0, hari: {}, alasan: {} };
+    return { ...u, ...r, hari_berjalan: hb, resmi: bulan >= BERLAKU.slice(0, 7), belum: Math.max(0, hb - r.isi_resmi), persen: r.maks ? Math.round((r.poin / r.maks) * 1000) / 10 : null };
   });
 }
 
@@ -199,7 +213,7 @@ async function ringkasan(bulan: string) {
     const r = {
       username: m.username, nama: m.nama, unit: m.unit, koordinator: !!koor[m.username],
       kasi: (set.kasi as any[]).filter((k) => k.username === m.username).map((k) => k.nama),
-      absensi: { isi: ab.isi, hadir: ab.hadir, tidak: ab.tidak, belum: ab.belum, persen: ab.persen, lembur: ab.lembur, hari: ab.hari, alasan: ab.alasan },
+      absensi: { resmi: ab.resmi, isi: ab.isi, hadir: ab.hadir, tidak: ab.tidak, belum: ab.belum, persen: ab.persen, lembur: ab.lembur, hari: ab.hari, alasan: ab.alasan },
       setoran: { santri: st?.santri || 0, terisi: Math.min(st?.terisi || 0, harapSetoran || st?.terisi || 0), harap: harapSetoran, persen: pct(st?.terisi || 0, harapSetoran), ziyadah: st?.ziyadah || 0 },
       yaumiyyah: { santri: y?.santri || 0, terisi: y?.terisi || 0, persen: pct(y?.terisi || 0, y?.santri || 0) },
       simka: { catat: s?.catat || 0, selesai: s?.selesai || 0 },
@@ -207,7 +221,7 @@ async function ringkasan(bulan: string) {
       skor: 0 as number | null,
     };
     // Skor kinerja (0–100): rata-rata komponen yang tersedia: absensi poin, setoran tahfidz, isian yaumiyyah.
-    const komp = [r.absensi.persen, r.setoran.persen, r.yaumiyyah.persen].filter((x): x is number => x != null);
+    const komp = [r.absensi.resmi ? r.absensi.persen : null, r.setoran.persen, r.yaumiyyah.persen].filter((x): x is number => x != null);
     r.skor = komp.length ? Math.round((komp.reduce((t, x) => t + Math.min(100, x), 0) / komp.length) * 10) / 10 : null;
     return r;
   });
@@ -267,7 +281,7 @@ async function ringkasan(bulan: string) {
   };
   const kasi = (set.kasi as any[]).map((k) => ({ ...k, nama_orang: namaOf.get(k.username) || k.username, laporan: lap.find((l: any) => l.bidang === k.bidang) || null, indikator: indikator[k.bidang] || [] }));
   const catatanTerbuka = (await q(`SELECT count(*)::int n FROM kinerja.catatan WHERE status='terbuka'`)).rows[0].n;
-  return { bulan, pekan, hari: hariBerjalan(bulan), berlaku: BERLAKU, musyrif: rows, units, kasi, catatan_terbuka: catatanTerbuka };
+  return { bulan, pekan, hari: hariBerjalan(bulan), berlaku: BERLAKU, resmi: bulan >= BERLAKU.slice(0, 7), musyrif: rows, units, kasi, catatan_terbuka: catatanTerbuka };
 }
 
 /* ---------------- Laporan Kasi ---------------- */
@@ -286,24 +300,45 @@ function bersihLaporan(d: any) {
   };
 }
 
+/* ---------------- Pengingat 07.30 (pg_cron) ---------------- */
+// Dipanggil pg_cron setiap pukul 07.30 WIB dengan kunci pemanggil privat. Web Push ke perangkat musyrif/ah yang mengaktifkan notifikasi:
+// belum mengisi → ajakan mengisi; sudah mencicil → ajakan melengkapi sebelum hari tugas berakhir (14.30).
+async function pengingat(req: Request) {
+  const k = req.headers.get('x-cadangan-key') || '';
+  const sah = k && (await q(`SELECT 1 FROM cadangan_sistem.pengaturan WHERE kunci='kunci_pemanggil' AND nilai=$1`, [k])).rows.length > 0;
+  if (!sah) throw fail('Tidak diizinkan.', 403);
+  await pengaturan(); setCache = null; await pengaturan();
+  const t = tugasKini();
+  const subs = (await q(`SELECT p.endpoint,p.p256dh,p.auth,p.username,(e.username IS NOT NULL) sudah FROM portal.push_langganan p
+      JOIN public.akun a ON a.username=p.username AND upper(a.aktif)<>'N' AND lower(a.role) NOT IN ('pimpinan','admin')
+      LEFT JOIN kinerja.absensi e ON e.username=p.username AND e.tanggal=$1`, [t])).rows;
+  const batas = BATAS.replace(':', '.');
+  const penyesuaian = t < BERLAKU ? ' (masa penyesuaian)' : '';
+  const belum = subs.filter((s: any) => !s.sudah), cicil = subs.filter((s: any) => s.sudah);
+  const a = belum.length ? await kirimPush(q, belum, { title: 'Absensi musyrif/ah' + penyesuaian, body: `Jam kerja telah selesai. Silakan isi absensi hari ini sebelum pukul ${batas} WIB.`, url: '/#absensi', tag: 'absensi-' + t }) : { terkirim: 0, gagal: 0 };
+  const b = cicil.length ? await kirimPush(q, cicil, { title: 'Lengkapi absensi' + penyesuaian, body: `Jam kerja telah selesai. Pastikan absensi hari ini sudah lengkap sebelum pukul ${batas} WIB.`, url: '/#absensi', tag: 'absensi-' + t }) : { terkirim: 0, gagal: 0 };
+  await q(`INSERT INTO kinerja.audit(username,aksi,sasaran,sesudah) VALUES('sistem','pengingat',$1,$2)`, [t, JSON.stringify({ belum: a, cicil: b })]);
+  return { tanggal: t, belum: a, cicil: b };
+}
+
 /* ---------------- Rute ---------------- */
 async function handle(path: string, a: Aktor, body: any) {
   const set = await pengaturan();
   if (path === 'saya') {
-    const t = hariIni();
+    const t = tugasKini();
     const entri = (await q(`SELECT ${kolomAbsensi} FROM kinerja.absensi WHERE username=$1 AND tanggal=$2`, [a.username, t])).rows[0] || null;
-    return { user: a, hari_ini: t, jam: jamKini(), pengaturan: { kegiatan: set.kegiatan, nonharian: set.nonharian, lembur: set.lembur, jendela: set.jendela, kasi: set.kasi }, entri };
+    return { user: a, hari_ini: hariIni(), tanggal_tugas: t, jam: jamKini(), berlaku: BERLAKU, penyesuaian: t < BERLAKU,
+      pengaturan: { kegiatan: set.kegiatan, nonharian: set.nonharian, lembur: set.lembur, jendela: { ...set.jendela, batas: BATAS, berlaku: BERLAKU }, kasi: set.kasi }, entri };
   }
   if (path === 'absen-simpan') {
-    const t = hariIni();
+    const t = tugasKini();
     const koreksi = (a.monitor || a.admin) && body.username && (body.username !== a.username || (body.tanggal && body.tanggal !== t));
     const username = koreksi ? String(body.username) : a.username;
     const tanggal = koreksi ? String(body.tanggal || '') : t;
     if (!TGL_RE.test(tanggal)) throw fail('Tanggal tidak valid.');
-    if (!koreksi && t < BERLAKU) throw fail(`Absensi musyrif/ah dimulai ${BERLAKU.split('-').reverse().join('-')}. Belum perlu diisi.`, 403);
     if (!koreksi) {
-      const { mulai, selesai } = set.jendela; const j = jamKini();
-      if (j < mulai || j > selesai) throw fail(`Absensi diisi setelah jam kerja selesai, pukul ${mulai}–${selesai} WIB. Di luar waktu itu hubungi koordinator atau pimpinan.`, 403);
+      // Isian hanya untuk hari tugas berjalan (tidak dapat dirapel); bila hari tugas sudah berganti saat menyimpan, beri tahu.
+      if (body.tanggal && body.tanggal !== t) throw fail(`Hari tugas itu sudah berakhir pukul ${BATAS.replace(':', '.')} WIB dan tidak dapat diubah lagi. Muat ulang untuk mengisi hari tugas sekarang; bila ada kekeliruan, hubungi koordinator atau pimpinan.`, 409);
     } else {
       if (tanggal > t) throw fail('Tidak dapat mengisi absensi untuk tanggal mendatang.');
       if (!(await q(`SELECT 1 FROM public.akun WHERE username=$1`, [username])).rows.length) throw fail('Akun tidak ditemukan.');
@@ -343,11 +378,11 @@ async function handle(path: string, a: Aktor, body: any) {
       if (!a.koordinator.length) throw fail('Rekap absensi hanya untuk koordinator unit dan pimpinan.', 403);
       users = users.filter((u) => u.unit && a.koordinator.includes(u.unit));
     }
-    return { bulan, rekap: await rekapAbsensi(bulan, users), pengaturan: { kegiatan: set.kegiatan, nonharian: set.nonharian } };
+    return { bulan, berlaku: BERLAKU, resmi: bulan >= BERLAKU.slice(0, 7), rekap: await rekapAbsensi(bulan, users), pengaturan: { kegiatan: set.kegiatan, nonharian: set.nonharian } };
   }
   if (path === 'absen-harian') {
     // Daftar isian seluruh musyrif/ah pada satu tanggal (pimpinan: semua; koordinator: unitnya).
-    const tanggal = String(body.tanggal || hariIni()); if (!TGL_RE.test(tanggal)) throw fail('Tanggal tidak valid.');
+    const tanggal = String(body.tanggal || tugasKini()); if (!TGL_RE.test(tanggal)) throw fail('Tanggal tidak valid.');
     let users = await daftarMusyrif();
     if (!a.monitor && !a.admin) { if (!a.koordinator.length) throw fail('Hanya koordinator unit dan pimpinan.', 403); users = users.filter((u) => u.unit && a.koordinator.includes(u.unit)); }
     const rows = (await q(`SELECT ${kolomAbsensi} FROM kinerja.absensi WHERE tanggal=$1 AND username=ANY($2::text[])`, [tanggal, users.map((u) => u.username)])).rows;
@@ -448,8 +483,8 @@ async function handle(path: string, a: Aktor, body: any) {
       if (!Array.isArray(v) || v.length > 20) throw fail('Daftar lembur tidak valid.');
       bersih = v.map((x: any) => String(x).trim().slice(0, 120)).filter(Boolean);
     } else if (key === 'jendela') {
-      if (!JAM_RE.test(v?.mulai || '') || !JAM_RE.test(v?.selesai || '') || v.mulai >= v.selesai) throw fail('Jendela waktu tidak valid.');
-      bersih = { mulai: v.mulai, selesai: v.selesai, berlaku: TGL_RE.test(v.berlaku || '') ? v.berlaku : (set.jendela.berlaku || BERLAKU) };
+      if (!JAM_RE.test(v?.batas || '') || !JAM_RE.test(v?.pengingat || '')) throw fail('Jam tidak valid.');
+      bersih = { batas: v.batas, pengingat: v.pengingat, berlaku: TGL_RE.test(v.berlaku || '') ? v.berlaku : (set.jendela.berlaku || BERLAKU) };
     } else if (key === 'kasi') {
       if (!Array.isArray(v) || v.length > 10) throw fail('Daftar Kasi tidak valid.');
       bersih = v.map((x: any) => ({ bidang: String(x.bidang || '').trim(), nama: String(x.nama || '').trim().slice(0, 80), username: String(x.username || '').trim() }));
@@ -474,6 +509,7 @@ Deno.serve(async (req: Request) => {
     if (Number(req.headers.get('content-length')) > 200000) throw fail('Permintaan terlalu besar.');
     const body = await req.json().catch(() => ({}));
     const path = new URL(req.url).pathname.split('/').pop() || '';
+    if (path === 'pengingat') return reply(req, { ok: true, ...(await pengingat(req)) });
     const a = await identity(req);
     return reply(req, { ok: true, ...(await handle(path, a, body)) });
   } catch (e: any) {

@@ -55,3 +55,6 @@ export function laporanBaca(d: any) {
     ${d.ringkasan ? `<section class="kj-lap-sec"><h3>Ringkasan lisan</h3><p class="kj-pre">${esc(d.ringkasan)}</p></section>` : ''}`;
 }
 export const STATUS_LAP: Record<string, string> = { draf: 'Draf', dikirim: 'Dikirim, menunggu tinjauan', ditinjau: 'Sudah ditinjau' };
+
+/** Pemberitahuan masa penyesuaian (sebelum absensi resmi berlaku semester depan). */
+export const ketPenyesuaian = (berlaku: string) => `<div class="kj-uji" role="note"><b>Masa penyesuaian</b><span>Absensi di aplikasi mulai diberlakukan dan dihitung resmi pada semester depan (mulai ${esc(tanggalLabel(berlaku))}). Isian semester ini hanya untuk penyesuaian dan tidak masuk rekap resmi.</span></div>`;
