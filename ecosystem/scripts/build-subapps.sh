@@ -18,6 +18,12 @@ $E ecosystem/mutabaah-rapor/src/style.css --minify --charset=ascii --outfile=eco
 # Wali Santri (halaman orang tua, 9 Des 2026)
 $E ecosystem/wali-santri/src/style.css --minify --outfile=ecosystem/wali-santri/dist/app.css --log-level=warning
 $E ecosystem/wali-santri/src/main.ts --bundle --format=iife --charset=utf8 --target=es2020 --minify --outfile=ecosystem/wali-santri/dist/app.js --log-level=warning
+# Absensi Musyrif/ah & Monitoring Kinerja (12 Des 2026)
+cat ecosystem/shared/ui.css ecosystem/kinerja/src/style.css > /tmp/kinerja.css
+for k in absensi monitoring; do
+  $E /tmp/kinerja.css --minify --outfile=ecosystem/kinerja/$k/app.css --log-level=warning
+  $E ecosystem/kinerja/src/$k.ts --bundle --format=iife --charset=utf8 --target=es2020 --minify --outfile=ecosystem/kinerja/$k/app.js --log-level=warning
+done
 rm -rf deploy && mkdir -p deploy/rapor-tahfidz deploy/_patch deploy/mutabaah
 cp ecosystem/mutabaah-rapor/dist/rapor-edit.js ecosystem/mutabaah-rapor/dist/rapor-edit.css deploy/mutabaah/
 # Cache terkontrol panggilan API Mutabaah (dimuat paling awal di <head> halaman Mutabaah).
@@ -30,6 +36,7 @@ for pair in rapor-pesantren:rapor-pesantren yaumiyyah-app:yaumiyyah wali-santri:
   src=${pair%%:*}; dst=${pair##*:}; mkdir -p deploy/$dst
   cp ecosystem/$src/index.html ecosystem/$src/dist/app.js ecosystem/$src/dist/app.css deploy/$dst/
 done
+for k in absensi monitoring; do mkdir -p deploy/$k && cp ecosystem/kinerja/$k/index.html ecosystem/kinerja/$k/app.js ecosystem/kinerja/$k/app.css deploy/$k/; done
 cp ecosystem/simka-theme/nuris-mutabaah.css deploy/
 cp ecosystem/glass/nuris-glass.css ecosystem/glass/nuris-glass.js deploy/
 # Tampilan selalu terang (fitur siang/malam dihapus).

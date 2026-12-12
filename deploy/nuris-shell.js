@@ -18,12 +18,14 @@
     'rapor-pesantren': { logo: '#6f42a6', strong: '#6f42a6', soft: '#f1ebf8', light: '#c3a5ea', ring: '#9a6fd6' }, // ungu anggur
     simka: { logo: '#b3343a', strong: '#b3343a', soft: '#fbe9ea', light: '#f2a1a5', ring: '#e0565c' }, // merah marun
     infrastruktur: { logo: '#52606d', strong: '#52606d', soft: '#eef1f4', light: '#b9c3d0', ring: '#94a3b8' },
+    absensi: { logo: '#9a5b13', strong: '#9a5b13', soft: '#fbf1e4', light: '#f0c68e', ring: '#c98a3c' }, // perunggu (12 Des 2026)
+    monitoring: { logo: '#3b4a8c', strong: '#3b4a8c', soft: '#eceffa', light: '#a9b6ee', ring: '#6676c4' }, // nila
   };
   const WARNA = Object.fromEntries(Object.entries(PALET).map(([k, v]) => [k, v.logo]));
   const p = location.pathname;
   const APP = p.startsWith('/mutabaah') ? 'mutabaah' : p.startsWith('/yaumiyyah') || p.startsWith('/ujian-praktik') ? 'yaumiyyah'
     : p.startsWith('/rapor-pesantren') ? 'rapor-pesantren' : p.startsWith('/simka-putri') ? 'simka-putri' : p.startsWith('/simka') ? 'simka'
-    : p.startsWith('/infrastruktur') ? 'infrastruktur' : 'beranda';
+    : p.startsWith('/infrastruktur') ? 'infrastruktur' : p.startsWith('/absensi') ? 'absensi' : p.startsWith('/monitoring') ? 'monitoring' : 'beranda';
   const KUNCI = APP === 'simka-putri' ? 'simka' : APP; // SIMKA Putra & Putri = satu aplikasi, satu warna
   const root = document.documentElement;
   root.dataset.nurisApp = APP; root.dataset.nurisWarna = KUNCI;
@@ -107,6 +109,7 @@
   function daftar() {
     return (apps || []).filter((a) => !a.alias).filter((a) => {
       if (a.id === KUNCI) return true;
+      if (a.hanya) { try { return a.hanya.includes(JSON.parse(localStorage.getItem('mut_user') || '{}').username); } catch { return false; } } // aplikasi khusus akun tertentu
       if (a.admin) return !!akses?.admin;
       if (!akses || akses.anon) return true;
       if (a.varian) return a.varian.some((v) => akses.apps[v.id]);
@@ -431,7 +434,7 @@
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
-  const NAMA_APP = { beranda: 'Portal', mutabaah: 'Mutabaah Tahfidz', yaumiyyah: 'Mutabaah Yaumiyyah', 'rapor-pesantren': 'Rapor Pesantren', simka: 'SIMKA', infrastruktur: 'Infrastructure Manager' };
+  const NAMA_APP = { beranda: 'Portal', mutabaah: 'Mutabaah Tahfidz', yaumiyyah: 'Mutabaah Yaumiyyah', 'rapor-pesantren': 'Rapor Pesantren', simka: 'SIMKA', infrastruktur: 'Infrastructure Manager', absensi: 'Absensi Musyrif/ah', monitoring: 'Monitoring Kinerja' };
   let info = null, infoMuat = 0;
   const tglInfo = (t) => new Date(t).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' });
   function infoBelum() { if (!info) return 0; const t = info.terakhir_baca ? Date.parse(info.terakhir_baca) : 0; return info.items.filter((x) => Date.parse(x.dibuat_pada) > t).length; }

@@ -19,7 +19,9 @@
  }
  function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,5000);}
  // Aplikasi bervarian (SIMKA: Putra & Putri dalam satu aplikasi). Akses = salah satu varian; varian terakhir diingat.
- const allowedOf=app=>app.varian?app.varian.some(v=>session.apps[v.id]):session.apps[app.requires||app.id];
+ // Aplikasi khusus akun tertentu (`hanya`, mis. Monitoring Kinerja untuk akun pimpinan; 12 Des 2026).
+ const uname=()=>{try{return String(session?.mutabaahUser?.username||JSON.parse(localStorage.getItem('mut_user')||'{}').username||'');}catch{return '';}};
+ const allowedOf=app=>app.hanya?app.hanya.includes(uname()):app.varian?app.varian.some(v=>session.apps[v.id]):session.apps[app.requires||app.id];
  const VARIAN_KEY='nuris_varian_';
  function pathOf(app){if(!app.varian)return app.path;let pick='';try{pick=localStorage.getItem(VARIAN_KEY+app.id)||'';}catch{}const ok=app.varian.filter(v=>session.apps[v.id]);const v=ok.find(x=>x.id===pick)||ok[0]||app.varian[0];return v.path;}
  const appOfId=id=>window.NURIS_APPS.find(a=>a.id===id||(a.varian||[]).some(v=>v.id===id));
@@ -32,7 +34,7 @@
   $('greeting').textContent='Assalamu’alaikum, '+first+'.';
   for(const nav of [$('desktop-nav'),$('mobile-nav')]){nav.replaceChildren(navLink('beranda','Beranda','home'));for(const app of window.NURIS_APPS.filter(a=>a.nav!==false))nav.append(navLink(app.id,app.short,app.icon));}
   $('app-grid').replaceChildren();$('apps-empty').hidden=window.NURIS_APPS.length>0;
-  for(const app of window.NURIS_APPS.filter(a=>!a.admin||session.apps[a.id])){
+  for(const app of window.NURIS_APPS.filter(a=>(!a.admin||session.apps[a.id])&&(!a.hanya||allowedOf(a)))){
    const allowed=allowedOf(app), card=document.createElement(allowed?'a':'article');
    card.className='app-card'+(allowed?'':' disabled');if(allowed)card.href='#'+app.id;
    card.innerHTML='<div class="icon app-logo"><img src="/logo-app/'+app.id+'.svg?v=20261124d" alt="" width="34" height="34" decoding="async"></div><div class="label"></div><h3></h3><p></p><div class="card-action"></div>';
