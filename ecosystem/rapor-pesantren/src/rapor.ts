@@ -132,7 +132,8 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   <tr><td>Sekolah</td><td>: ${esc(sekolah)}</td><td>Semester</td><td>: ${c.sem === 1 ? 'Ganjil' : 'Genap'}</td></tr>
   <tr><td>Kamar Asrama</td><td>: ${esc(c.kamar?.nama || '-')}</td><td>Kelas</td><td>: ${esc(kamar.split(' / ')[0])}</td></tr></table>
   <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th class="rp-th-c">Nilai</th><th class="rp-th-c">Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="rp-skala rp-ar" dir="rtl" lang="ar"><b>التَّقْدِيرُ:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} (${a ? `مِنْ ${angkaArab(a)} إِلَى ${angkaArab(z)}` : `أَقَلُّ مِنْ ${angkaArab(z)}`})`).join('، ')}. <b>الحَدُّ الأَدْنَى لِلنَّجَاحِ:</b> ${angkaArab(esc(u.kkm || 75))}.</p>
+  <!-- RLM (U+200F) di sekitar kurung: Safari/iOS tidak membalik ")" yang menempel pada angka Arab. -->
+  <p class="rp-skala rp-ar" dir="rtl" lang="ar"><b>التَّقْدِيرُ:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} \u200F(${a ? `مِنْ ${angkaArab(a)} إِلَى ${angkaArab(z)}` : `أَقَلُّ مِنْ ${angkaArab(z)}`}\u200F)\u200F`).join('، ')}. <b>الحَدُّ الأَدْنَى لِلنَّجَاحِ:</b> ${angkaArab(esc(u.kkm || 75))}.</p>
   <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
   <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama">${esc(s.wali_nama || c.kamar?.wali_nama || '……………………………')}</p></div>
@@ -141,8 +142,11 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
 }
 
 /** Font Arab Amiri untuk layar & cetak (PDF menanam font sendiri lewat shared/pdf). Lisensi OFL: /fonts/OFL-Amiri.txt. */
-export const FONT_CSS = `@font-face{font-family:NurisAmiri;src:url(/fonts/nuris-amiri-400.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:NurisAmiri;src:url(/fonts/nuris-amiri-700.woff2) format("woff2");font-weight:700;font-display:swap}`;
+// unicode-range: Amiri hanya untuk huruf Arab. Tanda kurung dari Amiri tampil tidak berpasangan di teks RTL
+// (kurung tutup tidak dibalik), jadi kurung, angka Latin & tanda baca biasa memakai font cadangan (14 Des 2026).
+export const AMIRI_RANGE = 'U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F';
+export const FONT_CSS = `@font-face{font-family:NurisAmiri;src:url(/fonts/nuris-amiri-400.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:${AMIRI_RANGE}}
+@font-face{font-family:NurisAmiri;src:url(/fonts/nuris-amiri-700.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:${AMIRI_RANGE}}`;
 
 // Satu sumber gaya untuk layar, cetak, dan PDF (dipakai juga di dalam foreignObject).
 export const RAPOR_CSS = `

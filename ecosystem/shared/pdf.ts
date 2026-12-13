@@ -3,12 +3,14 @@ export type Size = { w: number; h: number }; // mm
 
 let fontCss: Promise<string> | null = null;
 const toDataURL = (blob: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(blob); });
-const satuFont = (url: string, keluarga: string, berat: string) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then(toDataURL)
-  .then((u) => `@font-face{font-family:${keluarga};src:url(${u}) format("woff2");font-weight:${berat}}`).catch(() => '');
+const satuFont = (url: string, keluarga: string, berat: string, rentang = '') => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then(toDataURL)
+  .then((u) => `@font-face{font-family:${keluarga};src:url(${u}) format("woff2");font-weight:${berat}${rentang ? ';unicode-range:' + rentang : ''}}`).catch(() => '');
+// Sama dengan AMIRI_RANGE di rapor-pesantren: Amiri hanya untuk huruf Arab (kurung dari font cadangan).
+const AMIRI = 'U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F';
 function fonts() {
   // Amiri (huruf Arab rapor, 14 Des 2026) ikut ditanam agar PDF sama dengan pratinjau & cetak.
   return fontCss ??= Promise.all([satuFont('/simka/fonts/nuris-jakarta.woff2', 'NurisJakarta', '100 900'),
-    satuFont('/fonts/nuris-amiri-400.woff2', 'NurisAmiri', '400'), satuFont('/fonts/nuris-amiri-700.woff2', 'NurisAmiri', '700')]).then((x) => x.join(''));
+    satuFont('/fonts/nuris-amiri-400.woff2', 'NurisAmiri', '400', AMIRI), satuFont('/fonts/nuris-amiri-700.woff2', 'NurisAmiri', '700', AMIRI)]).then((x) => x.join(''));
 }
 
 // Teks <style> di dalam SVG harus XML yang sah: "&" atau "<" (mis. di komentar CSS) membuat gambar gagal dimuat
