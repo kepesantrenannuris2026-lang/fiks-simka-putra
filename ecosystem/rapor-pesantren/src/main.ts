@@ -1,6 +1,6 @@
 import { BAGIAN, KITAB, KITAB_KELAS, AKHLAK, INDIKATOR_AKHLAK, itemsFor, Santri, Item } from './kurikulum';
 import { HURUF, normHuruf, hurufAkhlakJumlah, RUBRIK_AKHLAK } from '../../shared/skala';
-import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis } from './rapor';
+import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, catatanOtomatis, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis } from './rapor';
 import { unduhPdf } from '../../shared/pdf';
 import { shell as nsShell } from '../../shared/ui';
 
@@ -134,7 +134,7 @@ function inputView() {
   const rows = st.students.map((s: Student, r: number) => {
     const auto = st.auto[s.id] || {};
     const cells = st.tab === 'catatan'
-      ? `<td><textarea data-cell="catatan" data-s="${esc(s.id)}" rows="2" maxlength="800" placeholder="Perkembangan, kekuatan, dan saran untuk santri…"${ro ? ' readonly' : ''}>${esc(s.data?.catatan || '')}</textarea></td>`
+      ? `<td><textarea data-cell="catatan" data-s="${esc(s.id)}" rows="2" maxlength="800" placeholder="${esc(catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem) || 'Perkembangan, kekuatan, dan saran untuk santri…')}"${ro ? ' readonly' : ''}>${esc(s.data?.catatan || '')}</textarea></td>`
       : cols.map((c, ci) => {
         const ok = st.tab === 'hadis' || itemsFor(st.tab, s, kurikulum()).some((x) => x.k === c.k);
         if (!ok) return '<td class="na" title="Tidak diujikan untuk kelas ini">—</td>';
@@ -202,7 +202,7 @@ function editPopover(target: HTMLElement) {
   $('.rp-pop')?.remove();
   const pop = document.createElement('div'); pop.className = 'rp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Ubah nilai');
   if (key === 'catatan') {
-    pop.innerHTML = `<label>Catatan wali kamar<textarea rows="5" maxlength="800">${esc(s.data?.catatan || '')}</textarea></label><div><button class="rp-btn ghost" data-x="batal">Batal</button><button class="rp-btn primary" data-x="ok">Simpan</button></div>`;
+    pop.innerHTML = `<label>Catatan wali kamar<textarea rows="5" maxlength="800">${esc(s.data?.catatan || catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem))}</textarea></label><small>${s.data?.catatan ? '' : 'Terisi otomatis dari nilai santri. Ubah bila perlu, lalu Simpan.'}</small><div><button class="rp-btn ghost" data-x="batal">Batal</button><button class="rp-btn primary" data-x="ok">Simpan</button></div>`;
   } else {
     const [b, k] = key.split('.');
     const bag = BAGIAN.find((x) => x.key === b)!;
@@ -289,7 +289,8 @@ const PESAN_KITAB = 'Kamar ini bukan ampuan Anda: hanya nilai Kajian Kitab dan P
 function setValue(s: Student, key: string, raw: string): boolean {
   if (!bolehUbah(s, key)) { toast(PESAN_KITAB, 'err'); return false; }
   const d = dataOf(s);
-  if (key === 'catatan') { d.catatan = raw.slice(0, 800); markDirty(s.id); return true; }
+  // Catatan otomatis yang tidak diubah tidak disimpan, agar tetap mengikuti nilai terbaru.
+  if (key === 'catatan') { const t = raw.slice(0, 800); d.catatan = t.trim() === catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem) ? '' : t; markDirty(s.id); return true; }
   const [b, k] = key.split('.');
   const bag = BAGIAN.find((x) => x.key === b)!;
   const v = raw.trim().toUpperCase().replace(',', '.');
@@ -356,7 +357,7 @@ function csv() {
   for (const b of BAGIAN) for (const c of columns(b.key)) { cols.push([b.key, c]); head.push(`${b.judul}: ${c.id}`); }
   head.push('Catatan');
   const lines = [head];
-  st.students.forEach((s: Student, i: number) => lines.push([String(i + 1), s.nama, s.unit, s.tingkat, st.kamar.nama, ...cols.map(([b, c]) => String(nilaiButir(b, c.k, s.data, st.auto[s.id]).v ?? '')), s.data?.catatan || '']));
+  st.students.forEach((s: Student, i: number) => lines.push([String(i + 1), s.nama, s.unit, s.tingkat, st.kamar.nama, ...cols.map(([b, c]) => String(nilaiButir(b, c.k, s.data, st.auto[s.id]).v ?? '')), s.data?.catatan || catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem)]));
   const text = '﻿' + lines.map((l) => l.map((x) => /[",;\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x).join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   a.download = `Leger ${st.kamar.nama} ${st.ta.replace('/', '-')} S${st.sem}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);

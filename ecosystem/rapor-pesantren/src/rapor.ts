@@ -86,6 +86,26 @@ export function keterangan(bagian: string, v: any, s: Santri, settings: any, ext
   return taqdirTeks(String(v)) || makna[String(v)] || '';
 }
 
+/** Catatan wali kamar otomatis (14 Des 2026), dipakai bila catatan belum diisi (isian wali kamar tidak pernah diganti):
+ *  1 kalimat kekuatan (rerata bidang tertinggi) + 1 kalimat yang perlu ditingkatkan (bidang < 80, hafalan hadis < target). */
+const angkaNilai = (v: any) => (typeof v === 'number' ? v : ({ A: 95, 'B+': 85, B: 75, C: 65 } as Record<string, number>)[String(v)] ?? null);
+export function catatanOtomatis(s: Santri, data: any, auto: any, settings: any, sem: number) {
+  const kur = settings?.kurikulum || {}, bidang: { judul: string; rata: number }[] = [];
+  for (const b of BAGIAN) {
+    if (b.key === 'hadis') continue;
+    const n = itemsFor(b.key, s, kur).map((it) => angkaNilai(nilaiButir(b.key, it.k, data, auto).v)).filter((x): x is number => x != null);
+    if (n.length) bidang.push({ judul: b.judul, rata: n.reduce((a, x) => a + x, 0) / n.length });
+  }
+  if (!bidang.length) return '';
+  const atas = [...bidang].sort((a, b) => b.rata - a.rata)[0];
+  const kurang = bidang.filter((x) => x.rata < 80).sort((a, b) => a.rata - b.rata).slice(0, 2).map((x) => x.judul.toLowerCase());
+  const target = targetHadis(s.tingkat, sem, settings), hafal = jumlahHadis(data, auto);
+  if (target && hafal < target) kurang.push(`hafalan hadis (${hafal}/${target})`);
+  const satu = atas.rata >= 80 ? `Alhamdulillah, ananda menunjukkan capaian ${atas.rata >= 90 ? 'sangat baik' : 'baik'}, terutama dalam ${atas.judul.toLowerCase()}.` : 'Ananda sudah berusaha mengikuti program pesantren dengan baik.';
+  const dua = kurang.length ? `Perlu ditingkatkan lagi pada ${kurang.length > 1 ? kurang.slice(0, -1).join(', ') + ' dan ' + kurang[kurang.length - 1] : kurang[0]}.` : 'Pertahankan dan terus istiqamah.';
+  return `${satu} ${dua}`;
+}
+
 export function kelengkapan(s: Santri, data: any, auto: any, kur: any) {
   let isi = 0, total = 0;
   for (const b of BAGIAN) {
@@ -124,7 +144,7 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
     });
     if (!items.length) rows += `<tr><td></td><td class="rp-item rp-kosong" colspan="4">Belum ada materi untuk kelas ini</td></tr>`;
   }
-  const catatan = data?.catatan || '';
+  const catatanIsi = data?.catatan || '', catatanAuto = catatanIsi ? '' : catatanOtomatis(s, data, auto, c.settings, c.sem), catatan = catatanIsi || catatanAuto;
   const tgl = tanggalID(tanggalRapor(s, u, c.ta, c.sem)) || '…………………';
   return `<article class="rp-page rp-${c.paper}" data-santri="${esc(s.id)}">
   <header class="rp-head"><img src="${c.logo}" alt="" class="rp-logo"><div><h1>${esc(u.judul || 'RAPOR SANTRI')}</h1><h2>${esc(u.sub || '')}</h2><p class="rp-ar rp-arhead" dir="rtl" lang="ar">كشف نتائج الطالب في المعهد</p></div></header>
@@ -134,7 +154,7 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th class="rp-th-c">Nilai</th><th class="rp-th-c">Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
   <!-- RLM (U+200F) di sekitar kurung: Safari/iOS tidak membalik ")" yang menempel pada angka Arab. -->
   <p class="rp-skala rp-ar" dir="rtl" lang="ar"><b>التَّقْدِيرُ:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} \u200F(${a ? `مِنْ ${angkaArab(a)} إِلَى ${angkaArab(z)}` : `أَقَلُّ مِنْ ${angkaArab(z)}`}\u200F)\u200F`).join('، ')}. <b>الحَدُّ الأَدْنَى لِلنَّجَاحِ:</b> ${angkaArab(esc(u.kkm || 75))}.</p>
-  <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
+  <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p${catatanAuto && editable ? ' class="rp-auto"' : ''}>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
   <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama">${esc(s.wali_nama || c.kamar?.wali_nama || '……………………………')}</p></div>
   <div class="rp-kabid"><p>Mengetahui,</p><p>${esc(u.kabid_jabatan || KABID.jabatan)}</p><div class="rp-sah"><img class="rp-cap" src="${CAP}" alt=""><img class="rp-ttdimg" src="${TTD_KABID}" alt=""></div><p class="rp-nama rp-nama-sah">${esc(u.kabid_nama || KABID.nama)}</p></div></footer>
