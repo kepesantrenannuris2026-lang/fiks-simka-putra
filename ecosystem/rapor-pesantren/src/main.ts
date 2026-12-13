@@ -1,6 +1,6 @@
 import { BAGIAN, KITAB, KITAB_KELAS, AKHLAK, INDIKATOR_AKHLAK, itemsFor, Santri, Item } from './kurikulum';
 import { HURUF, normHuruf, hurufAkhlakJumlah, RUBRIK_AKHLAK } from '../../shared/skala';
-import { raporHTML, RAPOR_CSS, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis } from './rapor';
+import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis } from './rapor';
 import { unduhPdf } from '../../shared/pdf';
 import { shell as nsShell } from '../../shared/ui';
 
@@ -182,7 +182,7 @@ function drawPreview() {
   const box = $('#preview'); if (!box) return;
   const s = studentById(st.current); if (!s) { box.innerHTML = '<div class="rp-empty">Belum ada santri di kamar ini.</div>'; return; }
   box.innerHTML = raporHTML(s, s.data, st.auto[s.id], ctx(), true);
-  const pg = $('.rp-page', box); if (pg) fitPage(pg);
+  const pg = $('.rp-page', box); if (pg) { fitPage(pg); fontSiap().then(() => pg.isConnected && fitPage(pg)); }
   fitPreview();
 }
 function fitPreview() {
@@ -363,15 +363,16 @@ function csv() {
 }
 
 /* ---------- Cetak & PDF ---------- */
+// Pastikan Amiri & Jakarta sudah termuat sebelum ukuran huruf dipaskan (agar hasil cetak/PDF sama dengan pratinjau).
+const fontSiap = () => Promise.all(['400 12pt NurisAmiri', '700 12pt NurisAmiri', '400 12pt NurisJakarta', '700 12pt NurisJakarta'].map((f) => document.fonts.load(f, 'ممتاز a').catch(() => []))).then(() => document.fonts.ready);
 function printPages(ids: string[]) {
   let host = $('#rp-print'); host?.remove();
   host = document.createElement('div'); host.id = 'rp-print';
   host.innerHTML = `<style>@page{size:${st.paper === 'F4' ? '210mm 330mm' : 'A4'};margin:0}</style>` + ids.map((id) => { const s = studentById(id); return raporHTML(s, s.data, st.auto[id], ctx(), false); }).join('');
   document.body.append(host);
-  $$('.rp-page', host).forEach(fitPage);
   const done = () => { host!.remove(); removeEventListener('afterprint', done); };
   addEventListener('afterprint', done);
-  document.fonts.ready.then(() => setTimeout(() => print(), 60));
+  fontSiap().then(() => { $$('.rp-page', host!).forEach(fitPage); setTimeout(() => print(), 60); });
 }
 async function pdf(ids: string[]) {
   await save();
@@ -380,7 +381,7 @@ async function pdf(ids: string[]) {
   document.body.append(host);
   const bar = document.createElement('div'); bar.className = 'rp-toast'; bar.setAttribute('role', 'status'); document.body.append(bar);
   try {
-    await document.fonts.ready;
+    await fontSiap();
     $$('.rp-page', host).forEach(fitPage);
     const nama = ids.length === 1 ? `Rapor ${studentById(ids[0]).nama} ${st.ta.replace('/', '-')} S${st.sem}` : `Rapor Kamar ${st.kamar.nama} ${st.ta.replace('/', '-')} S${st.sem}`;
     await unduhPdf($$('.rp-page', host), pageSize(st.paper), RAPOR_CSS, nama, (i, n) => { bar.textContent = `Menyusun PDF ${i + 1} dari ${n}…`; });
@@ -421,7 +422,8 @@ function aturView() {
   <form class="rp-panel rp-form wide" data-form="umum">
     <h3>Identitas & tanda tangan</h3>
     <label>Judul rapor<input name="judul" value="${esc(u.judul)}"></label><label>Subjudul<input name="sub" value="${esc(u.sub)}"></label>
-    <label>Tempat<input name="tempat" value="${esc(u.tempat)}"></label><label>Tanggal rapor<input type="date" name="tanggal" value="${esc(u.tanggal)}"></label>
+    <label>Tempat<input name="tempat" value="${esc(u.tempat)}"></label><label>Tanggal rapor (umum)<input type="date" name="tanggal" value="${esc(u.tanggal)}"></label>
+    <label>Tanggal rapor SMP<input type="date" name="tanggal_smp" value="${esc(tanggalRapor({ unit: 'SMP' } as any, u, st.ta, st.sem))}"></label><label>Tanggal rapor SMA/MA<input type="date" name="tanggal_sma" value="${esc(tanggalRapor({ unit: 'SMA' } as any, u, st.ta, st.sem))}"></label>
     <label>Nama Kabid Kepesantrenan<input name="kabid_nama" value="${esc(u.kabid_nama)}"></label><label>Jabatan<input name="kabid_jabatan" value="${esc(u.kabid_jabatan)}"></label>
     <label>Sekolah SMP<input name="sekolah.SMP" value="${esc(u.sekolah?.SMP)}"></label><label>Sekolah SMA<input name="sekolah.SMA" value="${esc(u.sekolah?.SMA)}"></label><label>Sekolah MA<input name="sekolah.MA" value="${esc(u.sekolah?.MA)}"></label>
     <h3>Ketuntasan</h3><label>KKM nilai angka<input type="number" name="kkm" min="0" max="100" value="${esc(u.kkm)}"></label>
@@ -613,5 +615,5 @@ function appsMenu(btn: HTMLElement) {
 }
 addEventListener('resize', () => fitPreview());
 addEventListener('beforeunload', (e) => { if (st.dirty.size) { save(); e.preventDefault(); } });
-document.head.insertAdjacentHTML('beforeend', `<style>${RAPOR_CSS}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style>${FONT_CSS}${RAPOR_CSS}</style>`);
 boot();

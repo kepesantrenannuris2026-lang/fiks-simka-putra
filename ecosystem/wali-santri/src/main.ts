@@ -1,6 +1,6 @@
 // Wali Santri · Kepesantrenan Nuris (9 Des 2026): halaman orang tua — melihat capaian anaknya sendiri, HANYA-BACA.
 // Akun di skema `wali` (terpisah dari akun musyrif). /wali/ = orang tua; /wali/?kelola = pimpinan (akun & penerbitan rapor).
-import { raporHTML as raporPesantrenHTML, RAPOR_CSS as CSS_RP, fitPage as fitRP, pageSize, targetHadis } from '../../rapor-pesantren/src/rapor';
+import { raporHTML as raporPesantrenHTML, RAPOR_CSS as CSS_RP, FONT_CSS as FONT_RP, fitPage as fitRP, pageSize, targetHadis } from '../../rapor-pesantren/src/rapor';
 import { raporHTML as raporTahfidzHTML, RAPOR_CSS as CSS_RT, SIZE as SIZE_RT, fitPage as fitRT } from '../../mutabaah-rapor/src/rapor';
 import { unduhPdf } from '../../shared/pdf';
 
@@ -43,7 +43,7 @@ const SEM_KINI = { ta: `${y0}/${y0 + 1}`, sem: now.getUTCMonth() >= 6 ? 1 : 2 };
 function daftarSemester() { const out: { ta: string; sem: number }[] = []; let { ta, sem } = SEM_KINI; for (let i = 0; i < 4; i++) { out.push({ ta, sem }); if (sem === 2) sem = 1; else { const y = Number(ta.slice(0, 4)) - 1; ta = `${y}/${y + 1}`; sem = 2; } } return out; }
 let logo = '';
 fetch('/nuris-mark.svg').then((r) => r.blob()).then((b) => new Promise<string>((ok) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.readAsDataURL(b); })).then((u) => (logo = u)).catch(() => {});
-document.head.insertAdjacentHTML('beforeend', `<style>${CSS_RP}${CSS_RT}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style>${FONT_RP}${CSS_RP}${CSS_RT}</style>`);
 const MARK = '<img src="/nuris-mark.svg" alt="" class="ws-mark">';
 
 /* ================= Orang tua ================= */
@@ -170,7 +170,7 @@ async function dlgRapor(jenis: 't' | 'p') {
     if (jenis === 't') { const r = await mut('waliRaporTahfidz', st.per.ta, st.per.sem); html = raporTahfidzHTML(r, logo, false); size = SIZE_RT; sel = '.rt-page'; fit = fitRT; }
     else { const x = st.data.rapor_pesantren, s = { ...st.data.santri, data: x.data }; html = raporPesantrenHTML(s, x.data, x.auto, { ta: st.per.ta, sem: st.per.sem, kamar: x.kamar, settings: x.settings, logo, paper: 'A4' }, false); size = pageSize('A4'); sel = '.rp-page'; fit = fitRP; }
     box.innerHTML = `<div class="ws-rapor-skala">${html}</div>`;
-    const pg = box.querySelector<HTMLElement>(sel); if (pg) { await document.fonts?.ready; fit(pg); skala(box); }
+    const pg = box.querySelector<HTMLElement>(sel); if (pg) { await Promise.all(['400 12pt NurisAmiri', '700 12pt NurisAmiri'].map((f) => document.fonts?.load(f, 'ممتاز').catch(() => []))); await document.fonts?.ready; fit(pg); skala(box); }
     const css = jenis === 't' ? CSS_RT : CSS_RP;
     const tb = m.querySelector<HTMLButtonElement>('[data-ws=pdf]')!; tb.disabled = false;
     tb.onclick = async () => { tb.disabled = true; tb.textContent = 'Menyusun…'; try { await unduhPdf([pg!], size, css, `Rapor ${jenis === 't' ? 'Al-Quran' : 'Pesantren'} ${st.data.santri.nama} ${st.per.ta.replace('/', '-')} S${st.per.sem}`); } catch (e: any) { toast(e.message || 'Gagal menyusun PDF.', true); } tb.disabled = false; tb.textContent = 'Unduh PDF'; };

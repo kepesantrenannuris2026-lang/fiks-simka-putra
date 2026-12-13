@@ -10,6 +10,14 @@ const tanggalID = (iso: string) => {
   return isNaN(+d) ? iso : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
+/** Tanggal TTD rapor per jenjang (14 Des 2026): SMP 18 Des 2026, SMA/MA 19 Des 2026 (Semester Ganjil 2026/2027).
+ *  Dapat diubah di Pengaturan (umum.tanggal_smp / umum.tanggal_sma); semester lain memakai "Tanggal rapor" umum. */
+export const TANGGAL_JENJANG: Record<string, { smp: string; sma: string }> = { '2026/2027-1': { smp: '2026-12-18', sma: '2026-12-19' } };
+export function tanggalRapor(s: Santri, u: any, ta: string, sem: number) {
+  const smp = jenjang(s) === 'SMP', bawaan = TANGGAL_JENJANG[`${ta}-${sem}`];
+  return (smp ? u?.tanggal_smp : u?.tanggal_sma) || (bawaan ? (smp ? bawaan.smp : bawaan.sma) : '') || u?.tanggal || '';
+}
+
 // Nilai efektif sebuah butir: isian musyrif > saran otomatis (Yaumiyyah / Ujian Praktik / Hadis).
 export function nilaiButir(bagian: string, k: string, data: any, auto: any): { v: string | number | null; auto: boolean } {
   const isi = data?.[bagian]?.[k];
@@ -99,8 +107,8 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   const cell = (b: string, k: string) => {
     const { v, auto: a } = nilaiButir(b, k, data, auto);
     const text = typeof v === 'number' ? angkaArab(fmt(v)) : fmt(v);
-    const isi = esc(text);
-    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${isi || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket">${ketHTML(keterangan(b, v, s, c.settings, { data, auto, sem: c.sem }))}</td>`;
+    const isi = esc(text), ket = keterangan(b, v, s, c.settings, { data, auto, sem: c.sem });
+    return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${isi || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket${/[\u0600-\u06FF]/.test(ket) && !/[A-Za-z]/.test(ket) ? ' rp-ket-ar' : ''}">${ketHTML(ket)}</td>`;
   };
   let rows = '';
   for (const b of BAGIAN) {
@@ -117,13 +125,13 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
     if (!items.length) rows += `<tr><td></td><td class="rp-item rp-kosong" colspan="4">Belum ada materi untuk kelas ini</td></tr>`;
   }
   const catatan = data?.catatan || '';
-  const tgl = tanggalID(u.tanggal) || '…………………';
+  const tgl = tanggalID(tanggalRapor(s, u, c.ta, c.sem)) || '…………………';
   return `<article class="rp-page rp-${c.paper}" data-santri="${esc(s.id)}">
   <header class="rp-head"><img src="${c.logo}" alt="" class="rp-logo"><div><h1>${esc(u.judul || 'RAPOR SANTRI')}</h1><h2>${esc(u.sub || '')}</h2><p class="rp-ar rp-arhead" dir="rtl" lang="ar">كشف نتائج الطالب في المعهد</p></div></header>
   <table class="rp-id"><tr><td>Nama Peserta Didik</td><td>: <b>${esc(s.nama)}</b></td><td>Tahun Pelajaran</td><td>: ${esc(c.ta)}</td></tr>
   <tr><td>Sekolah</td><td>: ${esc(sekolah)}</td><td>Semester</td><td>: ${c.sem === 1 ? 'Ganjil' : 'Genap'}</td></tr>
   <tr><td>Kamar Asrama</td><td>: ${esc(c.kamar?.nama || '-')}</td><td>Kelas</td><td>: ${esc(kamar.split(' / ')[0])}</td></tr></table>
-  <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
+  <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th class="rp-th-c">Nilai</th><th class="rp-th-c">Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
   <p class="rp-skala"><b>Taqdir:</b> <bdi class="rp-ar rp-taqdir" dir="rtl" lang="ar">التقدير: ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} (${a ? `${angkaArab(a)}–${angkaArab(z)}` : `أقل من ${angkaArab(z)}`})`).join('، ')}</bdi>. KKM <bdi dir="ltr">${angkaArab(esc(u.kkm || 75))}</bdi>.</p>
   <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
@@ -132,38 +140,46 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
 </article>`;
 }
 
+/** Font Arab Amiri untuk layar & cetak (PDF menanam font sendiri lewat shared/pdf). Lisensi OFL: /fonts/OFL-Amiri.txt. */
+export const FONT_CSS = `@font-face{font-family:NurisAmiri;src:url(/fonts/nuris-amiri-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:NurisAmiri;src:url(/fonts/nuris-amiri-700.woff2) format("woff2");font-weight:700;font-display:swap}`;
+
 // Satu sumber gaya untuk layar, cetak, dan PDF (dipakai juga di dalam foreignObject).
 export const RAPOR_CSS = `
-.rp-page{box-sizing:border-box;width:210mm;height:297mm;padding:12mm 15mm 11mm;background:#fff;color:#14231a;font-family:NurisJakarta,"Plus Jakarta Sans",system-ui,sans-serif;font-size:var(--rp-fs,10pt);line-height:1.3;display:flex;flex-direction:column;overflow:hidden}
+.rp-page{box-sizing:border-box;width:210mm;height:297mm;padding:7mm 9mm 7mm;background:#fff;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:NurisJakarta,"Plus Jakarta Sans",system-ui,sans-serif;font-size:var(--rp-fs,10pt);line-height:1.3;display:flex;flex-direction:column;overflow:hidden}
 .rp-page.rp-F4{height:330mm}
-.rp-page *{box-sizing:border-box}
-.rp-ar{font-family:"Amiri","Noto Naskh Arabic","Geeza Pro","Segoe UI","Arial",sans-serif;font-size:1.22em;line-height:1.2;text-align:right;direction:rtl}
+.rp-page *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rp-ar{font-family:"NurisAmiri","Amiri","Noto Naskh Arabic","Geeza Pro","Segoe UI","Arial",sans-serif;font-size:1.22em;line-height:1.2;text-align:right;direction:rtl}
 .rp-head{display:flex;align-items:center;gap:12px;border-bottom:2.5px solid #0d4a28;padding-bottom:.6em;margin-bottom:.8em}
 .rp-logo{width:54px;height:54px;object-fit:contain}
 .rp-head h1{margin:0;font-size:1.55em;letter-spacing:.02em;color:#082e1a}
 .rp-head h2{margin:2px 0 0;font-size:1.05em;font-weight:600;color:#0d4a28}
 .rp-arhead{margin:1px 0 0;text-align:left;direction:rtl;font-size:1.05em;color:#0d4a28}
 .rp-id{width:100%;border-collapse:collapse;margin-bottom:.8em;font-size:.95em}
-.rp-id td{padding:1px 4px;vertical-align:top}.rp-id td:nth-child(1),.rp-id td:nth-child(3){white-space:nowrap;color:#3c4d43;width:1%}
+.rp-id td{padding:1px 4px;vertical-align:top;color:#000}.rp-id td:nth-child(1),.rp-id td:nth-child(3){white-space:nowrap;width:1%;font-weight:600}
 .rp-tab{width:100%;border-collapse:collapse;font-size:.95em}
-.rp-tab th{background:#0d4a28;color:#fff;font-weight:700;padding:.4em .55em;text-align:left;border:1px solid #0d4a28}
-.rp-tab th .rp-ar{color:#fff;margin-inline-start:6px}
-.rp-tab td{border:1px solid #c9d6cd;padding:.26em .55em;vertical-align:middle}
+.rp-tab th{background:#bcdcc7;color:#000;font-weight:800;padding:.4em .55em;text-align:left;border:1px solid #5f8a6f}
+.rp-tab th.rp-th-c,.rp-tab th.rp-no{text-align:center}
+.rp-tab th .rp-ar{color:#000;margin-inline-start:6px}
+.rp-tab td{border:1px solid #8fae9a;padding:.18em .55em;vertical-align:middle;color:#000;background:#fbfdfb}
+.rp-tab tbody tr:not(.rp-bag):nth-child(even) td{background:#eef6f0}
 .rp-tab .rp-no{width:28px;text-align:center}
-.rp-bag td{background:#e6f1e9;font-weight:700;color:#082e1a}
+.rp-tab .rp-bag td{background:#d6eadd;font-weight:800;color:#000}
 .rp-item{padding-left:1em!important}
 .rp-tab td.rp-ar{width:33%}
 .rp-nilai{width:62px;text-align:center;font-weight:700}
-.rp-ket{width:118px;font-size:.88em;color:#3c4d43;font-weight:500}
-.rp-catatan{margin-top:.7em;border:1px solid #c9d6cd;border-radius:6px;padding:.45em .7em;min-height:3.6em;font-size:.95em}
+.rp-ket{width:118px;font-size:.88em;color:#000;font-weight:500;text-align:center}
+.rp-ket.rp-ket-ar{text-align:right;direction:rtl}
+.rp-tab .rp-ar,.rp-ket .rp-ar{line-height:1.35}
+.rp-catatan{margin-top:.7em;border:1px solid #8fae9a;border-radius:6px;padding:.45em .7em;min-height:3.6em;font-size:.95em}
 .rp-catatan p{margin:2px 0 0;white-space:pre-wrap}
 .rp-ttd{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"ortu wali" "kabid kabid";gap:2px 20px;font-size:.95em;text-align:center;padding-top:.8em}
 .rp-ttd>div:nth-child(1){grid-area:ortu}.rp-ttd>div:nth-child(2){grid-area:wali}.rp-kabid{grid-area:kabid;margin-top:.4em}
 .rp-ttd p{margin:0}.rp-nama{margin-top:3.6em!important;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .rp-kabid .rp-nama{margin-top:3.2em!important}
 .rp-kosong{color:#9aa9a0;font-weight:400;font-style:italic}
-.rp-skala{margin:.35em 0 0;font-size:.8em;color:#3c4d43}
-/* Cap & tanda tangan ukuran lazim rapor (cap ±32 mm, tanda tangan ±28 mm); boleh menimpa teks jabatan & nama seperti tinta asli. */
+.rp-skala{margin:.35em 0 0;font-size:.8em;color:#000}
+/* Cap dan tanda tangan ukuran lazim rapor (cap ±32 mm, tanda tangan ±28 mm); boleh menimpa teks jabatan dan nama seperti tinta asli. */
 .rp-sah{position:relative;height:18mm;width:64mm;margin:0 auto}
 .rp-cap{position:absolute;left:4mm;top:-7mm;width:32mm;height:32mm;object-fit:contain;opacity:.9;mix-blend-mode:multiply;z-index:1}
 .rp-ttdimg{position:absolute;left:24mm;top:-8mm;width:28mm;height:31.5mm;object-fit:contain;mix-blend-mode:multiply;z-index:2}
@@ -172,8 +188,19 @@ export const RAPOR_CSS = `
 
 export const pageSize = (paper: 'A4' | 'F4') => (paper === 'F4' ? { w: 210, h: 330 } : { w: 210, h: 297 });
 
-// Muatkan isi ke satu halaman: kecilkan huruf bertahap (10pt → 7,6pt) bila isi melebihi tinggi kertas.
+// Isi memenuhi satu halaman (14 Des 2026): ukuran huruf dicari setinggi mungkin (7,6–13pt) yang masih muat,
+// sehingga A4 maupun F4 terisi penuh tanpa ruang kosong besar; isi yang panjang tetap dikecilkan agar satu halaman.
+const muat = (el: HTMLElement) => {
+  if (el.scrollHeight > el.clientHeight + 1) return false;
+  const t = el.querySelector('.rp-ttd') as HTMLElement | null, k = el.querySelector('.rp-catatan') as HTMLElement | null;
+  // Blok TTD didorong ke bawah (margin-top:auto): harus tetap ada jarak ±6 mm antara catatan dan TTD.
+  // offsetTop: ukuran asli (tidak terpengaruh skala pratinjau).
+  return !t || !k || t.offsetTop - (k.offsetTop + k.offsetHeight) >= el.clientHeight * 0.02;
+};
 export function fitPage(el: HTMLElement) {
-  let fs = 10; el.style.setProperty('--rp-fs', fs + 'pt');
-  while (el.scrollHeight > el.clientHeight + 1 && fs > 7.6) { fs = Math.round((fs - 0.2) * 10) / 10; el.style.setProperty('--rp-fs', fs + 'pt'); }
+  const set = (fs: number) => el.style.setProperty('--rp-fs', fs + 'pt');
+  let lo = 7.6, hi = 13;
+  set(lo); if (!muat(el)) return;
+  for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; set(mid); if (muat(el)) lo = mid; else hi = mid; }
+  set(Math.floor(lo * 10) / 10);
 }

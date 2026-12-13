@@ -3,10 +3,17 @@ export type Size = { w: number; h: number }; // mm
 
 let fontCss: Promise<string> | null = null;
 const toDataURL = (blob: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(blob); });
+const satuFont = (url: string, keluarga: string, berat: string) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then(toDataURL)
+  .then((u) => `@font-face{font-family:${keluarga};src:url(${u}) format("woff2");font-weight:${berat}}`).catch(() => '');
 function fonts() {
-  return fontCss ??= fetch('/simka/fonts/nuris-jakarta.woff2').then((r) => (r.ok ? r.blob() : Promise.reject())).then(toDataURL)
-    .then((u) => `@font-face{font-family:NurisJakarta;src:url(${u}) format("woff2");font-weight:100 900}`).catch(() => '');
+  // Amiri (huruf Arab rapor, 14 Des 2026) ikut ditanam agar PDF sama dengan pratinjau & cetak.
+  return fontCss ??= Promise.all([satuFont('/simka/fonts/nuris-jakarta.woff2', 'NurisJakarta', '100 900'),
+    satuFont('/fonts/nuris-amiri-400.woff2', 'NurisAmiri', '400'), satuFont('/fonts/nuris-amiri-700.woff2', 'NurisAmiri', '700')]).then((x) => x.join(''));
 }
+
+// Teks <style> di dalam SVG harus XML yang sah: "&" atau "<" (mis. di komentar CSS) membuat gambar gagal dimuat
+// sehingga PDF selalu jatuh ke dialog cetak (perbaikan 14 Des 2026).
+const xmlTeks = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 async function pageToJpeg(el: HTMLElement, size: Size, css: string, scale = 2.2): Promise<{ bytes: Uint8Array; w: number; h: number }> {
   const { w, h } = size;
@@ -16,7 +23,7 @@ async function pageToJpeg(el: HTMLElement, size: Size, css: string, scale = 2.2)
   clone.querySelectorAll('.rp-kosong,.rt-kosong').forEach((n) => n.remove());
   clone.classList.remove('rp-auto');
   const xhtml = new XMLSerializer().serializeToString(clone);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${pxW}" height="${pxH}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${await fonts()}${css}</style>${xhtml}</div></foreignObject></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${pxW}" height="${pxH}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${xmlTeks(await fonts() + css)}</style>${xhtml}</div></foreignObject></svg>`;
   const img = new Image();
   img.decoding = 'sync';
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
