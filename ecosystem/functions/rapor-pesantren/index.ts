@@ -74,7 +74,7 @@ export const GRUP_UNIT: Record<string, string[]> = { kitab: KITAB_KEYS, pidato: 
 const DEFAULTS = {
   umum: {
     judul: 'RAPOR SANTRI', sub: 'PESANTREN NURUL ISLAM TENGARAN', tempat: 'Tengaran', tanggal: '',
-    kabid_nama: 'Abdul Fattah Ismail Farros, Lc., M.IRKH', kabid_jabatan: 'Kepala Bidang Kepesantrenan', kkm: 75,
+    kabid_nama: 'Abdul Fattah Ismail Farras, Lc., M.IRKH', kabid_jabatan: 'Kepala Bidang Kepesantrenan', kkm: 75,
     sekolah: { SMP: 'SMP IT NURUL ISLAM TENGARAN', SMA: 'SMA IT NURUL ISLAM TENGARAN', MA: 'MA NURUL ISLAM TENGARAN' },
     hadis_target: { '7': 10, '8': 20, '9': 30, '10': 10, '11': 20, '12': 30 },
   },
@@ -146,7 +146,8 @@ async function settings() {
   const s: Record<string, any> = { ...DEFAULTS };
   for (const r of rows) s[r.key] = r.key === 'umum' ? { ...DEFAULTS.umum, ...r.value } : r.value;
   s.koordinator ??= KOOR_DEFAULT;
-  if (/Farras/.test(s.umum.kabid_nama || '')) s.umum.kabid_nama = DEFAULTS.umum.kabid_nama;
+  // Ejaan nama Kabid yang benar: Farras (13 Des 2026). Isian lama berejaan "Farr" + "os" disamakan ke nama bawaan.
+  if (/Farros/.test(s.umum.kabid_nama || '')) s.umum.kabid_nama = DEFAULTS.umum.kabid_nama;
   return s;
 }
 

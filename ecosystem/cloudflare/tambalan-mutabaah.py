@@ -3,7 +3,7 @@
 
 1. Chunk lazy yang hilang dari deployment (jsPDF & dependensinya) diambil dari situs Netlify kepesantrenannuris (semula build Netlify lama; situs lama kini hanya pengalih) dengan nama-hash yang sama
    (nama berisi hash isi, jadi isinya identik). Tanpa ini Pratinjau/PDF Rapor semester tidak menampilkan apa pun.
-2. PDF Rapor Al-Qur'an: cap & tanda tangan Kabid (Ust. Farros) dicetak di atas nama, ukuran lazim rapor
+2. PDF Rapor Al-Qur'an: cap & tanda tangan Kabid (Ust. Farras) dicetak di atas nama, ukuran lazim rapor
    (cap ±32 mm, tanda tangan ±28 mm). Satuan PDF = 215/165 mm.
 Keluaran: JSON yang dibaca pembantu deploy ({fetch:[...], patch:[...]}).
 """
