@@ -17,11 +17,7 @@
   document.querySelector('.skip-link').href='#main-content';$('login-error').hidden=!message;
   if(message){$('login-error').textContent=message;$('login-error').focus();}
  }
- function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;const box=$('toast');reveal(box);
-  toastTimer=setTimeout(()=>{
-   const exit=play(box,[{opacity:1},{opacity:0,translate:'0 6px'}],130);
-   if(exit)exit.finished.then(()=>{if(running.get(box)===exit)box.hidden=true;}).catch(()=>{});else box.hidden=true;
-  },5000);}
+ function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,5000);}
  // Aplikasi bervarian (SIMKA: Putra & Putri dalam satu aplikasi). Akses = salah satu varian; varian terakhir diingat.
  // Aplikasi khusus akun tertentu (`hanya`, mis. Monitoring Kinerja untuk akun pimpinan; 12 Des 2026).
  const uname=()=>{try{return String(session?.mutabaahUser?.username||JSON.parse(localStorage.getItem('mut_user')||'{}').username||'');}catch{return '';}};
@@ -43,85 +39,6 @@
   '@media (prefers-reduced-motion:reduce){#app-grid .app-card[data-app-id]{transition:none!important}#app-grid .app-card[data-app-id][href]:hover,#app-grid .app-card[data-app-id][href]:active{transform:none}}';
   document.head.append(st);})();
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
- // Keep navigation synchronous. Motion is decorative and can be interrupted.
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const running=new Map();
- function play(el,frames,duration=220,delay=0,easing='cubic-bezier(.2,.8,.2,1)'){
-  if(!el?.animate)return;
-  running.get(el)?.cancel();
-  if(reduced.matches){frames=[{opacity:.78},{opacity:frames.at(-1).opacity??1}];duration=85;delay=0;}
-  const effect=el.animate(frames,{duration,delay,easing,fill:'backwards'});
-  running.set(el,effect);
-  effect.onfinish=effect.oncancel=()=>{if(running.get(el)===effect)running.delete(el);};
-  return effect;
- }
- reduced.addEventListener?.('change',()=>running.forEach(a=>a.cancel()));
- function reveal(el,i=0){
-  play(el,[{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}],210,Math.min(i,5)*40);
- }
- function spring(el){
-  play(el,[{scale:'.8'},{scale:'1.12',offset:.62},{scale:'1'}],245);
- }
- const submitLabel=$('submit').cloneNode(true);
- const grid=$('app-grid'), search=$('app-search'), count=$('app-count');
- // Integrasi 13 Des 2026: tetap aman bila HTML lama (tanpa kolom cari/penghitung) masih termuat.
- const kosongAwal=$('apps-empty')?.textContent||'Belum ada aplikasi yang tersedia. Hubungi pimpinan Kepesantrenan untuk memeriksa penugasan Anda.';
- function filterCards(initial=false){
-  const query=(search?.value||'').trim().toLowerCase(), cards=[...grid.children];
-  const before=new Map();
-  if(!initial)for(const c of cards)if(!c.hidden)before.set(c,c.getBoundingClientRect());
-  for(const c of cards){
-   c.hidden=!!query&&!(c.querySelector('h3')?.textContent||'').toLowerCase().includes(query)
-    && !(c.querySelector('.label')?.textContent||'').toLowerCase().includes(query);
-  }
-  const visible=cards.filter(c=>!c.hidden);
-  $('apps-empty').hidden=!!visible.length;
-  $('apps-empty').textContent=cards.length?'Aplikasi tidak ditemukan. Coba nama lain.':kosongAwal;
-  if(!count)return initial?undefined:animateCards(visible,before);
-  const old=count.dataset.value;count.dataset.value=String(visible.length);
-  count.textContent=String(visible.length);
-  if(!initial && old!==count.textContent && !reduced.matches){
-   const prior=document.createElement('span');
-   prior.textContent=old;prior.setAttribute('aria-hidden','true');
-   const digit=document.createElement('span');digit.textContent=count.textContent;
-   count.replaceChildren(digit,prior);
-   const dir=visible.length>Number(old)?1:-1;
-   play(digit,[{translate:'0 '+dir*100+'%'},{translate:'0 0'}],180);
-   const roll=play(prior,[{translate:'0 0'},{translate:'0 '+(-dir*100)+'%'}],160);
-   if(roll)roll.finished.catch(()=>{}).then(()=>prior.remove());else prior.remove();
-  }
-  if(initial)return;
-  animateCards(visible,before);
- }
- function animateCards(visible,before){
-  let i=0;
-  for(const c of visible){
-   const rect=c.getBoundingClientRect(), prev=before.get(c);
-   if(!prev)reveal(c,i++);
-   else if(prev.left!==rect.left||prev.top!==rect.top)
-    play(c,[{translate:(prev.left-rect.left)+'px '+(prev.top-rect.top)+'px'},{translate:'0 0'}]);
-  }
- }
- search?.addEventListener('input',()=>filterCards());
- function animateRoute(active,origin,previous){
-  const nav=[...document.querySelectorAll('.nav-link[aria-current]')].find(a=>a.offsetWidth);
-  spring(nav?.querySelector('svg'));
-  if(previous && nav){
-   const r=nav.getBoundingClientRect();
-   play(nav,[{translate:(previous.left-r.left)+'px 0',opacity:.5},{translate:'0 0',opacity:1}],190);
-  }
-  if(active==='beranda'){
-   [...grid.children].filter(c=>!c.hidden).forEach(reveal);
-   reveal(document.querySelector('.home-heading > div'));
-   return;
-  }
-  const stage=$('app-stage'), r=stage.getBoundingClientRect();
-  if(!origin||origin.bottom<r.top||origin.top>r.bottom){reveal(stage);return;}
-  const inset=[origin.top-r.top,r.right-origin.right,r.bottom-origin.bottom,origin.left-r.left]
-   .map(v=>Math.max(0,v)+'px').join(' ');
-  play(stage,[{clipPath:'inset('+inset+' round 22px)',opacity:.55},
-              {clipPath:'inset(0px 0px 0px 0px round 0px)',opacity:1}],250);
- }
  function mount() {
   session.apps.infrastruktur=['pimpinan','admin'].includes(String(session.mutabaahUser.role||'').toLowerCase());$('login').hidden=true;$('loading').hidden=true;$('workspace').hidden=false;document.querySelector('.skip-link').href='#home';
   $('user-name').textContent=session.mutabaahUser.nama;
@@ -138,7 +55,6 @@
    card.querySelector('.card-action').textContent=allowed?'Buka '+app.short:'Belum ada penugasan. Hubungi pimpinan.';
    $('app-grid').append(card);
   }
-  if(search)search.value='';filterCards(true);
   route();
  }
  function route() {
@@ -147,8 +63,6 @@
   if(app&&app.id!==id){const v=app.varian.find(x=>x.id===id);try{localStorage.setItem(VARIAN_KEY+app.id,id);}catch{}history.replaceState(null,'','#'+app.id);const ex=document.querySelector('iframe[data-id="'+app.id+'"]');if(ex&&v&&!ex.src.includes(v.path))ex.src=v.path;}
   if(app&&!allowedOf(app)){toast('Akses '+app.name+' belum ditugaskan. Hubungi pimpinan untuk memeriksa akses Anda.');location.hash='beranda';return;}
   const active=app?app.id:'beranda';
-  const origin=!$('home').hidden && app ? [...grid.children].find(c=>!c.hidden&&c.dataset.appId===active)?.getBoundingClientRect():null;
-  const previous=[...document.querySelectorAll('.nav-link[aria-current]')].find(a=>a.offsetWidth)?.getBoundingClientRect();
   document.querySelectorAll('[data-app]').forEach(a=>{if(a.dataset.app===active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   document.body.classList.toggle('module-open',!!app);$('home').hidden=!!app;$('app-stage').hidden=!app;
   document.title=app?app.name+' · Kepesantrenan Nuris':'Kepesantrenan Nuris';
@@ -156,12 +70,9 @@
   const existingFrame=document.querySelector('iframe[data-id="mutabaah"]');if(legacyExam&&existingFrame)existingFrame.contentWindow.postMessage({type:'nuris:tool',tool:subTool},location.origin);
   if(app&&!document.querySelector('iframe[data-id="'+app.id+'"]')) {
    const f=document.createElement('iframe');f.src=legacyExam?subPath:pathOf(app);f.title=app.name;f.dataset.id=app.id;f.referrerPolicy='same-origin';
-   f.addEventListener('load',()=>{f.dataset.ready='1';if(!f.hidden&&f.isConnected)$('frame-loading').hidden=true;});
+   f.addEventListener('load',()=>{$('frame-loading').hidden=true;});
    $('frame-loading').hidden=false;$('frames').append(f);
   }
-  $('frame-loading').hidden=!app||!!$('frames').querySelector('iframe:not([hidden])[data-ready]');
-  document.querySelector('.skip-link').href=app?'#app-stage':'#home';
-  try{animateRoute(active,origin,previous);}catch{} // animasi hanya hiasan: galatnya tidak boleh menghentikan navigasi
  }
  async function signOut(){if(busy)return;busy=true;$('logout').disabled=true;try{await request('mutabaah',{fn:'logout',args:[]});}catch{}finally{clearData();showLogin();busy=false;$('logout').disabled=false;$('username').focus();}}
  $('login-form').addEventListener('submit',async e=>{
@@ -169,23 +80,11 @@
   try {
    const r=await request('mutabaah',{fn:'login',args:[$('username').value.trim(),$('password').value]},'');
    if(!r.ok||!r.data?.ok)throw new Error(r.data?.msg||r.error?.message||'Username atau password salah. Periksa kembali akun Anda.');
-   clearData();localStorage.setItem('mut_token',r.data.token);localStorage.setItem('mut_user',JSON.stringify(r.data.user));$('password').value='';session=await request('session');
-   const start=$('submit').getBoundingClientRect();
-   mount();
-   if(!$('home').hidden)try{
-    $('home').focus({preventScroll:true});
-    // Produksi tidak punya lencana "Akun terhubung"; salam beranda yang "terbang" dari tombol Masuk.
-    const badge=document.querySelector('.connection')||$('greeting');
-    if(badge){const end=badge.getBoundingClientRect();
-     play(badge,[{translate:(start.left-end.left+(start.width-end.width)/2)+'px '+(start.top-end.top)+'px',opacity:.4,scale:'.9'},
-                 {translate:'0 0',opacity:1,scale:'1'}],250);
-     spring(badge.querySelector('i'));}
-   }catch{} // login sudah berhasil; animasi gagal tidak boleh dianggap gagal masuk
+   clearData();localStorage.setItem('mut_token',r.data.token);localStorage.setItem('mut_user',JSON.stringify(r.data.user));$('password').value='';session=await request('session');mount();$('home').focus();
   }catch(e){showLogin(e.message||'Koneksi terputus. Periksa koneksi lalu coba masuk kembali.');}
-  finally{busy=false;$('submit').disabled=false;$('submit').replaceChildren(...submitLabel.cloneNode(true).childNodes);$('login-form').removeAttribute('aria-busy');}
+  finally{busy=false;$('submit').disabled=false;$('submit').textContent='Masuk ke Kepesantrenan';$('login-form').removeAttribute('aria-busy');}
  });
  $('toggle-password').addEventListener('click',()=>{
-  spring($('toggle-password'));
   const hidden=$('password').type==='password';$('password').type=hidden?'text':'password';
   $('toggle-password').textContent=hidden?'Sembunyikan':'Lihat';$('toggle-password').setAttribute('aria-label',hidden?'Sembunyikan password':'Tampilkan password');$('toggle-password').setAttribute('aria-pressed',String(hidden));
  });
@@ -207,4 +106,3 @@
  }
  void startup();
 })();
-
