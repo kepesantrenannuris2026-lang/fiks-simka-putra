@@ -23,7 +23,7 @@ export function raporHTML(r: any, logo: string, edit = false) {
   return `<article class="rt-page" data-santri="${esc(r.santri.id)}">
   <header class="rt-kop"><img src="${logo}" alt="" class="rt-logo"><div><h1>RAPOR PERKEMBANGAN AL-QUR'AN</h1><h2>PESANTREN NURUL ISLAM TENGARAN</h2><p>Semester ${esc(r.periode.nama)} · Tahun Ajaran ${esc(r.periode.tahun_ajaran)}</p></div></header>
   <table class="rt-id"><tr><th>NAMA</th><td class="rt-nm">${esc(String(r.santri.nama).toUpperCase())}</td><th>KELAS</th><td${e('kelas', 'kelas')}>${esc(r.identitas.kelas || '-')}</td></tr>
-  <tr><th>KAMAR</th><td${e('kamar', 'kamar')}>${esc(r.identitas.kamar || '-')}</td><th>SEMESTER</th><td>${esc(r.periode.nama)}</td></tr></table>
+  <tr><th>KAMAR</th><td${r.identitas.kamar_resmi ? '' : e('kamar', 'kamar')}>${esc(r.identitas.kamar || '-')}</td><th>SEMESTER</th><td>${esc(r.periode.nama)}</td></tr></table>
   <h3 class="rt-bag">A. RINGKASAN CAPAIAN</h3>
   <div class="rt-boxes rt-5"${e('rekap', 'ringkasan capaian')}>${sel.map((c) => `<div><small>${c.l}</small><b>${esc(c.v)}</b>${c.s ? `<em class="${c.s === 'Tercapai' ? 'ok' : c.s === 'Belum tercapai' ? 'bad' : ''}">${esc(c.s)}</em>` : ''}</div>`).join('')}</div>
   <h3 class="rt-bag">B. PENILAIAN UTAMA</h3>

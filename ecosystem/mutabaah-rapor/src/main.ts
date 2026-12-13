@@ -127,7 +127,7 @@ function render() {
     <section class="mrp-preview"><div class="mrp-actions"><span class="mrp-muted">F4 · 215 × 330 mm · 1 lembar</span><span class="mrp-grow"></span>
       <button class="mrp-btn" data-a="print1">${IC.print}Cetak santri ini</button><button class="mrp-btn" data-a="pdf1">${IC.pdf}PDF santri ini</button>
       <button class="mrp-btn primary" data-a="printsel" ${n ? '' : 'disabled'}>${IC.print}Cetak ${n || ''} terpilih</button><button class="mrp-btn primary" data-a="pdfsel" ${n ? '' : 'disabled'}>${IC.pdf}PDF ${n || ''} terpilih</button></div>
-      <p class="mrp-muted mrp-tip">Klik nilai, catatan, kelas, kamar, tanggal, ujian, tahsin (termasuk jalur santri &amp; Iqro'), riwayat hafalan, atau ketidakhadiran pada rapor untuk mengubahnya. Perubahan tersimpan otomatis ke Mutabaah. Teks hijau = otomatis dari aplikasi.</p>
+      <p class="mrp-muted mrp-tip">Klik nilai, catatan, kelas, tanggal, ujian, tahsin (termasuk jalur santri &amp; Iqro'), riwayat hafalan, atau ketidakhadiran pada rapor untuk mengubahnya. Perubahan tersimpan otomatis ke Mutabaah. Teks hijau = otomatis dari aplikasi. Kamar diambil dari data kamar Rapor Pesantren.</p>
       <div class="mrp-scroll"><div id="mrp-preview"></div></div></section></div>`);
   draw();
 }

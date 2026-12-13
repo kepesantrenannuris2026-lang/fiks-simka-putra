@@ -2130,6 +2130,9 @@ async function susunRapor(list: any[], periode: any) {
   (await q("SELECT * FROM ujian_semester WHERE tahun_ajaran=$1 AND semester=$2 AND santri_id = ANY($3)", [periode.tahun_ajaran, periode.semester, ids])).forEach((r: any) => (uj[r.santri_id] = r));
   (await q("SELECT DISTINCT ON (santri_id) santri_id, makhraj, tajwid, ket_makhraj, ket_tajwid FROM penilaian_tajwid WHERE santri_id = ANY($1) AND ym >= $2 AND ym <= $3 ORDER BY santri_id, ym DESC", [ids, periode.dari, periode.sampai])).forEach((r: any) => (pn[r.santri_id] = r));
   (await q("SELECT santri_id, data FROM rapor_semester WHERE tahun_ajaran=$1 AND semester=$2 AND santri_id = ANY($3)", [periode.tahun_ajaran, periode.semester, ids])).forEach((r: any) => (sup[r.santri_id] = r.data || {}));
+  // Kamar resmi dari data Rapor Pesantren (13 Des 2026); isian manual hanya dipakai bila santri belum punya kamar.
+  const kmr: Record<string, string> = {};
+  try { (await q("SELECT santri_id, kamar FROM public.kamar_santri($1)", [ids])).forEach((r: any) => (kmr[r.santri_id] = r.kamar || "")); } catch (e) { console.error("kamar santri", e); }
   // Ketidakhadiran, murajaah (rerata nilai & total baris) dalam satu kueri ringkas.
   (await q(`SELECT santri_id, sum(sakit)::int s, sum(izin)::int i, sum(alfa)::int a, sum(murajaah_baris)::int mb,
       avg(nilai_murajaah)::float mr, count(nilai_murajaah)::int mn, avg(nilai_tahsin)::float tr, count(nilai_tahsin)::int tn
@@ -2283,7 +2286,7 @@ async function susunRapor(list: any[], periode: any) {
     return {
       santri: { id: s.id, nama: s.nama, unit: s.unit, tingkat: s.tingkat, halaqah: s.halaqah, halaqah_key: s.halaqah_key, musyrif: s.musyrif, program: s.program, gender },
       periode: { tahun_ajaran: periode.tahun_ajaran, semester: periode.semester, nama: periode.nama, label: `${periode.tahun_ajaran.replace("/", "-")}/${periode.nama}`, semester_ke: semKe },
-      identitas: { kelas: d.kelas || T.romawi(s.tingkat), kamar: d.kamar || "", nomor: d.nomor || "" },
+      identitas: { kelas: d.kelas || T.romawi(s.tingkat), kamar: kmr[s.id] || d.kamar || "", kamar_resmi: !!kmr[s.id], nomor: d.nomor || "" },
       templat: d.templat || T.templatOtomatis(s.tingkat, totalAkhir / T.BARIS_PER_JUZ),
       aspek, ujian, target: tgt, tahsin, jalur, jalur_label: T.JALUR.find((j) => j.id === jalur)!.label,
       murajaah: { ...m, halaman: murajaahHal, halaman_setoran: T.halamanBulat(m.baris), sertifikasi_bagian: ss.bagian, sertifikasi_hal: ss.hal, predikat: pred.murajaah || "" },
