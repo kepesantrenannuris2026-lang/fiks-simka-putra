@@ -37,8 +37,8 @@ export function raporHTML(r: any, logo: string, edit = false) {
   <h3 class="rt-bag">E. CATATAN PEMBINAAN</h3>
   <div class="rt-catatan${r.catatan_otomatis ? ' rt-auto' : ''}"${e('catatan', 'catatan pembinaan')}>${esc(r.catatan || '-')}</div>
   <footer class="rt-ttd">
-    <div><p>&nbsp;</p><p>${esc(r.ttd.kepala.jabatan)}</p><div class="rt-sah"><img class="rt-cap" src="${CAP}" alt=""><img class="rt-ttdimg" src="${TTD_KABID}" alt=""></div><p class="rt-nama">${esc(r.ttd.kepala.nama)}</p></div>
-    <div><p${e('tanggal', 'tanggal rapor')}>${esc(r.ttd.tempat)}, ${esc(tanggalPanjang(r.ttd.tanggal))}</p><p>${esc(r.ttd.label_muhaffiz)}</p><div class="rt-sah"></div><p class="rt-nama">${esc(r.ttd.muhaffiz || '........................................')}</p></div>
+    <div><div class="rt-ttd-kepala"><p>${esc(r.ttd.kepala.jabatan)}</p></div><div class="rt-sah"><img class="rt-cap" src="${CAP}" alt=""><img class="rt-ttdimg" src="${TTD_KABID}" alt=""></div><p class="rt-nama">${esc(r.ttd.kepala.nama)}</p></div>
+    <div><div class="rt-ttd-kepala"><p${e('tanggal', 'tanggal rapor')}>${esc(r.ttd.tempat)}, ${esc(tanggalPanjang(r.ttd.tanggal))}</p><p>${esc(r.ttd.label_muhaffiz)}</p></div><div class="rt-sah"></div><p class="rt-nama">${esc(r.ttd.muhaffiz || '........................................')}</p></div>
   </footer>
   <div class="rt-kaki"><span>Rapor Al-Qur'an · ${esc(String(r.santri.nama).slice(0, 48))} · ${esc(r.periode.label)}</span></div>
 </article>`;
@@ -65,8 +65,10 @@ export const RAPOR_CSS = `
 .rt-ket{font-size:.92em}.rt-muted{color:#5e6f65}
 .rt-riwayat{border:.3mm solid #788c80;padding:1.6mm 3.2mm;min-height:9mm}.rt-riwayat p{margin:.6mm 0;display:flex;gap:3mm;font-size:.95em}.rt-riwayat b{width:28mm;flex:none;color:#082e1a}
 .rt-catatan{border:.3mm solid #788c80;padding:2.2mm 3.2mm;min-height:24mm;white-space:pre-wrap;font-size:.98em}
-.rt-ttd{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:.97em;padding-top:3mm}
-.rt-ttd p{margin:0}.rt-sah{position:relative;height:20mm;width:60mm;margin:0 auto}
+.rt-ttd{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:.97em;padding-top:3mm;padding-bottom:7mm}
+.rt-ttd p{margin:0;line-height:1.35}
+/* Kepala blok TTD setinggi dua baris (tanggal + Muhaffiz); jabatan Kabid di tengah-tengahnya (13 Des 2026). */
+.rt-ttd-kepala{min-height:2.7em;display:flex;flex-direction:column;justify-content:center}.rt-sah{position:relative;height:20mm;width:60mm;margin:0 auto}
 /* Cap ±32 mm & tanda tangan ±28 mm, boleh menimpa jabatan & nama seperti tinta asli. */
 .rt-cap{position:absolute;left:3mm;top:-1.5mm;width:32mm;height:32mm;object-fit:contain;opacity:.9;mix-blend-mode:multiply;z-index:1}.rt-ttdimg{position:absolute;left:22mm;top:-2.5mm;width:28mm;height:31.5mm;object-fit:contain;mix-blend-mode:multiply;z-index:2}
 .rt-nama{font-weight:800;display:inline-block;border-top:.3mm solid #122219;padding-top:1mm;min-width:52mm}
