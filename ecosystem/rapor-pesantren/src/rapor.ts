@@ -132,7 +132,7 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   <tr><td>Sekolah</td><td>: ${esc(sekolah)}</td><td>Semester</td><td>: ${c.sem === 1 ? 'Ganjil' : 'Genap'}</td></tr>
   <tr><td>Kamar Asrama</td><td>: ${esc(c.kamar?.nama || '-')}</td><td>Kelas</td><td>: ${esc(kamar.split(' / ')[0])}</td></tr></table>
   <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th class="rp-th-c">Nilai</th><th class="rp-th-c">Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="rp-skala"><b>Taqdir:</b> <bdi class="rp-ar rp-taqdir" dir="rtl" lang="ar">التقدير: ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} (${a ? `${angkaArab(a)}–${angkaArab(z)}` : `أقل من ${angkaArab(z)}`})`).join('، ')}</bdi>. KKM <bdi dir="ltr">${angkaArab(esc(u.kkm || 75))}</bdi>.</p>
+  <p class="rp-skala rp-ar" dir="rtl" lang="ar"><b>التَّقْدِيرُ:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} (${a ? `مِنْ ${angkaArab(a)} إِلَى ${angkaArab(z)}` : `أَقَلُّ مِنْ ${angkaArab(z)}`})`).join('، ')}. <b>الحَدُّ الأَدْنَى لِلنَّجَاحِ:</b> ${angkaArab(esc(u.kkm || 75))}.</p>
   <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
   <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama">${esc(s.wali_nama || c.kamar?.wali_nama || '……………………………')}</p></div>
@@ -179,6 +179,7 @@ export const RAPOR_CSS = `
 .rp-kabid .rp-nama{margin-top:3.2em!important}
 .rp-kosong{color:#9aa9a0;font-weight:400;font-style:italic}
 .rp-skala{margin:.35em 0 0;font-size:.8em;color:#000}
+.rp-skala.rp-ar{font-size:.95em;line-height:1.5;text-align:right;direction:rtl}
 /* Cap dan tanda tangan ukuran lazim rapor (cap ±32 mm, tanda tangan ±28 mm); boleh menimpa teks jabatan dan nama seperti tinta asli. */
 .rp-sah{position:relative;height:18mm;width:64mm;margin:0 auto}
 .rp-cap{position:absolute;left:4mm;top:-7mm;width:32mm;height:32mm;object-fit:contain;opacity:.9;mix-blend-mode:multiply;z-index:1}
