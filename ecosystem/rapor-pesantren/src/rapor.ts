@@ -172,6 +172,8 @@ export const FONT_CSS = `@font-face{font-family:NurisAmiri;src:url(/fonts/nuris-
 export const RAPOR_CSS = `
 .rp-page{box-sizing:border-box;width:210mm;height:297mm;padding:7mm 9mm 7mm;background:#fff;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:NurisJakarta,"Plus Jakarta Sans",system-ui,sans-serif;font-size:var(--rp-fs,10pt);line-height:1.3;display:flex;flex-direction:column;overflow:hidden}
 .rp-page.rp-F4{height:330mm}
+/* Safari iPhone membesarkan paragraf panjang (text autosizing) pada pratinjau yang diperkecil → ukuran tetap seperti di kertas. */
+.rp-page,.rp-page *{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .rp-page *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rp-ar{font-family:"NurisAmiri","Amiri","Noto Naskh Arabic","Geeza Pro","Segoe UI","Arial",sans-serif;font-size:1.22em;line-height:1.2;text-align:right;direction:rtl}
 .rp-head{display:flex;align-items:center;gap:12px;border-bottom:2.5px solid #0d4a28;padding-bottom:.6em;margin-bottom:.8em}
@@ -203,7 +205,7 @@ export const RAPOR_CSS = `
 .rp-kabid .rp-nama{margin-top:3.2em!important}
 .rp-kosong{color:#9aa9a0;font-weight:400;font-style:italic}
 .rp-skala{margin:.35em 0 0;font-size:.8em;color:#000}
-.rp-skala.rp-ar{font-size:.95em;line-height:1.5;text-align:right;direction:rtl}
+.rp-skala.rp-ar{font-size:.9em;line-height:1.45;text-align:right;direction:rtl}
 /* Cap dan tanda tangan ukuran lazim rapor (cap ±32 mm, tanda tangan ±28 mm); boleh menimpa teks jabatan dan nama seperti tinta asli. */
 .rp-sah{position:relative;height:18mm;width:64mm;margin:0 auto}
 .rp-cap{position:absolute;left:4mm;top:-7mm;width:32mm;height:32mm;object-fit:contain;opacity:.9;mix-blend-mode:multiply;z-index:1}
