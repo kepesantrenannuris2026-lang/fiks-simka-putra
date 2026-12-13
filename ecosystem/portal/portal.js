@@ -64,17 +64,20 @@
  }
  const submitLabel=$('submit').cloneNode(true);
  const grid=$('app-grid'), search=$('app-search'), count=$('app-count');
+ // Integrasi 13 Des 2026: tetap aman bila HTML lama (tanpa kolom cari/penghitung) masih termuat.
+ const kosongAwal=$('apps-empty')?.textContent||'Belum ada aplikasi yang tersedia. Hubungi pimpinan Kepesantrenan untuk memeriksa penugasan Anda.';
  function filterCards(initial=false){
-  const query=search.value.trim().toLowerCase(), cards=[...grid.children];
+  const query=(search?.value||'').trim().toLowerCase(), cards=[...grid.children];
   const before=new Map();
   if(!initial)for(const c of cards)if(!c.hidden)before.set(c,c.getBoundingClientRect());
   for(const c of cards){
-   c.hidden=!c.querySelector('h3').textContent.toLowerCase().includes(query)
-    && !c.querySelector('.label').textContent.toLowerCase().includes(query);
+   c.hidden=!!query&&!(c.querySelector('h3')?.textContent||'').toLowerCase().includes(query)
+    && !(c.querySelector('.label')?.textContent||'').toLowerCase().includes(query);
   }
   const visible=cards.filter(c=>!c.hidden);
   $('apps-empty').hidden=!!visible.length;
-  $('apps-empty').textContent=cards.length?'Aplikasi tidak ditemukan. Coba nama lain.':'Belum ada aplikasi.';
+  $('apps-empty').textContent=cards.length?'Aplikasi tidak ditemukan. Coba nama lain.':kosongAwal;
+  if(!count)return initial?undefined:animateCards(visible,before);
   const old=count.dataset.value;count.dataset.value=String(visible.length);
   count.textContent=String(visible.length);
   if(!initial && old!==count.textContent && !reduced.matches){
@@ -88,6 +91,9 @@
    if(roll)roll.finished.catch(()=>{}).then(()=>prior.remove());else prior.remove();
   }
   if(initial)return;
+  animateCards(visible,before);
+ }
+ function animateCards(visible,before){
   let i=0;
   for(const c of visible){
    const rect=c.getBoundingClientRect(), prev=before.get(c);
@@ -96,7 +102,7 @@
     play(c,[{translate:(prev.left-rect.left)+'px '+(prev.top-rect.top)+'px'},{translate:'0 0'}]);
   }
  }
- search.addEventListener('input',()=>filterCards());
+ search?.addEventListener('input',()=>filterCards());
  function animateRoute(active,origin,previous){
   const nav=[...document.querySelectorAll('.nav-link[aria-current]')].find(a=>a.offsetWidth);
   spring(nav?.querySelector('svg'));
@@ -132,7 +138,7 @@
    card.querySelector('.card-action').textContent=allowed?'Buka '+app.short:'Belum ada penugasan. Hubungi pimpinan.';
    $('app-grid').append(card);
   }
-  search.value='';filterCards(true);
+  if(search)search.value='';filterCards(true);
   route();
  }
  function route() {
@@ -155,7 +161,7 @@
   }
   $('frame-loading').hidden=!app||!!$('frames').querySelector('iframe:not([hidden])[data-ready]');
   document.querySelector('.skip-link').href=app?'#app-stage':'#home';
-  animateRoute(active,origin,previous);
+  try{animateRoute(active,origin,previous);}catch{} // animasi hanya hiasan: galatnya tidak boleh menghentikan navigasi
  }
  async function signOut(){if(busy)return;busy=true;$('logout').disabled=true;try{await request('mutabaah',{fn:'logout',args:[]});}catch{}finally{clearData();showLogin();busy=false;$('logout').disabled=false;$('username').focus();}}
  $('login-form').addEventListener('submit',async e=>{
@@ -166,13 +172,15 @@
    clearData();localStorage.setItem('mut_token',r.data.token);localStorage.setItem('mut_user',JSON.stringify(r.data.user));$('password').value='';session=await request('session');
    const start=$('submit').getBoundingClientRect();
    mount();
-   if(!$('home').hidden){
+   if(!$('home').hidden)try{
     $('home').focus({preventScroll:true});
-    const badge=document.querySelector('.connection'), end=badge.getBoundingClientRect();
-    play(badge,[{translate:(start.left-end.left+(start.width-end.width)/2)+'px '+(start.top-end.top)+'px',backgroundColor:'#0d4a28',color:'white',scale:'1.2'},
-                {translate:'0 0',backgroundColor:'white',scale:'1'}],250);
-    spring(badge.querySelector('i'));
-   }
+    // Produksi tidak punya lencana "Akun terhubung"; salam beranda yang "terbang" dari tombol Masuk.
+    const badge=document.querySelector('.connection')||$('greeting');
+    if(badge){const end=badge.getBoundingClientRect();
+     play(badge,[{translate:(start.left-end.left+(start.width-end.width)/2)+'px '+(start.top-end.top)+'px',opacity:.4,scale:'.9'},
+                 {translate:'0 0',opacity:1,scale:'1'}],250);
+     spring(badge.querySelector('i'));}
+   }catch{} // login sudah berhasil; animasi gagal tidak boleh dianggap gagal masuk
   }catch(e){showLogin(e.message||'Koneksi terputus. Periksa koneksi lalu coba masuk kembali.');}
   finally{busy=false;$('submit').disabled=false;$('submit').replaceChildren(...submitLabel.cloneNode(true).childNodes);$('login-form').removeAttribute('aria-busy');}
  });
