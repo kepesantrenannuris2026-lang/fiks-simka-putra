@@ -162,8 +162,8 @@ function render() {
     isi = u.length ? `<p class="nik-judul">Usulan dari bacaan (periksa dulu):</p><ul class="nik-usulan">${u.map((g) => `<li>${esc(labelSeg(g))}</li>`).join('')}</ul>
       ${sl.length ? `<div class="nik-saran"><p><b>Kemungkinan kesalahan hafalan</b> <span>(perlu dicek musyrif)</span></p><ul class="nik-salah">${daftar}${sl.length > 12 ? `<li>+${sl.length - 12} lainnya</li>` : ''}</ul></div>` : ''}
       ${blokTaj}
-      <div class="nik-baris">${sn ? `<button type="button" class="nik-mulai" data-nik="pakai-nilai">Pakai usulan + nilai ${sn.huruf}</button><button type="button" class="nik-uji" data-nik="pakai">Usulan saja</button>` : `<button type="button" class="nik-mulai" data-nik="pakai">Pakai usulan</button>`}<button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
-      <p class="nik-ket">Mengisi pemilih di bawah${ctx.segsKini().length ? ' (menggantikan pilihan yang ada)' : ''}. Ubah bila perlu, lalu tekan Simpan.</p>`
+      <div class="nik-baris"><button type="button" class="nik-mulai" data-nik="${sn ? 'pakai-nilai' : 'pakai'}">Pakai usulan</button><button type="button" class="nik-uji" data-nik="buang">Buang</button></div>
+      <p class="nik-ket">Mengisi pemilih${sn ? ` dan nilai ${sn.huruf}` : ''} di bawah${ctx.segsKini().length ? ' (menggantikan pilihan yang ada)' : ''}. Ubah bila perlu, lalu tekan Simpan.</p>`
       : `<p class="nik-galat">Tidak ada ayat yang terdeteksi dengan yakin. Isi manual seperti biasa.</p><div class="nik-baris"><button type="button" class="nik-mulai" data-nik="mulai">${MIC} Coba lagi</button></div>`;
   } else if (st.fase === 'uji') {
     const u = st.uji;
