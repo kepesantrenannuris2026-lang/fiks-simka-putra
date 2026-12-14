@@ -229,7 +229,14 @@ function editPopover(target: HTMLElement) {
       close(); drawPreview();
     }
   });
-  setTimeout(() => document.addEventListener('pointerdown', function out(ev) { if (!pop.contains(ev.target as Node)) { pop.remove(); document.removeEventListener('pointerdown', out); } }), 0);
+  // Ketuk di luar jendela: isian yang berubah DISIMPAN (dulu dibuang tanpa peringatan, 14 Des 2026).
+  const isian = () => (pop.querySelector('textarea,input') as HTMLInputElement | null)?.value ?? null, awal = isian();
+  setTimeout(() => document.addEventListener('pointerdown', function out(ev) {
+    if (!pop.isConnected) { document.removeEventListener('pointerdown', out); return; }
+    if (pop.contains(ev.target as Node)) return;
+    document.removeEventListener('pointerdown', out);
+    if (isian() !== awal) (pop.querySelector('[data-x=ok]') as HTMLElement | null)?.click(); else pop.remove();
+  }), 0);
 }
 
 /* ---------- Akhlak: rubrik & 20 indikator ---------- */
@@ -301,22 +308,57 @@ function setValue(s: Student, key: string, raw: string): boolean {
   markDirty(s.id); return true;
 }
 let saveTimer = 0;
+/* ---------- Pengaman simpan (14 Des 2026) ----------
+   asal = isi rapor saat terakhir dimuat/tersimpan. Bagian yang berbeda = perubahan di HP ini.
+   • Bentrok (santri diubah di HP lain, mis. ustadz kitab): ambil versi server terbaru, timpa HANYA bagian yang diubah di sini, simpan ulang.
+   • Kotak keluar: perubahan belum terkirim disimpan di HP (localStorage) & dikirim ulang saat kamar dibuka lagi. */
+const asal = new Map<string, string>();
+const potret = (d: any) => JSON.stringify(d || {});
+const ubahan = (s: Student) => { const a = JSON.parse(asal.get(s.id) || '{}'), d = (s.data || {}) as any, o: any = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(d)])) if (JSON.stringify(a[k] ?? null) !== JSON.stringify(d[k] ?? null)) o[k] = d[k] ?? null; return o; };
+const OUTBOX = () => { try { return 'rp-outbox:' + (JSON.parse(localStorage.getItem('mut_user') || '{}').username || ''); } catch { return 'rp-outbox:'; } };
+const outboxBaca = (): Record<string, any> => { try { return JSON.parse(localStorage.getItem(OUTBOX()) || '{}') || {}; } catch { return {}; } };
+function outboxSimpan(ids: string[], hapus = false) {
+  try {
+    const o = outboxBaca();
+    for (const id of ids) { const k = `${id}|${st.ta}|${st.sem}`, s = studentById(id); if (hapus || !s) delete o[k]; else { const u = ubahan(s); if (Object.keys(u).length) o[k] = { ta: st.ta, sem: st.sem, kamar: st.kamarId, ubah: u, t: Date.now() }; else delete o[k]; } }
+    Object.keys(o).length ? localStorage.setItem(OUTBOX(), JSON.stringify(o)) : localStorage.removeItem(OUTBOX());
+  } catch { /* penyimpanan HP penuh/dimatikan */ }
+}
+function pasangUbahan(s: Student, u: any) { const d: any = { ...(s.data || {}) }; for (const [k, v] of Object.entries(u)) { if (v === null) delete d[k]; else d[k] = v; } s.data = d; }
+async function selesaikanBentrok(ids: string[]) {
+  const r = await api('kamar', { ta: st.ta, sem: st.sem, kamar: st.kamarId });
+  for (const id of ids) {
+    const lokal = studentById(id), baru = r.students.find((x: Student) => x.id === id); if (!lokal || !baru) continue;
+    const u = ubahan(lokal);
+    lokal.data = baru.data || {}; lokal.version = baru.version; asal.set(id, potret(baru.data));
+    pasangUbahan(lokal, u); st.dirty.add(id);
+  }
+}
 // Simpan otomatis: di tampilan rapor langsung (0,3 dtk), di tabel rekap setelah jeda singkat mengetik.
-function markDirty(id: string) { st.dirty.add(id); saveBar(); clearTimeout(saveTimer); saveTimer = window.setTimeout(save, st.mode === 'rapor' ? 300 : 1400); }
-async function save() {
+function markDirty(id: string) { st.dirty.add(id); outboxSimpan([id]); saveBar(); clearTimeout(saveTimer); saveTimer = window.setTimeout(save, st.mode === 'rapor' ? 300 : 1400); }
+async function save(ulang = 0): Promise<void> {
   if (st.saving || !st.dirty.size) return;
   st.saving = true; saveBar();
   const ids = [...st.dirty]; st.dirty.clear();
+  let bentrok: string[] = [];
   try {
     for (let i = 0; i < ids.length; i += 50) {
       const items = ids.slice(i, i + 50).map((id) => { const s = studentById(id); return { santri_id: id, data: s.data || {}, version: s.version || null }; });
       const r = await api('save', { ta: st.ta, sem: st.sem, items });
-      for (const x of r.saved) { const s = studentById(x.santri_id); s.version = x.version; s.updated_at = x.updated_at; }
-      if (r.conflicts.length) toast(`${r.conflicts.length} santri diubah di perangkat lain. Muat ulang kamar untuk melihat versi terbaru.`, 'err');
+      for (const x of r.saved) { const s = studentById(x.santri_id); s.version = x.version; s.updated_at = x.updated_at; asal.set(x.santri_id, potret(s.data)); }
+      outboxSimpan(r.saved.map((x: any) => x.santri_id), true);
+      bentrok.push(...r.conflicts);
+    }
+    if (bentrok.length) {
+      // Dulu: perubahan santri yang bentrok dibuang. Sekarang digabung dengan versi terbaru lalu disimpan ulang.
+      if (ulang < 2) { await selesaikanBentrok(bentrok); bentrok = []; }
+      else toast(`${bentrok.length} santri masih bentrok dengan perangkat lain; perubahan disimpan di HP dan dicoba lagi.`, 'err');
     }
     const k = st.kamars.find((x: any) => x.id === st.kamarId); if (k) k.terisi = st.students.filter((s: Student) => s.version).length;
-  } catch (e: any) { ids.forEach((id) => st.dirty.add(id)); toast(e.message, 'err'); }
+  } catch (e: any) { ids.forEach((id) => st.dirty.add(id)); toast(`${e.message} — perubahan disimpan di HP dan dikirim ulang otomatis.`, 'err'); }
   finally { st.saving = false; saveBar(); }
+  if (bentrok.length) bentrok.forEach((id) => st.dirty.add(id));
+  else if (st.dirty.size && ulang < 2) return save(ulang + 1);
 }
 function saveBar() {
   let bar = $('#rp-save');
@@ -463,6 +505,11 @@ async function openKamar(id: string) {
   try {
     const r = await api('kamar', { ta: st.ta, sem: st.sem, kamar: id });
     st.kamar = r.kamar; st.students = r.students; st.auto = r.auto;
+    asal.clear(); st.students.forEach((x: Student) => asal.set(x.id, potret(x.data)));
+    // Perubahan yang belum terkirim dari sesi sebelumnya (HP tertutup/sinyal putus/sesi habis) → pasang & simpan ulang.
+    const o = outboxBaca(); let pulih = 0;
+    for (const [k, v] of Object.entries(o) as [string, any][]) { const sid = k.split('|')[0], x = studentById(sid); if (x && v.ta === st.ta && v.sem === st.sem) { pasangUbahan(x, v.ubah); st.dirty.add(sid); pulih++; } }
+    if (pulih) { toast(`${pulih} santri punya perubahan yang belum terkirim — sedang disimpan ulang.`); setTimeout(() => save(), 300); }
     if (r.kamar.penuh === false) { st.tab = 'kitab'; st.mode = 'input'; }
     history.replaceState(null, '', '#kamar=' + encodeURIComponent(id));
     render(); ($('#main') as HTMLElement)?.focus();
@@ -616,5 +663,7 @@ function appsMenu(btn: HTMLElement) {
 }
 addEventListener('resize', () => fitPreview());
 addEventListener('beforeunload', (e) => { if (st.dirty.size) { save(); e.preventDefault(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && st.dirty.size) { clearTimeout(saveTimer); save(); } });
+setInterval(() => { if (st.dirty.size && !st.saving && navigator.onLine !== false) save(); }, 15000);
 document.head.insertAdjacentHTML('beforeend', `<style>${FONT_CSS}${RAPOR_CSS}</style>`);
 boot();

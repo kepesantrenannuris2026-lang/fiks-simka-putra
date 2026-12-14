@@ -28,6 +28,22 @@ async function rpc(fn: string, ...args: any[]) {
 }
 
 type Ctx = { hk: string; ta: string; sem: number; halaqah: { key: string; label: string }[] };
+/* ---------- Kotak keluar (14 Des 2026) ----------
+   Perubahan yang belum terkirim ikut disimpan di HP (localStorage) agar tidak hilang bila sinyal putus, sesi habis,
+   atau aplikasi tertutup sebelum tersimpan; dikirim ulang otomatis saat rapor dibuka lagi dan dicoba ulang berkala. */
+const OUTBOX = () => { try { return 'mrp-outbox:' + (JSON.parse(localStorage.getItem('mut_user') || '{}').username || ''); } catch { return 'mrp-outbox:'; } };
+const outboxBaca = (): Record<string, { ta: string; sem: number; data: any; t: number }> => { try { return JSON.parse(localStorage.getItem(OUTBOX()) || '{}') || {}; } catch { return {}; } };
+function outboxTulis() {
+  try {
+    const o = outboxBaca(), c = st.ctx;
+    // Entri periode ini dibangun ulang dari antrean; entri periode lain dibiarkan.
+    for (const k of Object.keys(o)) if (c && o[k].ta === c.ta && o[k].sem === c.sem && !st.pending.has(k.split('|')[0])) delete o[k];
+    if (c) st.pending.forEach((data: any, id: string) => (o[`${id}|${c.ta}|${c.sem}`] = { ta: c.ta, sem: c.sem, data, t: Date.now() }));
+    Object.keys(o).length ? localStorage.setItem(OUTBOX(), JSON.stringify(o)) : localStorage.removeItem(OUTBOX());
+  } catch { /* penyimpanan HP penuh/dimatikan: tetap jalan seperti biasa */ }
+}
+const gabung = (a: any, b: any): any => { if (!a || typeof a !== 'object' || Array.isArray(a) || !b || typeof b !== 'object' || Array.isArray(b)) return b; const o = { ...a }; for (const k of Object.keys(b)) o[k] = gabung(a[k], b[k]); return o; };
+
 const st: any = { open: false, ctx: null as Ctx | null, list: [] as any[], current: '', sel: new Set<string>(), logo: '', pending: new Map<string, any>(), saving: 0, timer: 0, loading: false, last: null as Ctx | null };
 /** Sama dengan normalisasi editor rapor Mutabaah. */
 const rapi = (r: any) => ({
@@ -102,6 +118,9 @@ async function load(nama?: string) {
   try {
     const d = await rpc('getRaporHalaqah', st.ctx.hk, st.ctx.ta, st.ctx.sem);
     st.list = (d.santri || []).map(rapi);
+    const o = outboxBaca(); let pulih = 0;
+    for (const [k, v] of Object.entries(o)) { const id = k.split('|')[0]; if (v.ta === st.ctx.ta && v.sem === st.ctx.sem && st.list.some((r: any) => r.santri.id === id)) { st.pending.set(id, gabung(st.pending.get(id) || {}, v.data)); pulih++; } }
+    if (pulih) { toast(`${pulih} rapor punya perubahan yang belum terkirim — sedang disimpan ulang.`); setTimeout(flush, 300); }
     const hit = nama && st.list.find((r: any) => String(r.santri.nama).toUpperCase() === nama.toUpperCase());
     st.current = hit ? hit.santri.id : st.list[0]?.santri.id || '';
     render();
@@ -149,8 +168,8 @@ async function close() {
 
 /* ---------- Ubah & simpan (format sama dengan editor rapor Mutabaah) ---------- */
 function queue(id: string, f: (b: any) => void) {
-  const b = st.pending.get(id) || { pelengkap: {}, aspek: {} }; f(b); st.pending.set(id, b); saveBar();
-  clearTimeout(st.timer); st.timer = setTimeout(flush, 1200) as any;
+  const b = st.pending.get(id) || { pelengkap: {}, aspek: {} }; f(b); st.pending.set(id, b); outboxTulis(); saveBar();
+  clearTimeout(st.timer); st.timer = setTimeout(flush, 800) as any;
 }
 async function flush() {
   if (st.saving || !st.pending.size) return;
@@ -159,9 +178,10 @@ async function flush() {
     try {
       const baru = await rpc('saveRaporSemester', id, st.ctx.ta, st.ctx.sem, data);
       const i = st.list.findIndex((x: any) => x.santri.id === id); if (i >= 0 && baru?.santri) st.list[i] = rapi(baru);
-    } catch (e: any) { toast(e.message, true); st.pending.set(id, data); }
+    } catch (e: any) { toast(`${e.message} — perubahan disimpan di HP dan dikirim ulang otomatis.`, true); st.pending.set(id, gabung(data, st.pending.get(id) || {})); }
     st.saving--; saveBar();
   }
+  outboxTulis();
   if (st.open) { draw(); $$('#mrp .mrp-list li').forEach((li) => { const id = li.querySelector('[data-a=cur]')?.getAttribute('data-id') || ''; const r = byId(id); const s = li.querySelector('small'); if (r && s) s.textContent = `${lengkap(r)}% lengkap${st.pending.has(id) ? ' · belum disimpan' : ''}`; const m = li.querySelector<HTMLElement>('.mrp-meter i'); if (r && m) m.style.width = lengkap(r) + '%'; }); }
 }
 function setAspek(r: any, key: string, p: string, ket?: string) {
@@ -257,7 +277,15 @@ function popover(target: HTMLElement) {
     else if (key === 'tanggal') { r.ttd.tanggal = (pop.querySelector('input') as HTMLInputElement).value; queue(id, (x) => (x.pelengkap.tanggal = r.ttd.tanggal)); }
     done(); draw();
   });
-  setTimeout(() => document.addEventListener('pointerdown', function out(ev) { if (!pop.contains(ev.target as Node)) { pop.remove(); document.removeEventListener('pointerdown', out); } }), 0);
+  // Ketuk di luar jendela: isian yang berubah DISIMPAN (dulu dibuang tanpa peringatan — penyebab nilai hilang, 14 Des 2026).
+  const jejak = () => [...pop.querySelectorAll<HTMLInputElement>('input,textarea,select')].map((x) => (x.type === 'checkbox' ? String(x.checked) : x.value)).join('\u0001') + '|' + [...pop.querySelectorAll('button.on')].map((x) => x.textContent).join(',');
+  const awal = jejak();
+  setTimeout(() => document.addEventListener('pointerdown', function out(ev) {
+    if (!pop.isConnected) { document.removeEventListener('pointerdown', out); return; }
+    if (pop.contains(ev.target as Node)) return;
+    document.removeEventListener('pointerdown', out);
+    if (jejak() !== awal || pred !== null) (pop.querySelector('[data-x=ok]') as HTMLElement | null)?.click(); else done();
+  }), 0);
 }
 
 /* ---------- Cetak & PDF ---------- */
@@ -315,3 +343,6 @@ document.addEventListener('keydown', (e) => {
 });
 addEventListener('resize', () => st.open && draw());
 addEventListener('beforeunload', (e) => { if (st.pending.size) { flush(); e.preventDefault(); } });
+// HP: aplikasi ditinggalkan/dikunci → kirim segera; masih ada yang tertunda → coba ulang tiap 15 detik.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && st.pending.size) { clearTimeout(st.timer); flush(); } });
+setInterval(() => { if (st.pending.size && !st.saving && navigator.onLine !== false) flush(); }, 15000);

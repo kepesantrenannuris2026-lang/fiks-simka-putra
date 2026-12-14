@@ -1670,6 +1670,33 @@
     const S = b && setorRows(b);
     if (S && S.rows.some((r) => r._dirty)) { e.preventDefault(); e.returnValue = ''; }
   });
+  /* ---------- Mutabaah › Hadis Arbain: jangan buang hafalan yang belum disimpan (14 Des 2026) ----------
+     Dialog "Isi hafalan" dulu bisa tertutup tanpa peringatan (ketuk area gelap, X, Esc) dan semua hadis yang sudah ditandai
+     hilang (kasus Ust. Hisom). Sekarang: bila ada "N hadis berubah", menutup dialog = Simpan otomatis; tombol Batal bertanya dulu. */
+  const hadisDlg = () => {
+    if (APP !== 'mutabaah') return null;
+    for (const d of document.querySelectorAll('[role="dialog"]')) {
+      const m = /(\d+)\s+hadis berubah/.exec(d.textContent || '');
+      if (!m || !Number(m[1])) continue;
+      const simpan = [...d.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Simpan' && !b.disabled);
+      if (simpan) return { d, simpan, n: Number(m[1]) };
+    }
+    return null;
+  };
+  const kabar = (t) => {
+    let el = document.getElementById('nsh-kabar');
+    if (!el) { el = document.createElement('div'); el.id = 'nsh-kabar'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translateX(-50%);z-index:2147483000;background:#0d4a28;color:#fff;padding:10px 16px;border-radius:14px;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:88vw;text-align:center'; document.body.append(el); }
+    el.textContent = t; el.hidden = false; clearTimeout(kabar.t); kabar.t = setTimeout(() => (el.hidden = true), 3200);
+  };
+  const simpanHadisOtomatis = (h, ev) => { ev.preventDefault(); ev.stopImmediatePropagation(); h.simpan.click(); kabar(`${h.n} hadis berubah — disimpan otomatis.`); };
+  window.addEventListener('pointerdown', (ev) => { const h = hadisDlg(); if (h && !h.d.contains(ev.target)) simpanHadisOtomatis(h, ev); }, true);
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { const h = hadisDlg(); if (h) simpanHadisOtomatis(h, ev); } }, true);
+  window.addEventListener('click', (ev) => {
+    const h = hadisDlg(), b = ev.target.closest && ev.target.closest('button'); if (!h || !b || !h.d.contains(b)) return;
+    if (b.getAttribute('aria-label') === 'Tutup') simpanHadisOtomatis(h, ev);
+    else if (b.textContent.trim() === 'Batal' && !confirm(`${h.n} hadis sudah ditandai tetapi belum disimpan. Buang perubahan ini?\n\nOK = buang, Batal = simpan.`)) simpanHadisOtomatis(h, ev);
+  }, true);
+
   /* ---------- Mutabaah › Hadis Arbain: nilai per hadis A/B+/B/C (8 Des 2026) ----------
      Setelah nomor hadis diketuk di dialog "Isi hafalan", muncul pilihan nilai untuk hadis itu. Hadis yang sudah tersimpan
      langsung disimpan nilainya; hadis yang baru ditandai ikut terkirim saat "Simpan" (lewat penyadap fetch di nuris-glass).
