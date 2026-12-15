@@ -18,12 +18,11 @@ export async function siapMushaf() {
     .catch((e) => { console.error("mushaf", e); muat = null; });
   await muat; return !!M;
 }
-/** Baris dari gabungan rentang ayat (tanpa ganda). null bila data mushaf belum tersedia. */
-export function barisDariRentang(rentang: [number, number][]): number | null {
-  if (!M || !rentang.length) return M ? 0 : null;
+/** Baris dari ayat yang ditandai (tanpa ganda). null bila data mushaf belum tersedia. */
+function barisDariPilih(pilih: Uint8Array): number | null {
+  if (!M) return null;
   const akhir = (i: number) => M!.mulai[i] + M!.pjg[i] - 1, awal = (i: number) => (!AWAL_SURAT.has(i) ? M!.mulai[i] : i === 0 ? 0 : akhir(i - 1) + 1);
-  const pilih = new Uint8Array(6236), tanda = new Uint8Array(604 * 15);
-  for (const [i0, i1] of rentang) for (let i = Math.max(0, i0); i <= Math.min(6235, i1); i++) pilih[i] = 1;
+  const tanda = new Uint8Array(604 * 15);
   for (let i = 0; i < 6236; i++) if (pilih[i]) for (let l = awal(i); l <= akhir(i); l++) tanda[l] = 1;
   let penuh = 0;
   for (let j = 1; j <= 30; j++) {
@@ -34,9 +33,81 @@ export function barisDariRentang(rentang: [number, number][]): number | null {
   let tot = 0; for (let l = 0; l < tanda.length; l++) tot += tanda[l];
   return tot + penuh * 300;
 }
-/** Baris hafalan dari kumpulan catatan ziyadah (dibaca luwes; satu catatan > 700 ayat dianggap salah ketik). */
+/** Baris dari gabungan rentang ayat (tanpa ganda). null bila data mushaf belum tersedia. */
+export function barisDariRentang(rentang: [number, number][]): number | null {
+  if (!M) return null;
+  const pilih = new Uint8Array(6236);
+  for (const [i0, i1] of rentang) for (let i = Math.max(0, i0); i <= Math.min(6235, i1); i++) pilih[i] = 1;
+  return barisDariPilih(pilih);
+}
+/** Baca satu catatan ziyadah. Bagian tasmi'/ujian juz (bukan hafalan baru) dibuang; "Al Qolam : 42" = "Al Qolam 42".
+ *  Satu rentang > 700 ayat dianggap salah ketik. */
+export function bacaCatatan(teks: string): [number, number][] {
+  const t = String(teks || "")
+    .replace(/\b(tasmi['’]?|tasmik|sima['’]?an|ujian|uji|muraja['’]?ah|muroja['’]?ah|murojaah)\s*(juz|jus)\s*\d+(\s*(-|–|—|s\.?\s*d\.?)\s*\d+)?/gi, " ")
+    .replace(/([a-z])\s*:\s*(\d)/gi, "$1 $2");
+  return bacaZiyadah(t).filter((g) => g[1] - g[0] <= 700);
+}
+/** Baris hafalan dari kumpulan catatan ziyadah (tanpa ganda). */
 export function barisDariTeks(teks: string[]): number | null {
   const r: [number, number][] = [];
-  for (const t of teks) for (const g of bacaZiyadah(t)) if (g[1] - g[0] <= 700) r.push(g);
+  for (const t of teks) r.push(...bacaCatatan(t));
   return barisDariRentang(r);
+}
+
+/* ---- Capaian ziyadah dari posisi hafalan (16 Des 2026) ----
+ * Catatan surat yang ditulis berulang ("Al Balad – Al Insyirah" dua pekan, "Nuh" lalu "Nuh s.d. Al-Jinn 13") dulu
+ * dijumlahkan sehingga capaian berlebih; pekan yang tidak tercatat membuat capaian kurang. Sekarang capaian = halaman
+ * baru yang tercakup (gabungan rentang ayat, tanpa ganda), dengan aturan:
+ *  - catatan satu ayat ("Al-Baqarah 29") = penanda posisi: dihitung dari ayat sesudah catatan sebelumnya; bila juznya
+ *    baru dimulai (selain Juz 30), dihitung dari awal juz;
+ *  - celah kecil di dalam satu juz (≤ 150 ayat, mis. pekan yang tidak tercatat) dan awal juz yang terlewat ≤ 40 ayat
+ *    dianggap sudah dihafal;
+ *  - catatan tanpa surat/ayat (hanya angka halaman) tetap memakai jumlah halaman yang diisi. */
+export type Catat = { ym: string; pekan: number; baris: number; teks: string };
+const JUZ_IDX = AWAL_JUZ.map(([s, a]) => idx(s, a));
+const juzDari = (i: number) => { let j = 1; while (j < 30 && JUZ_IDX[j] <= i) j++; return j; };
+const CELAH_MAKS = 150, AWAL_MAKS = 40;
+function isiCelah(pilih: Uint8Array) {
+  for (let j = 1; j <= 30; j++) {
+    const [a, b] = rentangJuz(j); let last = -1;
+    // Awal juz yang terlewat sedikit (≤ 40 ayat, mis. "Al Mulk 27-30" sebagai catatan pertama Juz 29) dianggap sudah.
+    for (let i = a; i <= Math.min(b, a + AWAL_MAKS); i++) if (pilih[i]) { for (let k = a; k < i; k++) pilih[k] = 1; break; }
+    for (let i = a; i <= b; i++) if (pilih[i]) {
+      if (last >= 0 && i - last - 1 > 0 && i - last - 1 <= CELAH_MAKS) for (let k = last + 1; k < i; k++) pilih[k] = 1;
+      last = i;
+    }
+  }
+}
+/** Ziyadah (baris) dalam rentang bulan [dari, sampai] (format "YYYY-MM"; dari kosong = sejak awal, ekslusif bila
+ *  diakhiri "~"). catat harus urut waktu. null bila tidak ada catatan surat/ayat yang terbaca di rentang itu. */
+export function hitungZiyadah(catat: Catat[], dari: string, sampai: string): number | null {
+  if (!M) return null;
+  const c = cakupanZiyadah(catat, dari, sampai);
+  if (!c) return null;
+  return Math.max(0, (barisDariPilih(c.semua) || 0) - (barisDariPilih(c.sebelum) || 0)) + c.lepas;
+}
+export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string) {
+  const sebelum = new Uint8Array(6236), semua = new Uint8Array(6236);
+  let akhir: number | null = null, lepas = 0, terbaca = false;
+  for (const c of catat) {
+    if (sampai && c.ym > sampai) break;
+    const dalam = !dari || c.ym >= dari, segs = c.teks ? bacaCatatan(c.teks) : [];
+    if (!segs.length) { if (dalam) lepas += Math.max(0, Number(c.baris) || 0); continue; }
+    if (dalam) terbaca = true;
+    for (let [x, y] of segs) {
+      if (x === y) {
+        if (akhir != null && akhir < x && x - akhir <= 300) x = akhir + 1;
+        else { const j = juzDari(x), a = JUZ_IDX[j - 1]; if (j !== 30) { let ada = false; for (let i = a; i < x; i++) if (semua[i]) { ada = true; break; } if (!ada) x = a; } }
+      }
+      // Pengaman salah ketik: catatan yang menambah jauh lebih banyak dari jumlah halaman yang diisi (> 3× + 3 hlm)
+      // tidak dipakai sebagai rentang; jumlah halaman yang diisi yang dihitung.
+      if (c.baris > 0 && M) { let baru = 0; for (let i = x; i <= y; i++) if (!semua[i]) baru += M.pjg[i]; if (baru > 3 * c.baris + 45) { if (dalam) lepas += c.baris; continue; } }
+      for (let i = x; i <= y; i++) { semua[i] = 1; if (!dalam) sebelum[i] = 1; }
+      akhir = y;
+    }
+  }
+  if (!terbaca) return null;
+  isiCelah(sebelum); isiCelah(semua);
+  return { sebelum, semua, lepas };
 }

@@ -410,6 +410,18 @@ async function hafalanAwalMap(ids: string[]) {
   });
   return m;
 }
+/** Catatan ziyadah per santri (urut waktu) untuk hitung capaian dari posisi hafalan; disimpan sebentar (20 dtk). */
+let catCache: { t: number; k: string; v: Record<string, MS.Catat[]> } | null = null;
+async function catatanZiyadah(ids: string[]): Promise<Record<string, MS.Catat[]>> {
+  const k = [...ids].sort().join(",");
+  if (catCache && catCache.k === k && Date.now() - catCache.t < 20000) return catCache.v;
+  const v: Record<string, MS.Catat[]> = {};
+  if (ids.length) (await q(`SELECT santri_id, ym, pekan, ziyadah_baris, ziyadah_surat FROM setoran
+      WHERE santri_id = ANY($1) AND (ziyadah_baris > 0 OR coalesce(ziyadah_surat, '') <> '') ORDER BY santri_id, ym, pekan`, [ids]))
+    .forEach((r: any) => (v[r.santri_id] ||= []).push({ ym: r.ym, pekan: Number(r.pekan) || 0, baris: Number(r.ziyadah_baris) || 0, teks: r.ziyadah_surat || "" }));
+  catCache = { t: Date.now(), k, v };
+  return v;
+}
 async function totalHafalanMap(list: any[]) {
   const ids = list.map((s) => String(s.id));
   const awal = await hafalanAwalMap(ids);
@@ -423,6 +435,16 @@ async function totalHafalanMap(list: any[]) {
       SELECT santri_id, sum(ziyadah_baris) AS z FROM r WHERE loc = '' GROUP BY santri_id
       UNION ALL SELECT santri_id, max(ziyadah_baris) FROM r WHERE loc <> '' GROUP BY santri_id, loc) t GROUP BY santri_id`, [ids]))
     .forEach((r: any) => (zy[r.santri_id] = Number(r.baris) || 0));
+  // 16 Des 2026: ziyadah dari posisi hafalan (catatan surat tanpa ganda), hanya setoran yang berisi jumlah halaman.
+  if (ids.length && await MS.siapMushaf()) {
+    const cat = await catatanZiyadah(ids);
+    for (const id of ids) {
+      const h = awal[id] || {}, c = (cat[id] || []).filter((x) => x.baris > 0);
+      const ver = h.baris_terverifikasi != null && h.terverifikasi_sampai_ym ? h.terverifikasi_sampai_ym + "~" : "";
+      const v = c.length ? MS.hitungZiyadah(c, ver, "") : null;
+      if (v != null) zy[id] = v;
+    }
+  }
   const out: Record<string, any> = {};
   list.forEach((s) => {
     const h = awal[s.id] || {}, a = h.baris_awal || 0, z = zy[s.id] || 0;
@@ -760,6 +782,11 @@ export async function getDashboard(u: User, filter: any, hk?: string) {
     target.ziyadah_tercapai += zt; target.murajaah_tercapai += mt; target.keduanya_tercapai += kt;
     p.tz += zt; p.tm += mt; p.tk += kt;
   });
+  // 16 Des 2026: capaian ziyadah per santri pada periode = halaman baru dari posisi hafalan (catatan surat tanpa ganda).
+  if (await MS.siapMushaf()) {
+    const ids = Object.keys(per), cat = await catatanZiyadah(ids);
+    for (const id of ids) { const v = cat[id] ? MS.hitungZiyadah(cat[id], dari, sampai) : null; if (v != null) per[id].ziyadah = v; }
+  }
   target.belum_tercapai = Math.max(0, target.dinilai - target.keduanya_tercapai);
   target.belum_diisi = Math.max(0, target.dinilai - target.terisi);
   target.persen = target.dinilai ? Math.round((target.keduanya_tercapai / target.dinilai) * 100) : 0;
@@ -1000,13 +1027,10 @@ async function semesterProgress(list: any[], sem: { dari: string; sampai: string
       (coalesce(sum(r.ziyadah_baris) FILTER (WHERE r.loc = '' AND r.ziyadah_baris > 0), 0) + coalesce(max(ss.z), 0))::int AS ziyadah
     FROM r LEFT JOIN segsum ss ON ss.santri_id = r.santri_id GROUP BY r.santri_id`, [sem.dari, sem.sampai, ids]))
     .forEach((x: any) => { const o = out[x.santri_id]; if (o) { o.setoran = x.setoran; o.hadir = x.hadir; o.pertemuan = x.pertemuan; o.ziyadah = x.ziyadah; } });
-  // 15 Des 2026: catatan lama sering hanya nama surat/ayat (jumlah halaman 0) atau surat yang sama ditulis berulang →
-  // hitung juga dari gabungan rentang ayat semester (Mushaf Madinah); pakai yang lebih besar.
+  // 15–16 Des 2026: capaian dari posisi hafalan (catatan surat tanpa ganda, celah kecil diisi, penanda ayat).
   if (await MS.siapMushaf()) {
-    const teks: Record<string, string[]> = {};
-    (await q("SELECT santri_id, ziyadah_surat FROM setoran WHERE ym >= $1 AND ym <= $2 AND santri_id = ANY($3) AND coalesce(ziyadah_surat,'') <> ''", [sem.dari, sem.sampai, ids]))
-      .forEach((r: any) => (teks[r.santri_id] ||= []).push(r.ziyadah_surat));
-    for (const id of Object.keys(teks)) { const b = MS.barisDariTeks(teks[id]); if (b != null && out[id] && b > out[id].ziyadah) out[id].ziyadah = b; }
+    const cat = await catatanZiyadah(ids);
+    for (const id of ids) { const v = cat[id] ? MS.hitungZiyadah(cat[id], sem.dari, sem.sampai) : null; if (v != null && out[id]) out[id].ziyadah = v; }
   }
   return out;
 }
