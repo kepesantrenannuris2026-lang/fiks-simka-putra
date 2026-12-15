@@ -13,7 +13,7 @@ const AWAL_SURAT = new Set(KUM.slice(0, 114));
 let M: { mulai: number[]; pjg: number[] } | null = null, muat: Promise<any> | null = null;
 export async function siapMushaf() {
   if (M) return true;
-  muat ??= q(`SELECT ((hal-1)*15+baris_awal-1) AS m, (baris_akhir-baris_awal+1) AS p FROM portal.mushaf_ayat ORDER BY surat, ayat`)
+  muat ??= q("SELECT m, p FROM public.mushaf_baris()")
     .then((r: any[]) => { if (r.length === 6236) M = { mulai: r.map((x) => Number(x.m)), pjg: r.map((x) => Number(x.p)) }; })
     .catch((e) => { console.error("mushaf", e); muat = null; });
   await muat; return !!M;
