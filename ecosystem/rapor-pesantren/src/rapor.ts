@@ -140,6 +140,11 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
     }
     const items = itemsFor(b.key, s, kur);
     if (!items.length && b.key === 'pidato') continue; // tidak ada penilaian pidato untuk santri ini
+    // Satu nilai pidato: langsung di baris bagian seperti Hadis (15 Des 2026). Dua penilaian (MA Putri) tetap per butir.
+    if (b.key === 'pidato' && items.length === 1) {
+      rows += `<tr class="rp-bag"><td class="rp-no">${b.kode}</td><td>${esc(b.judul)}</td><td class="rp-ar" dir="rtl" lang="ar">${b.ar}</td>${cell(b.key, items[0].k)}</tr>`;
+      continue;
+    }
     rows += `<tr class="rp-bag"><td class="rp-no">${b.kode}</td><td>${esc(b.judul)}</td><td class="rp-ar" dir="rtl" lang="ar">${b.ar}</td><td></td><td></td></tr>`;
     items.forEach((it, i) => {
       rows += `<tr><td></td><td class="rp-item">${i + 1}. ${esc(it.id)}</td><td class="rp-ar" dir="rtl" lang="ar">${esc(it.ar)}</td>${cell(b.key, it.k)}</tr>`;
@@ -200,7 +205,7 @@ export const RAPOR_CSS = `
 .rp-nilai{width:62px;text-align:center;font-weight:400}
 .rp-nilai .rp-angka{font-family:"NurisAmiri","Amiri","Noto Naskh Arabic","Geeza Pro",serif;font-size:1.25em;line-height:1;font-weight:400}
 .rp-ket{width:118px;font-size:.88em;color:#000;font-weight:500;text-align:center}
-.rp-ket.rp-ket-ar{text-align:right;direction:rtl}
+.rp-ket.rp-ket-ar{text-align:center;direction:rtl}
 .rp-tab .rp-ar,.rp-ket .rp-ar{line-height:1.35}
 .rp-catatan{margin-top:.7em;border:1px solid #8fae9a;border-radius:6px;padding:.45em .7em;min-height:3.6em;font-size:.95em}
 .rp-catatan p{margin:2px 0 0;white-space:pre-wrap}
