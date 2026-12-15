@@ -11,7 +11,11 @@ export const jenjangOf = (unit: any) => String(unit || "").trim().split(/\s+/)[0
 export const genderOf = (unit: any) => (/akhwat/i.test(String(unit)) ? "Putri" : /ikhwan/i.test(String(unit)) ? "Putra" : "");
 export const unitLabel = (unit: any) => `${jenjangOf(unit)} ${genderOf(unit)}`.trim();
 export const UNIT_ORDER = ["SMP Ikhwan", "SMP Akhwat", "SMA Ikhwan", "SMA Akhwat", "MA Ikhwan", "MA Akhwat"];
-export const isTahfidz = (s: any) => String(s?.program || "").trim().toUpperCase() === "PK" || /tahfi[dz]/i.test(`${s?.program || ""} ${s?.halaqah || ""}`);
+const tandaTahfidz = (s: any) => String(s?.program || "").trim().toUpperCase() === "PK" || /tahfi[dz]/i.test(`${s?.program || ""} ${s?.halaqah || ""}`);
+/** Kelas tahfidz hanya di SMP (15 Des 2026): "PK" pada SMA/MA = program lain (mis. keagamaan), tetap reguler. */
+export const isTahfidz = (s: any) => tandaTahfidz(s) && jenjangOf(s?.unit) === "SMP";
+/** Target 2 juz per semester HANYA untuk kelas 7 tahfidz (arahan pengelola 15 Des 2026); selain itu 1 juz. */
+export const target2Juz = (s: any) => isTahfidz(s) && Number(s?.tingkat) === 7;
 export const TARGET_LULUSAN = { reguler: 5, tahfidz: 10 };
 /** Jumlah pertemuan halaqah dalam sepekan (isian hadir otomatis): kelas tahfidz SMP 18 kali, selain itu (reguler) 10 kali. */
 export const PERTEMUAN_REGULER = 10, PERTEMUAN_TAHFIDZ_SMP = 18;
@@ -61,8 +65,8 @@ export type TargetSem =
 export function targetSemester(s: any, semKe: number): TargetSem {
   if (!semKe) return { jenis: "none", label: "Tingkat tidak dikenali" };
   if (semKe === 6) return { jenis: "sertifikasi", label: "Fokus sertifikasi hafalan (kelas akhir)" };
-  const tahfidz = isTahfidz(s), juz = tahfidz ? 2 : 1, hal = juz * 20;
-  return { jenis: "hafalan", label: `${juz} juz (${hal} halaman)${tahfidz ? " · program khusus" : ""}`, baris: hal * 15, juz };
+  const dua = target2Juz(s), juz = dua ? 2 : 1, hal = juz * 20;
+  return { jenis: "hafalan", label: `${juz} juz (${hal} halaman)${dua ? " · kelas 7 tahfidz" : ""}`, baris: hal * 15, juz };
 }
 
 /* ---------- status capaian ---------- */
@@ -354,10 +358,10 @@ export function templatOtomatis(tingkat: any, juz: number) {
   return t === 7 || t === 10 ? "7-10" : t === 8 || t === 11 ? "8-11" : t === 9 || t === 12 ? "9-12" : "8-11";
 }
 export const romawi = (t: any) => (({ 7: "VII", 8: "VIII", 9: "IX", 10: "X", 11: "XI", 12: "XII" } as any)[Number(t)] || String(t || ""));
-/** Target rapor (arahan pengelola 2026/2027): reguler 1 juz/semester, 2 juz/tahun; PK/Tahfidz 2 juz/semester, 4 juz/tahun.
+/** Target rapor (arahan pengelola 2026/2027, dipertegas 15 Des 2026): 1 juz/semester, 2 juz/tahun; HANYA kelas 7 tahfidz (SMP) 2 juz/semester, 4 juz/tahun.
  *  Semester 1 kelas 7/10: lulus Iqro/Tahsin + tuntas Juz 30 (reguler) atau 2 juz (PK). Semester ke-6: fokus sertifikasi. */
 export function targetRapor(s: any, semKe: number) {
-  const pk = isTahfidz(s), sem = pk ? 2 : 1, tahun = pk ? 4 : 2;
+  const pk = target2Juz(s), sem = pk ? 2 : 1, tahun = pk ? 4 : 2;
   if (semKe === 6) return { semester: 0, tahunan: tahun, iqro: false, label: "Fokus sertifikasi hafalan" };
   return { semester: sem, tahunan: tahun, iqro: semKe === 1, label: semKe === 1 ? `Lulus Iqro/Tahsin dan ${pk ? "2 juz" : "tuntas Juz 30"}` : `${sem} juz` };
 }

@@ -125,7 +125,12 @@ function inputView() {
   const b = BAGIAN.find((x) => x.key === st.tab);
   const cols = st.tab === 'catatan' ? [] : columns(st.tab);
   const huruf = b?.jenis === 'huruf';
-  const ro = st.kamar?.penuh === false && st.tab !== 'kitab' && st.tab !== 'pidato'; // kamar lain di unit: selain Kajian Kitab & Pidato hanya dilihat
+  // 15 Des 2026: hak isi dihitung PER SANTRI. Kamar dengan beberapa wali kamar: tiap wali tetap dapat mengisi semua
+  // kelompok nilai untuk santri binaannya; santri lain hanya Kajian Kitab & Pidato (selain itu hanya dilihat).
+  const bebas = st.tab === 'kitab' || st.tab === 'pidato';
+  const roS = (s: Student) => (s as any).penuh === false && !bebas;
+  const adaBinaan = st.students.some((s: any) => s.penuh !== false);
+  const ro = !adaBinaan && !bebas; // tidak ada satu pun santri yang boleh diisi pada kelompok ini
   const helper = ro ? '' : st.tab === 'ibadah' ? `<button class="rp-btn soft" data-act="auto">${icon(I.spark)}Isi kosong dari Mutabaah Yaumiyyah</button>`
     : st.tab === 'praktik' ? `<button class="rp-btn soft" data-act="auto">${icon(I.spark)}Isi kosong dari Ujian Praktik Ibadah</button>`
     : st.tab === 'hadis' ? `<button class="rp-btn soft" data-act="auto">${icon(I.spark)}Isi dari setoran Hadis Arbain</button>` : '';
@@ -134,22 +139,24 @@ function inputView() {
   const rows = st.students.map((s: Student, r: number) => {
     const auto = st.auto[s.id] || {};
     const cells = st.tab === 'catatan'
-      ? `<td><textarea data-cell="catatan" data-s="${esc(s.id)}" rows="2" maxlength="800" placeholder="${esc(catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem) || 'Perkembangan, kekuatan, dan saran untuk santri…')}"${ro ? ' readonly' : ''}>${esc(s.data?.catatan || '')}</textarea></td>`
+      ? `<td><textarea data-cell="catatan" data-s="${esc(s.id)}" rows="2" maxlength="800" placeholder="${esc(catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem) || 'Perkembangan, kekuatan, dan saran untuk santri…')}"${roS(s) ? ' readonly title="Diisi oleh wali kamar santri ini"' : ''}>${esc(s.data?.catatan || '')}</textarea></td>`
       : cols.map((c, ci) => {
         const ok = st.tab === 'hadis' || itemsFor(st.tab, s, kurikulum()).some((x) => x.k === c.k);
         if (!ok) return '<td class="na" title="Tidak diujikan untuk kelas ini">—</td>';
-        if (st.tab === 'akhlak') return `<td class="rp-akcell">${akhlakCell(s, c.k, ro)}</td>`;
+        if (st.tab === 'akhlak') return `<td class="rp-akcell">${akhlakCell(s, c.k, roS(s))}</td>`;
         const isi = s.data?.[st.tab]?.[c.k];
         const saran = nilaiButir(st.tab, c.k, {}, auto).v;
         const hint = saran != null && (isi == null || isi === '') ? `<em title="Saran otomatis">${esc(saran)}</em>` : '';
         const extra = st.tab === 'ibadah' && auto.yaumiyyah?.skor?.[c.k] != null ? ` title="Yaumiyyah: ${auto.yaumiyyah.skor[c.k]}%"` : '';
         const hj = st.tab === 'hadis' ? `<small class="rp-hj">${jumlahHadis(s.data, auto)}/${targetHadis(s.tingkat, st.sem, st.settings)} hadis</small>` : '';
-        return `<td${extra}><input class="${huruf ? 'huruf' : 'angka'}" data-cell="${st.tab}.${c.k}" data-s="${esc(s.id)}" data-r="${r}" data-c="${ci}" value="${esc(isi ?? '')}" ${huruf ? 'maxlength="2" inputmode="text" autocapitalize="characters"' : 'inputmode="decimal"'} aria-label="${esc(c.id)} ${esc(s.nama)}" autocomplete="off"${ro ? ' readonly' : ''}>${hint}${hj}</td>`;
+        return `<td${extra}><input class="${huruf ? 'huruf' : 'angka'}" data-cell="${st.tab}.${c.k}" data-s="${esc(s.id)}" data-r="${r}" data-c="${ci}" value="${esc(isi ?? '')}" ${huruf ? 'maxlength="2" inputmode="text" autocapitalize="characters"' : 'inputmode="decimal"'} aria-label="${esc(c.id)} ${esc(s.nama)}" autocomplete="off"${roS(s) ? ' readonly title="Diisi oleh wali kamar santri ini"' : ''}>${hint}${hj}</td>`;
       }).join('');
     const kl = kelengkapan(s, s.data, auto, kurikulum());
     return `<tr><th scope="row"><span class="rp-nm">${esc(s.nama)}</span><small class="rp-rowmeta" data-s="${esc(s.id)}">${rowMeta(s)}</small></th>${cells}</tr>`;
   }).join('');
-  const lain = st.kamar?.penuh === false ? `<div class="rp-lain">${icon(I.book)}<span><b>Kamar ${esc(st.kamar.nama)} bukan kamar ampuan Anda.</b> Anda dapat mengisi <b>Kajian Kitab</b> (nilai ujian semester kitab) dan <b>Pidato</b> untuk kamar ini; kelompok nilai lain hanya dapat dilihat dan diisi oleh wali kamarnya (${esc(st.kamar.wali_nama || '–')}).</span></div>` : '';
+  const nBinaan = st.students.filter((s: any) => s.penuh !== false).length;
+  const lain = st.kamar?.penuh === false && nBinaan ? `<div class="rp-lain">${icon(I.book)}<span><b>Kamar ${esc(st.kamar.nama)} dibina beberapa wali kamar.</b> Anda dapat mengisi semua kelompok nilai untuk <b>${nBinaan} santri binaan Anda</b>; santri lain di kamar ini hanya dapat diisi <b>Kajian Kitab</b> dan <b>Pidato</b> (kelompok lain diisi wali kamarnya masing-masing).</span></div>`
+    : st.kamar?.penuh === false ? `<div class="rp-lain">${icon(I.book)}<span><b>Kamar ${esc(st.kamar.nama)} bukan kamar ampuan Anda.</b> Anda dapat mengisi <b>Kajian Kitab</b> (nilai ujian semester kitab) dan <b>Pidato</b> untuk kamar ini; kelompok nilai lain hanya dapat dilihat dan diisi oleh wali kamarnya (${esc(st.kamar.wali_nama || '–')}).</span></div>` : '';
   return `${lain}<div class="rp-tabs" role="tablist" aria-label="Kelompok nilai" data-nuris-glass>${tabs.map(([k, t]) => `<button role="tab" aria-selected="${st.tab === k}" data-act="tab" data-v="${k}">${t}</button>`).join('')}</div>
   <div class="rp-gridbar"><p>${b ? `${esc(b.judul)} <span lang="ar" dir="rtl">${b.ar}</span> · skala ${b.skala}${st.tab === 'akhlak' ? ' — ketuk kotak nilai untuk membuka indikator; predikat dihitung dari skor keempat indikator' : huruf ? ' — ketik A, B+, B, atau C' : b.jenis === 'hadis' ? ' — jumlah hadis yang sudah disetorkan hafal' : st.tab === 'praktik' ? ' — tiap subujian dinilai terpisah (A 90–100, B+ 80–89, B 70–79, C &lt;70)' : ''}` : 'Catatan singkat wali kamar untuk setiap santri.'}</p>
   <div>${helper}${fill}<button class="rp-btn ghost" data-act="csv">${icon(I.down)}Leger CSV</button></div></div>
@@ -374,6 +381,7 @@ function saveBar() {
 function applyAuto() {
   let n = 0;
   for (const s of st.students) {
+    if (!bolehUbah(s, st.tab + '.')) continue; // santri binaan wali kamar lain
     const auto = st.auto[s.id] || {};
     const cols = st.tab === 'hadis' ? [{ k: 'nilai' }] : itemsFor(st.tab, s, kurikulum());
     for (const c of cols) {
@@ -388,6 +396,7 @@ function applyAuto() {
 function fillEmpty(v: string) {
   let n = 0;
   for (const s of st.students) {
+    if (!bolehUbah(s, st.tab + '.')) continue; // santri binaan wali kamar lain
     const cols = st.tab === 'hadis' ? [{ k: 'nilai' }] : itemsFor(st.tab, s, kurikulum());
     for (const c of cols) { const isi = s.data?.[st.tab]?.[c.k]; if (isi == null || isi === '') { if (setValue(s, `${st.tab}.${c.k}`, v)) n++; } }
   }
@@ -510,7 +519,7 @@ async function openKamar(id: string) {
     const o = outboxBaca(); let pulih = 0;
     for (const [k, v] of Object.entries(o) as [string, any][]) { const sid = k.split('|')[0], x = studentById(sid); if (x && v.ta === st.ta && v.sem === st.sem) { pasangUbahan(x, v.ubah); st.dirty.add(sid); pulih++; } }
     if (pulih) { toast(`${pulih} santri punya perubahan yang belum terkirim — sedang disimpan ulang.`); setTimeout(() => save(), 300); }
-    if (r.kamar.penuh === false) { st.tab = 'kitab'; st.mode = 'input'; }
+    if (r.kamar.penuh === false && !r.students.some((x: any) => x.penuh !== false)) { st.tab = 'kitab'; st.mode = 'input'; }
     history.replaceState(null, '', '#kamar=' + encodeURIComponent(id));
     render(); ($('#main') as HTMLElement)?.focus();
   } catch (e: any) { toast(e.message, 'err'); st.view = 'home'; render(); }

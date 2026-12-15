@@ -217,10 +217,10 @@ export const uid = () => (globalThis.crypto as any).randomUUID();
 
 /* ===== Cakupan filter pimpinan: halaqah_key biasa, atau "scope:<jenjang|unit>|<tingkat>" ===== */
 export const jenjangOf = (unit: any) => String(unit || "").trim().split(/\s+/)[0].toUpperCase();
-/** Kelas tahfidz = program "PK" atau kata tahfidz/tahfiz di program/halaqah (sama dengan target.isTahfidz). */
-export const tahfidzRow = (x: any) => String(x?.program || "").trim().toUpperCase() === "PK" || /tahfi[dz]/i.test(`${x?.program || ""} ${x?.halaqah || ""}`);
+/** Kelas tahfidz = program "PK" atau kata tahfidz/tahfiz di program/halaqah, hanya unit SMP (sama dengan target.isTahfidz). */
+export const tahfidzRow = (x: any) => (String(x?.program || "").trim().toUpperCase() === "PK" || /tahfi[dz]/i.test(`${x?.program || ""} ${x?.halaqah || ""}`)) && jenjangOf(x?.unit) === "SMP";
 /** Syarat SQL tahfidz untuk tabel ber-kolom program & halaqah (prefix alias, mis. "s."). */
-export const sqlTahfidz = (al = "") => `(upper(trim(coalesce(${al}program, ''))) = 'PK' OR (coalesce(${al}program, '') || ' ' || coalesce(${al}halaqah, '')) ~* 'tahfi[dz]')`;
+export const sqlTahfidz = (al = "") => `((upper(trim(coalesce(${al}program, ''))) = 'PK' OR (coalesce(${al}program, '') || ' ' || coalesce(${al}halaqah, '')) ~* 'tahfi[dz]') AND upper(split_part(trim(coalesce(${al}unit, '')), ' ', 1)) = 'SMP')`;
 /** Syarat SQL untuk tabel setoran (tanpa kolom program): santri_id milik santri tahfidz / reguler (program saat ini). */
 export const sqlSetoranProgram = (program: string, al = "") =>
   `${program === "pk" ? "" : "NOT "}(${al}santri_id IN (SELECT id FROM santri WHERE ${sqlTahfidz()}))`;
