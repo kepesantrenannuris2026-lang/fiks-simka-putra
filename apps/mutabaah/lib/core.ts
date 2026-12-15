@@ -2,6 +2,7 @@ import { waFor, setDirektoriWa, direktoriWaTerisi } from "./waDirectory";
 import { ARBAIN_TOTAL } from "./arbain";
 import * as T from "./target";
 import * as JZ from "./juzZiyadah";
+import * as RW from "./riwayat";
 import { q, tx } from "./db";
 import * as U from "./util";
 import { usernameFromName } from "./sync";
@@ -2153,6 +2154,12 @@ async function susunRapor(list: any[], periode: any) {
   if (periode.sampai < kini) (await q("SELECT santri_id, sum(ziyadah_baris)::int z FROM setoran WHERE ym > $1 AND santri_id = ANY($2) GROUP BY santri_id", [periode.sampai, ids])).forEach((r: any) => (zSesudah[r.santri_id] = r.z || 0));
   (await q("SELECT santri_id, ziyadah_surat, nilai_ziyadah FROM setoran WHERE ym >= $1 AND ym <= $2 AND santri_id = ANY($3) AND ziyadah_surat <> '' AND nilai_ziyadah IS NOT NULL", [periode.dari, periode.sampai, ids]))
     .forEach((r: any) => { const m = (surat[r.santri_id] = surat[r.santri_id] || {}); T.suratDariTeks(r.ziyadah_surat).forEach((id) => (m[id] = m[id] || []).push(Number(r.nilai_ziyadah))); });
+  // Riwayat hafalan baku (15 Des 2026): semua catatan ziyadah semester (dibaca luwes) dan ujian kenaikan juz semester ini.
+  const ziyTeks: Record<string, string[]> = {}, ujJuz: Record<string, Record<number, number>> = {};
+  (await q("SELECT santri_id, ziyadah_surat FROM setoran WHERE ym >= $1 AND ym <= $2 AND santri_id = ANY($3) AND coalesce(ziyadah_surat,'') <> '' ORDER BY ym, pekan", [periode.dari, periode.sampai, ids]))
+    .forEach((r: any) => (ziyTeks[r.santri_id] ||= []).push(r.ziyadah_surat));
+  (await q("SELECT DISTINCT ON (santri_id, juz) santri_id, juz, nilai FROM ujian_juz WHERE santri_id = ANY($1) AND tanggal >= $2::date AND tanggal <= $3::date AND nilai IS NOT NULL ORDER BY santri_id, juz, tanggal DESC, dibuat_pada DESC", [ids, periode.dari + "-01", akhir]))
+    .forEach((r: any) => ((ujJuz[r.santri_id] ||= {})[Number(r.juz)] = Math.round(Number(r.nilai))));
   (await q("SELECT DISTINCT ON (santri_id, juz, bagian) santri_id, juz, bagian, nilai FROM sertifikasi WHERE santri_id = ANY($1) AND tanggal_ujian <= $2 AND nilai IS NOT NULL ORDER BY santri_id, juz, bagian, tanggal_ujian DESC", [ids, akhir]))
     .forEach((r: any) => { const m = (sert[r.santri_id] = sert[r.santri_id] || {}); (m[r.juz] = m[r.juz] || {})[r.bagian] = Number(r.nilai); });
   const hariIni = U.todayWib();
@@ -2257,22 +2264,23 @@ async function susunRapor(list: any[], periode: any) {
     };
     const rekap = { ...rekapAuto, ...Object.fromEntries(Object.entries(d.rekap || {}).filter(([, v]) => v !== "" && v != null)) };
 
-    // Riwayat hafalan: ringkas per juz yang punya data (maks. 4 baris di cetakan).
+    // Riwayat hafalan (format baku 15 Des 2026; maks. 4 baris di cetakan):
+    //  Juz tuntas · Ziyadah semester (rentang ayat baku dari semua catatan, termasuk tulisan bebas lama) · Ujian juz · Sertifikasi.
     const riwayat: { judul: string; isi: string }[] = [];
     const juzSel: number[] = h?.juz_selesai || [], juzUji: number[] = h?.juz_diuji || [];
-    if (juzSel.length) riwayat.push({ judul: "Juz tuntas", isi: `${juzSel.length} juz: ${T.urutkanJuz(juzSel).join(", ")}${juzUji.length ? ` · sudah diuji: ${T.urutkanJuz(juzUji).join(", ")}` : ""}` });
-    T.JUZ_SURAT_RAPOR.forEach((j) => {
-      const daftar = T.SURAT_RAPOR.filter((x) => x.juz === j), nilai = daftar.filter((x) => suratAll[x.id]?.n !== undefined && suratAll[x.id]?.n !== "");
-      if (!nilai.length) return;
-      const rata = Math.round(nilai.reduce((a, x) => a + Number(suratAll[x.id].n), 0) / nilai.length);
-      const rentang = nilai.length === 1 ? nilai[0].nama : `${nilai[0].nama} s.d. ${nilai[nilai.length - 1].nama}`;
-      riwayat.push({ judul: `Juz ${j}`, isi: `${nilai.length}/${daftar.length} surat dinilai (${rentang}); rerata ${rata}` });
-    });
+    if (juzSel.length) {
+      const semuaDiuji = juzSel.every((j) => juzUji.includes(j));
+      riwayat.push({ judul: "Juz tuntas", isi: `${juzSel.length} juz (Juz ${RW.ringkasJuz(juzSel)})${juzUji.length ? (semuaDiuji ? " · semua sudah diuji" : ` · sudah diuji: Juz ${RW.ringkasJuz(juzUji)}`) : ""}` });
+    }
+    const zr = RW.ringkasZiyadah(ziyTeks[s.id] || []);
+    if (zr.jumlah) riwayat.push({ judul: "Ziyadah", isi: `${zr.teks}${p.ziyadah ? ` (${angkaId(p.ziyadah / 15)} hlm)` : ""}` });
+    const ujs = ujJuz[s.id] || {}, ujList = T.urutkanJuz(Object.keys(ujs).map(Number));
+    if (ujList.length) riwayat.push({ judul: "Ujian juz", isi: ujList.slice(0, 8).map((j) => `Juz ${j} (${ujs[j]})`).join(", ") + (ujList.length > 8 ? `, dan ${ujList.length - 8} juz lain` : "") });
     const juzSert = T.urutkanJuz(Object.keys(perempat).map(Number));
     if (juzSert.length) {
       const bagian = juzSert.reduce((a, j) => a + Object.keys(perempat[j]).length, 0);
       const semua = juzSert.flatMap((j) => Object.values(perempat[j]).map((x: any) => Number(x.n)).filter((x) => isFinite(x)));
-      riwayat.push({ judul: "Sertifikasi", isi: `${bagian} bagian (¼ juz) pada juz ${juzSert.join(", ")}${semua.length ? `; rerata ${Math.round(semua.reduce((a, b) => a + b, 0) / semua.length)}` : ""}` });
+      riwayat.push({ judul: "Sertifikasi", isi: `${bagian} × ¼ juz (Juz ${RW.ringkasJuz(juzSert)})${semua.length ? ` · rerata ${Math.round(semua.reduce((a, b) => a + b, 0) / semua.length)}` : ""}` });
     }
 
     // Santri yang ujian tahfidz (hafalan) tidak lagi ujian Iqro'/Tahsin (11 Des 2026): bila belum ada isian/ujian tahsin,
