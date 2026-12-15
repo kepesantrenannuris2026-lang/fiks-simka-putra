@@ -49,8 +49,8 @@ export const RUBRIK: Record<string, Rubrik> = {
     { label: 'Melaksanakan rukun dengan sempurna', max: 20 },
     { label: 'Khusyuk dan menjaga sikap', max: 20 },
   ] },
-  lisan: { key: 'lisan', nama: 'Ujian Lisan', ar: 'الاختبار الشفهي', jenis: 'lisan', aspek: lisan, catatan: 'Tiga pertanyaan sesuai materi yang dipraktikkan.' },
-  lisan_fp: { key: 'lisan_fp', nama: 'Lisan Fikih Perempuan', ar: 'الاختبار الشفهي في فقه النساء', jenis: 'lisan', aspek: lisan, catatan: 'Tiga pertanyaan seputar fikih perempuan.' },
+  lisan: { key: 'lisan', nama: 'Ujian Lisan', ar: 'الامتحان الشفهي', jenis: 'lisan', aspek: lisan, catatan: 'Tiga pertanyaan sesuai materi yang dipraktikkan.' },
+  lisan_fp: { key: 'lisan_fp', nama: 'Lisan Fikih Perempuan', ar: 'الامتحان الشفهي في فقه النساء', jenis: 'lisan', aspek: lisan, catatan: 'Tiga pertanyaan seputar fikih perempuan.' },
   matsurat: { key: 'matsurat', nama: 'Al-Matsurat', ar: 'المأثورات', jenis: 'lisan', catatan: 'Pengganti ujian lisan. Penguji membacakan potongan bacaan; santri melanjutkan (tiga potongan acak).', aspek: [
     { label: 'Melanjutkan bacaan pada pertanyaan acak pertama', max: 30 },
     { label: 'Melanjutkan bacaan pada pertanyaan acak kedua', max: 30 },

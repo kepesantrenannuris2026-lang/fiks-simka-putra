@@ -1,6 +1,6 @@
 import { BAGIAN, KITAB, KITAB_KELAS, AKHLAK, INDIKATOR_AKHLAK, itemsFor, Santri, Item } from './kurikulum';
 import { HURUF, normHuruf, hurufAkhlakJumlah, RUBRIK_AKHLAK } from '../../shared/skala';
-import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, catatanOtomatis, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis } from './rapor';
+import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, catatanOtomatis, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis, JUDUL_AR } from './rapor';
 import { unduhPdf } from '../../shared/pdf';
 import { shell as nsShell } from '../../shared/ui';
 
@@ -473,7 +473,7 @@ function aturView() {
   return `<section class="rp-kamarhead"><div><p class="rp-eyebrow">Pimpinan</p><h1>Pengaturan rapor</h1><p>Berlaku untuk semua kamar. Pratinjau rapor langsung mengikuti perubahan.</p></div></section>
   <form class="rp-panel rp-form wide" data-form="umum">
     <h3>Identitas & tanda tangan</h3>
-    <label>Judul rapor<input name="judul" value="${esc(u.judul)}"></label><label>Subjudul<input name="sub" value="${esc(u.sub)}"></label>
+    <label>Judul rapor<input name="judul" value="${esc(u.judul)}"></label><label>Judul Arab<select name="judul_ar">${JUDUL_AR.map((x, i) => `<option value="${esc(x)}" ${(JUDUL_AR.includes(u.judul_ar) ? u.judul_ar : JUDUL_AR[0]) === x ? 'selected' : ''}>${esc(x)}${i ? ' (as-sijill al-akādīmī)' : ' (kasyf at-taqdīrāt)'}</option>`).join('')}</select></label><label>Subjudul<input name="sub" value="${esc(u.sub)}"></label>
     <label>Tempat<input name="tempat" value="${esc(u.tempat)}"></label><label>Tanggal rapor (umum)<input type="date" name="tanggal" value="${esc(u.tanggal)}"></label>
     <label>Tanggal rapor SMP<input type="date" name="tanggal_smp" value="${esc(tanggalRapor({ unit: 'SMP' } as any, u, st.ta, st.sem))}"></label><label>Tanggal rapor SMA/MA<input type="date" name="tanggal_sma" value="${esc(tanggalRapor({ unit: 'SMA' } as any, u, st.ta, st.sem))}"></label>
     <label>Nama Kabid Kepesantrenan<input name="kabid_nama" value="${esc(u.kabid_nama)}"></label><label>Jabatan<input name="kabid_jabatan" value="${esc(u.kabid_jabatan)}"></label>

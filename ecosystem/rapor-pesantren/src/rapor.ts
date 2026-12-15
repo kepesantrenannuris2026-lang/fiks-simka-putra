@@ -47,6 +47,8 @@ export const TAQDIR: Record<string, { ar: string; lat: string; id: string }> = {
   B: { ar: 'جَيِّدٌ', lat: 'Jayyid', id: 'Baik' },
   C: { ar: 'مَقْبُولٌ', lat: 'Maqbul', id: 'Cukup / perlu pembinaan' },
 };
+/** Judul Arab rapor (15 Des 2026) — istilah akademik umum di dunia Arab; dipilih di Pengaturan (umum.judul_ar). */
+export const JUDUL_AR = ['كشف التقديرات', 'السّجلّ الأكاديمي'];
 /** Jumlah hadis dalam bahasa Arab dengan bentuk ma'dud yang sesuai: ١ حديث, ٢ حديثان, 3–10 أحاديث, 11–99 حديثًا, 100+ حديث. */
 export function hadisAr(n: number | string) {
   const x = Math.round(Number(n)); const a = angkaArab(x); const r = x % 100;
@@ -127,7 +129,7 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   const cell = (b: string, k: string) => {
     const { v, auto: a } = nilaiButir(b, k, data, auto);
     const text = typeof v === 'number' ? angkaArab(fmt(v)) : fmt(v);
-    const isi = esc(text), ket = keterangan(b, v, s, c.settings, { data, auto, sem: c.sem });
+    const isi = typeof v === 'number' ? `<bdi class="rp-angka" lang="ar">${esc(text)}</bdi>` : esc(text), ket = keterangan(b, v, s, c.settings, { data, auto, sem: c.sem });
     return `<td class="rp-nilai${a ? ' rp-auto' : ''}"${editable ? ` data-edit="${b}.${k}" tabindex="0" role="button" aria-label="Ubah nilai"` : ''}>${isi || (editable ? '<span class="rp-kosong">isi</span>' : '')}</td><td class="rp-ket${/[\u0600-\u06FF]/.test(ket) && !/[A-Za-z]/.test(ket) ? ' rp-ket-ar' : ''}">${ketHTML(ket)}</td>`;
   };
   let rows = '';
@@ -147,13 +149,13 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   const catatanIsi = data?.catatan || '', catatanAuto = catatanIsi ? '' : catatanOtomatis(s, data, auto, c.settings, c.sem), catatan = catatanIsi || catatanAuto;
   const tgl = tanggalID(tanggalRapor(s, u, c.ta, c.sem)) || '…………………';
   return `<article class="rp-page rp-${c.paper}" data-santri="${esc(s.id)}">
-  <header class="rp-head"><img src="${c.logo}" alt="" class="rp-logo"><div><h1>${esc(u.judul || 'RAPOR SANTRI')}</h1><h2>${esc(u.sub || '')}</h2><p class="rp-ar rp-arhead" dir="rtl" lang="ar">كشف نتائج الطالب في المعهد</p></div></header>
+  <header class="rp-head"><img src="${c.logo}" alt="" class="rp-logo"><div><h1>${esc(u.judul || 'RAPOR SANTRI')}</h1><h2>${esc(u.sub || '')}</h2><p class="rp-ar rp-arhead" dir="rtl" lang="ar">${esc(JUDUL_AR.includes(u.judul_ar) ? u.judul_ar : JUDUL_AR[0])}</p></div></header>
   <table class="rp-id"><tr><td>Nama Peserta Didik</td><td>: <b>${esc(s.nama)}</b></td><td>Tahun Pelajaran</td><td>: ${esc(c.ta)}</td></tr>
   <tr><td>Sekolah</td><td>: ${esc(sekolah)}</td><td>Semester</td><td>: ${c.sem === 1 ? 'Ganjil' : 'Genap'}</td></tr>
   <tr><td>Kamar Asrama</td><td>: ${esc(c.kamar?.nama || '-')}</td><td>Kelas</td><td>: ${esc(kamar.split(' / ')[0])}</td></tr></table>
   <table class="rp-tab"><thead><tr><th class="rp-no">No</th><th colspan="2">Kurikulum Pesantren <span class="rp-ar" lang="ar">المنهج</span></th><th class="rp-th-c">Nilai</th><th class="rp-th-c">Keterangan</th></tr></thead><tbody>${rows}</tbody></table>
   <!-- RLM (U+200F) di sekitar kurung: Safari/iOS tidak membalik ")" yang menempel pada angka Arab. -->
-  <p class="rp-skala rp-ar" dir="rtl" lang="ar"><b>التَّقْدِيرُ:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} \u200F(${a ? `مِنْ ${angkaArab(a)} إِلَى ${angkaArab(z)}` : `أَقَلُّ مِنْ ${angkaArab(z)}`}\u200F)\u200F`).join('، ')}. <b>الحَدُّ الأَدْنَى لِلنَّجَاحِ:</b> ${angkaArab(esc(u.kkm || 75))}.</p>
+  <p class="rp-skala rp-ar" dir="rtl" lang="ar"><b>التَّقْدِيرُ:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} \u200F(${a ? `مِنْ ${angkaArab(a)} إِلَى ${angkaArab(z)}` : `أَقَلُّ مِنْ ${angkaArab(z)}`}\u200F)\u200F`).join('، ')}.</p>
   <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p${catatanAuto && editable ? ' class="rp-auto"' : ''}>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
   <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama">${esc(s.wali_nama || c.kamar?.wali_nama || '……………………………')}</p></div>
@@ -191,9 +193,12 @@ export const RAPOR_CSS = `
 .rp-tab tbody tr:not(.rp-bag):nth-child(even) td{background:#eef6f0}
 .rp-tab .rp-no{width:28px;text-align:center}
 .rp-tab .rp-bag td{background:#d6eadd;font-weight:800;color:#000}
+/* Nilai & keterangan di baris bagian (Hadis Arbain) tampil sama seperti baris nilai lainnya (15 Des 2026). */
+.rp-tab .rp-bag td.rp-nilai{font-weight:400}.rp-tab .rp-bag td.rp-ket{font-weight:500}
 .rp-item{padding-left:1em!important}
 .rp-tab td.rp-ar{width:33%}
-.rp-nilai{width:62px;text-align:center;font-weight:700}
+.rp-nilai{width:62px;text-align:center;font-weight:400}
+.rp-nilai .rp-angka{font-family:"NurisAmiri","Amiri","Noto Naskh Arabic","Geeza Pro",serif;font-size:1.25em;line-height:1;font-weight:400}
 .rp-ket{width:118px;font-size:.88em;color:#000;font-weight:500;text-align:center}
 .rp-ket.rp-ket-ar{text-align:right;direction:rtl}
 .rp-tab .rp-ar,.rp-ket .rp-ar{line-height:1.35}
