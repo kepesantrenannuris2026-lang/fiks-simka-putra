@@ -55,8 +55,8 @@
       const res = await asli(input, init);
       if (fn === 'getSetoranFormData') res.clone().json().then((j) => {
         if (seqIni !== seqForm) return; // ada permintaan periode lain yang lebih baru
-        const zl = (window.__nspZLalu = window.__nspZLalu || {});
-        (j?.data?.rows || []).forEach((r) => { if (r?.santri_id && Array.isArray(r.ziyadah_lalu)) zl[r.santri_id] = r.ziyadah_lalu; });
+        const L = (window.__nspLalu = window.__nspLalu || { z: {}, t: {}, m: {} });
+        (j?.data?.rows || []).forEach((r) => { if (!r?.santri_id) return; if (Array.isArray(r.ziyadah_lalu)) L.z[r.santri_id] = r.ziyadah_lalu; if (Array.isArray(r.tahsin_lalu)) L.t[r.santri_id] = r.tahsin_lalu; if (Array.isArray(r.murajaah_lalu)) L.m[r.santri_id] = r.murajaah_lalu; });
         (j?.data?.rows || []).forEach((r) => {
           if (!r || !r.santri_id || !('tahsin_teks' in r)) return;
           // Periode sama (atau isian dibuat sebelum periode diketahui): pertahankan; periode lain: isian lama dibuang.

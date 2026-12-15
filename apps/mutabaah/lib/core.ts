@@ -228,7 +228,7 @@ export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan:
   if (hk) santri = santri.filter((s) => s.halaqah_key === hk);
   const monthRows = await loadRows(u, { tahun, bulan, halaqah_key: hk });
   const hafalan = await totalHafalanMap(santri);
-  const zl = await ziyadahLalu(santri.map((x) => x.id), U.ymKey(tahun, bulan), pekan);
+  const zl = await semuaLalu(santri.map((x) => x.id), U.ymKey(tahun, bulan), pekan);
   const total = santri.length, hit: Record<number, Record<string, boolean>> = {}, last: Record<number, string> = {};
   for (let p = 1; p <= JP; p++) { hit[p] = {}; last[p] = ""; }
   monthRows.forEach((r) => { if (!hit[r.pekan]) return; hit[r.pekan][r.santri_id] = true; if (r.dicatat_pada_str > last[r.pekan]) last[r.pekan] = r.dicatat_pada_str; });
@@ -254,7 +254,7 @@ export async function getSetoranFormData(u: User, tahun: any, bulan: any, pekan:
       nilai_makhraj: r && r.nilai_makhraj != null ? r.nilai_makhraj : "", nilai_tajwid: r && r.nilai_tajwid != null ? r.nilai_tajwid : "",
       ziyadah_surat: r ? r.ziyadah_surat : "", murajaah_juz: r ? r.murajaah_juz : "", catatan: r ? r.catatan : "",
       tahsin_teks: r ? r.tahsin_teks || "" : "", // surat/Iqro' tahsin (diisi lewat pemilih di nuris-shell)
-      ziyadah_lalu: zl[x.id] || [], // 2 isian ziyadah terakhir sebelum pekan ini (lanjutkan hafalan)
+      ziyadah_lalu: zl.z[x.id] || [], tahsin_lalu: zl.t[x.id] || [], murajaah_lalu: zl.m[x.id] || [], // 2 isian terakhir sebelum pekan ini (tombol Lanjutkan)
       terakhir: r ? r.dicatat_pada_str : "", hafalan: hafalan[x.id]?.total?.teks || "0", lulus_target: !!hafalan[x.id]?.lulus_target, target_lulusan_juz: hafalan[x.id]?.target_juz,
     };
   });
@@ -2444,22 +2444,27 @@ async function statusHarian(ids: string[], ym: string, pekan: number) {
   return { per, manual, adaPekan: new Set(pekanan.map((p: any) => p.santri_id)) };
 }
 
-/** Dua isian ziyadah terakhir per santri SEBELUM periode/hari yang dibuka (terbaru dulu) — untuk tombol
- *  "Lanjutkan hafalan sebelumnya" di lembar Ziyadah (15 Des 2026). Harian minggu berjalan (sebelum `tglSebelum`) didahulukan. */
-async function ziyadahLalu(ids: string[], ym: string, pekan: number, tglSebelum?: string) {
+/** Dua isian terakhir per santri SEBELUM periode/hari yang dibuka (terbaru dulu) untuk tombol "Lanjutkan" di lembar
+ *  Ziyadah (ziyadah_surat), Tahsin (tahsin_teks), dan Murajaah (murajaah_juz) — 15 Des 2026. Harian pekan berjalan
+ *  (sebelum `tglSebelum`) didahulukan. Kolom hanya dari daftar tetap (bukan masukan pengguna). */
+type KolomLalu = "ziyadah_surat" | "tahsin_teks" | "murajaah_juz";
+async function isianLalu(kol: KolomLalu, ids: string[], ym: string, pekan: number, tglSebelum?: string) {
   const out: Record<string, string[]> = {};
-  if (!ids.length) return out;
+  if (!ids.length || !["ziyadah_surat", "tahsin_teks", "murajaah_juz"].includes(kol)) return out;
   try {
     if (tglSebelum) {
-      (await q(`SELECT santri_id, ziyadah_surat FROM (SELECT santri_id, ziyadah_surat, row_number() OVER (PARTITION BY santri_id ORDER BY tanggal DESC) rn
-        FROM setoran_harian WHERE santri_id = ANY($1) AND ym=$2 AND pekan=$3 AND tanggal < $4::date AND coalesce(ziyadah_surat,'') <> '') x WHERE rn <= 2`, [ids, ym, pekan, tglSebelum]))
-        .forEach((r: any) => (out[r.santri_id] ||= []).push(r.ziyadah_surat));
+      (await q(`SELECT santri_id, ${kol} AS t FROM (SELECT santri_id, ${kol}, row_number() OVER (PARTITION BY santri_id ORDER BY tanggal DESC) rn
+        FROM setoran_harian WHERE santri_id = ANY($1) AND ym=$2 AND pekan=$3 AND tanggal < $4::date AND coalesce(${kol},'') <> '') x WHERE rn <= 2`, [ids, ym, pekan, tglSebelum]))
+        .forEach((r: any) => (out[r.santri_id] ||= []).push(r.t));
     }
-    (await q(`SELECT santri_id, ziyadah_surat FROM (SELECT santri_id, ziyadah_surat, row_number() OVER (PARTITION BY santri_id ORDER BY ym DESC, pekan DESC) rn
-      FROM setoran WHERE santri_id = ANY($1) AND (ym, pekan) < ($2::text, $3::int) AND coalesce(ziyadah_surat,'') <> '') x WHERE rn <= 2 ORDER BY santri_id, rn`, [ids, ym, pekan]))
-      .forEach((r: any) => { const a = (out[r.santri_id] ||= []); if (a.length < 2) a.push(r.ziyadah_surat); });
-  } catch (e) { console.error("ziyadahLalu", e); }
+    (await q(`SELECT santri_id, ${kol} AS t FROM (SELECT santri_id, ${kol}, row_number() OVER (PARTITION BY santri_id ORDER BY ym DESC, pekan DESC) rn
+      FROM setoran WHERE santri_id = ANY($1) AND (ym, pekan) < ($2::text, $3::int) AND coalesce(${kol},'') <> '') x WHERE rn <= 2 ORDER BY santri_id, rn`, [ids, ym, pekan]))
+      .forEach((r: any) => { const a = (out[r.santri_id] ||= []); if (a.length < 2) a.push(r.t); });
+  } catch (e) { console.error("isianLalu", kol, e); }
   return out;
+}
+async function semuaLalu(ids: string[], ym: string, pekan: number, tglSebelum?: string) {
+  return { z: await isianLalu("ziyadah_surat", ids, ym, pekan, tglSebelum), t: await isianLalu("tahsin_teks", ids, ym, pekan, tglSebelum), m: await isianLalu("murajaah_juz", ids, ym, pekan, tglSebelum) };
 }
 
 export async function getSetoranHarian(u: User, tanggal: any, hk?: string) {
@@ -2471,7 +2476,7 @@ export async function getSetoranHarian(u: User, tanggal: any, hk?: string) {
   if (!hk && santri.length > 60) return { perlu_halaqah: true, tanggal: D.s };
   const ids = santri.map((s) => s.id);
   const S = await statusHarian(ids, P.ym, P.pekan);
-  const zl = await ziyadahLalu(ids, P.ym, P.pekan, D.s);
+  const zl = await semuaLalu(ids, P.ym, P.pekan, D.s);
   const rows = santri.map((x) => {
     const hs = S.per[x.id] || [], r = hs.find((h) => h.tgl === D.s);
     return {
@@ -2482,7 +2487,7 @@ export async function getSetoranHarian(u: User, tanggal: any, hk?: string) {
       nilai_tahsin: r?.nilai_tahsin || "", nilai_ziyadah: r?.nilai_ziyadah || "", nilai_murajaah: r?.nilai_murajaah || "",
       nilai_makhraj: r?.nilai_makhraj || "", nilai_tajwid: r?.nilai_tajwid || "",
       tahsin_teks: r?.tahsin_teks || "", ziyadah_surat: r?.ziyadah_surat || "", murajaah_juz: r?.murajaah_juz || "", catatan: r?.catatan || "",
-      hari_terisi: hs.map((h) => h.tgl), pekan_ada: S.adaPekan.has(x.id), pekan_manual: !!S.manual[x.id], ziyadah_lalu: zl[x.id] || [],
+      hari_terisi: hs.map((h) => h.tgl), pekan_ada: S.adaPekan.has(x.id), pekan_manual: !!S.manual[x.id], ziyadah_lalu: zl.z[x.id] || [], tahsin_lalu: zl.t[x.id] || [], murajaah_lalu: zl.m[x.id] || [],
     };
   });
   return { tanggal: D.s, hari: HARI_SG[D.dow], hari_ini: U.todayWib(), periode: { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, rentang: U.labelPekan(P.tahun, P.bulan, P.pekan), dari: R.dari, sampai: R.sampai, rows };
