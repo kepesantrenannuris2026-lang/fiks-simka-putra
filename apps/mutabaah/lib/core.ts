@@ -3,6 +3,7 @@ import { ARBAIN_TOTAL } from "./arbain";
 import * as T from "./target";
 import * as JZ from "./juzZiyadah";
 import * as RW from "./riwayat";
+import * as MS from "./mushaf";
 import { q, tx } from "./db";
 import * as U from "./util";
 import { usernameFromName } from "./sync";
@@ -999,6 +1000,14 @@ async function semesterProgress(list: any[], sem: { dari: string; sampai: string
       (coalesce(sum(r.ziyadah_baris) FILTER (WHERE r.loc = '' AND r.ziyadah_baris > 0), 0) + coalesce(max(ss.z), 0))::int AS ziyadah
     FROM r LEFT JOIN segsum ss ON ss.santri_id = r.santri_id GROUP BY r.santri_id`, [sem.dari, sem.sampai, ids]))
     .forEach((x: any) => { const o = out[x.santri_id]; if (o) { o.setoran = x.setoran; o.hadir = x.hadir; o.pertemuan = x.pertemuan; o.ziyadah = x.ziyadah; } });
+  // 15 Des 2026: catatan lama sering hanya nama surat/ayat (jumlah halaman 0) atau surat yang sama ditulis berulang →
+  // hitung juga dari gabungan rentang ayat semester (Mushaf Madinah); pakai yang lebih besar.
+  if (await MS.siapMushaf()) {
+    const teks: Record<string, string[]> = {};
+    (await q("SELECT santri_id, ziyadah_surat FROM setoran WHERE ym >= $1 AND ym <= $2 AND santri_id = ANY($3) AND coalesce(ziyadah_surat,'') <> ''", [sem.dari, sem.sampai, ids]))
+      .forEach((r: any) => (teks[r.santri_id] ||= []).push(r.ziyadah_surat));
+    for (const id of Object.keys(teks)) { const b = MS.barisDariTeks(teks[id]); if (b != null && out[id] && b > out[id].ziyadah) out[id].ziyadah = b; }
+  }
   return out;
 }
 async function sertLulusMap(ids: string[]) {
@@ -1011,7 +1020,12 @@ function halTeks(baris: number) { const h = Math.round((baris / 15) * 10) / 10; 
 function statusSantri(s: any, h: any, prog: any, sertLulus: number, sem: any, frac: number, pekanWajib = 0) {
   const semKe = T.semesterKe(s, sem.semester), tgt = T.targetSemester(s, semKe);
   let capai = 0, target = 0, capai_teks = "", target_teks = tgt.label;
-  if (tgt.jenis === "hafalan") { capai = prog?.ziyadah || 0; target = tgt.baris; capai_teks = halTeks(capai); target_teks = halTeks(target); }
+  if (tgt.jenis === "hafalan") {
+    capai = prog?.ziyadah || 0;
+    // SMP kelas 7 semester 1 (santri baru): seluruh hafalan dihitung sebagai hafalan semester ini (arahan 15 Des 2026).
+    if (T.jenjangOf(s.unit) === "SMP" && Number(s.tingkat) === 7 && Number(sem.semester) === 1) capai = Math.max(capai, h?.total?.baris_total || 0);
+    target = tgt.baris; capai_teks = halTeks(capai); target_teks = halTeks(target);
+  }
   else if (tgt.jenis === "sertifikasi") { capai = sertLulus || 0; target = h.target_juz * 4; capai_teks = `${capai} bagian lulus`; target_teks = `${target} bagian (${h.target_juz} juz)`; }
   // Data belum lengkap: setoran yang terisi kurang dari separuh pekan yang sudah lewat → belum bisa dinilai jauh/dekat dari target.
   const setoran = prog?.setoran || 0, kurangData = pekanWajib > 0 && setoran < Math.ceil(pekanWajib / 2);
