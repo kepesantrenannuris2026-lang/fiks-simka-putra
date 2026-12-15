@@ -619,6 +619,27 @@
   let MUSHAF = null, mushafMuat = null;
   const KUM = [0]; for (const [, n] of SURAT) KUM.push(KUM[KUM.length - 1] + n);
   const idxAyat = (n, a) => KUM[n - 1] + a - 1;
+  /* Lanjutkan hafalan sebelumnya (15 Des 2026): dari 2 isian ziyadah terakhir (server: ziyadah_lalu) tentukan ayat berikutnya.
+     Arah maju (Al-Baqarah → An-Nas) atau mundur per surat (mis. Juz 30 dari An-Nas ke An-Naba') dibaca dari dua isian itu. */
+  function lanjutZiyadah(kartu) {
+    const id = rowKartu(kartu)?.santri_id, list = (id && window.__nspZLalu?.[id]) || [];
+    const g0 = parseSeg(list[0] || ''); if (!g0 || !g0.length) return null;
+    const g1 = parseSeg(list[1] || '') || [];
+    const awal = (g) => Math.min(...g.map((x) => idxAyat(x.n, x.a)));
+    // Arah: dibanding isian sebelumnya; bila hanya satu isian, dari urutan bagiannya; ujung An-Nas → pasti mundur (Juz 30).
+    const ujung = g0.some((x) => akhirS(x) === 114 && x.b === SURAT[113][1]);
+    const mundur = g1.length ? awal(g0) < awal(g1) : g0.length > 1 ? g0[g0.length - 1].n < g0[0].n : ujung;
+    let n, a;
+    if (mundur) { // surat terkecil yang terakhir dihafal; lanjut ayatnya, atau surat sebelumnya bila sudah tuntas
+      const s = g0.reduce((p, x) => (x.n < p.n ? x : p)), m = akhirS(s);
+      if (m === s.n && s.b < SURAT[s.n - 1][1]) { n = s.n; a = s.b + 1; } else { n = s.n - 1; a = 1; }
+    } else {
+      const s = g0.reduce((p, x) => (idxAyat(akhirS(x), x.b) > idxAyat(akhirS(p), p.b) ? x : p)), m = akhirS(s);
+      if (s.b < SURAT[m - 1][1]) { n = m; a = s.b + 1; } else { n = m + 1; a = 1; }
+    }
+    if (!(n >= 1 && n <= 114)) return null;
+    return { n, a, dari: list[0], mundur };
+  }
   function muatMushaf() {
     if (MUSHAF || mushafMuat) return mushafMuat;
     try { const c = JSON.parse(localStorage.getItem('nuris_mushaf_v1') || 'null'); if (c && c.mulai && c.mulai.length === 6236) { MUSHAF = c; return null; } } catch {}
@@ -747,7 +768,8 @@
     const tabs = sp.mode === 'm' ? [['juz', 'Per juz'], ['surat', 'Per surat/ayat']] : sp.mode === 't' ? [['surat', "Al-Qur'an"], ['iqro', "Iqro'"]] : [];
     const tabHtml = tabs.length ? `<div class="nsp-tabs" role="tablist">${tabs.map(([v, l]) => `<button type="button" role="tab" data-tab="${v}" aria-selected="${sp.tab === v}">${l}</button>`).join('')}</div>` : '';
     const fokus = document.activeElement && body.contains(document.activeElement) && document.activeElement.classList.contains('nsp-cari');
-    body.innerHTML = tabHtml + lama + (sp.tab === 'juz' ? juzChips : sp.tab === 'iqro' ? iqroHtml : segHtml + add + pick);
+    const lj = sp.mode === 'z' && sp.lanjut && !sp.segs.length ? `<button type="button" class="nsp-lanjut" data-lanjut><span class="nsp-lanjut-ic">→</span><span><b>Lanjutkan hafalan: ${esc(SURAT[sp.lanjut.n - 1][0])} ayat ${sp.lanjut.a}</b><small>Terakhir: ${esc(sp.lanjut.dari)}</small></span></button>` : '';
+    body.innerHTML = tabHtml + lama + (sp.tab === 'juz' ? juzChips : sp.tab === 'iqro' ? iqroHtml : lj + segHtml + add + pick);
     if (fokus) { const c = body.querySelector('.nsp-cari'); if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
     const h = spHitung();
     const maksTeks = sp.mode === 'm' ? 200 : sp.mode === 'z' ? 300 : Infinity, kepanjangan = h.teks.length > maksTeks;
@@ -876,7 +898,7 @@
     sp = { kartu, mode, q: '', jf: 30, pick: true, segs: [], juz: new Set(), iqro: [], tab: mode === 'm' ? 'juz' : 'surat', lama: '', rg: mode !== 't', rgMulai: 0 };
     sp.nilai = sp.nilaiAwal = nilaiKini(kartu, mode);
     if (mode === 't') { const v = mtKini(kartu); sp.mk = sp.mkAwal = v.mk; sp.tj = sp.tjAwal = v.tj; }
-    if (mode === 'z') { const g = parseSeg(v); if (g) sp.segs = g; else sp.lama = v; }
+    if (mode === 'z') { const g = parseSeg(v); if (g) sp.segs = g; else sp.lama = v; sp.lanjut = lanjutZiyadah(kartu); }
     else if (mode === 'm') { const j = parseJuz(v); if (j) sp.juz = new Set(j); else { const g = parseSeg(v); if (g) { sp.segs = g; sp.tab = 'surat'; } else sp.lama = v; } }
     else { const t = v; const iq = [...t.matchAll(/Iqro' (\d) hal (\d+)(?:–(\d+))?/g)].map((m) => ({ j: +m[1], a: +m[2], b: +(m[3] || m[2]) })); if (iq.length) { sp.iqro = iq; sp.tab = 'iqro'; } else { const g = parseSeg(t); if (g && g.length) sp.segs = g; } }
     sp.pick = !sp.segs.length;
@@ -897,7 +919,7 @@
     kartu.dataset['nsp' + mode] = teks;
     if (mode === 't') {
       const r = rowKartu(kartu);
-      if (r?.santri_id) { tahsinTeks[r.santri_id] = teks; (window.__nspTahsinUbah = window.__nspTahsinUbah || {})[r.santri_id] = JSON.stringify(window.__nspSetorArgs || []); }
+      if (r?.santri_id) { tahsinTeks[r.santri_id] = teks; (window.__nspTahsinUbahTeks = window.__nspTahsinUbahTeks || {})[r.santri_id] = teks; (window.__nspTahsinUbah = window.__nspTahsinUbah || {})[r.santri_id] = JSON.stringify(window.__nspSetorArgs || []); }
       return;
     }
     const tulisTeks = () => { const inp = teksInput(kartu, mode); if (inp) { setInput(inp, teks); return true; } return false; };
@@ -930,6 +952,7 @@
       spTutup(); return;
     }
     if (d.kosong !== undefined) { spTulis(sp.kartu, sp.mode, '', 0, 0); spTutup(); return; }
+    if (d.lanjut !== undefined && sp.lanjut) { const { n, a } = sp.lanjut; sp.segs.push({ n, a, m: n, b: a }); sp.pick = false; sp.q = ''; spRender(); return; }
     if (d.tab) { sp.tab = d.tab; sp.lama = ''; if (d.tab === 'iqro' && !sp.iqro.length) sp.iqro.push({ j: 1, a: 1, b: 1 }); }
     else if (d.mj) { const j = +d.mj; sp.juz.has(j) ? sp.juz.delete(j) : sp.juz.add(j); }
     else if (d.jf) sp.jf = d.jf === 'semua' ? 'semua' : +d.jf;
@@ -1352,7 +1375,7 @@
       const d = await mutApi('getSetoranHarian', hk ? [tgl, hk] : [tgl]);
       if (!nsh || nsh.tanggal !== tgl) return;
       if (d.perlu_halaqah) { nsh.perluHq = true; nsh.hk = hk; nsh.data = null; nsh.rows = new Map(); }
-      else { nsh.perluHq = false; nsh.data = d; nsh.rows = new Map(d.rows.map((r) => [r.santri_id, nshForm(r)])); nsh.dirty = new Set(); nsh.hk = hk; }
+      else { nsh.perluHq = false; nsh.data = d; nsh.rows = new Map(d.rows.map((r) => [r.santri_id, nshForm(r)])); nsh.dirty = new Set(); nsh.hk = hk; const zl = (window.__nspZLalu = window.__nspZLalu || {}); d.rows.forEach((r) => { if (Array.isArray(r.ziyadah_lalu)) zl[r.santri_id] = r.ziyadah_lalu; }); }
     } catch (err) { if (nsh) nsh.pesan = err.message; }
     if (nsh) { nsh.muat = false; nsh.sig = ''; nshRender(); }
   }

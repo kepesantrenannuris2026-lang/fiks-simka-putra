@@ -433,3 +433,8 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsp-foot-t .nsp-nilai button{height:34px}
 .nsp-desk{font-size:11px;margin-bottom:6px}
 @media(max-height:640px){.nsp-nilai-area{max-height:30dvh}.nsp-nilai button{height:32px}}
+/* Lanjutkan hafalan sebelumnya (Ziyadah, 15 Des 2026) */
+.nsp-lanjut{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 12px;padding:12px 14px;border:1.5px solid #9fd3b0;border-radius:16px;background:#ecf8f0;color:#14532d;font:inherit;text-align:left;cursor:pointer}
+.nsp-lanjut:hover{background:#e2f4e8}.nsp-lanjut:active{transform:scale(.99)}.nsp-lanjut:focus-visible{outline:3px solid #1f8a4c;outline-offset:2px}
+.nsp-lanjut-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#1f8a4c;color:#fff;font-weight:800;font-size:18px}
+.nsp-lanjut b{display:block;font-size:15px}.nsp-lanjut small{display:block;margin-top:2px;font-size:12px;color:#4b6b57}
