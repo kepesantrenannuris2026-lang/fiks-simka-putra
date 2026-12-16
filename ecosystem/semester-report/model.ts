@@ -1,7 +1,7 @@
 import {catalog} from './drive-schema';
 import {semesterTarget} from './targets';
 export const PAPER={name:'F5',width:165,height:210};
-export const HEAD_NAME='Abdul Fattah Ismail Farras, Lc., M.IRKH';
+export const HEAD_NAME='H. Abdul Fattah Ismail Farras, Lc. M.IRKH.';
 export const ASPECTS=[['makhraj','Makhraj Huruf'],['tajwid','Hukum Tajwid'],['tahfidz','Tahfidz / Hafalan'],['kehadiran','Kehadiran dan Kedisiplinan'],['perkembangan','Perkembangan']];
 export const IQRO=[[15,'Huruf Hijaiyah'],[16,'Huruf Sambung'],[19,'Mad Asli'],[22,'Mad Lin'],[27,'Mim Mati dan Lin'],[31,'Qalqalah'],[36,'Ghunnah'],[39,'Lafadz Allah'],[44,'Idgham'],[49,'Ikhfa'],[54,'Tes Akhir Iqro']];
 export const fmt=(n:any)=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('id-ID',{maximumFractionDigits:2});
