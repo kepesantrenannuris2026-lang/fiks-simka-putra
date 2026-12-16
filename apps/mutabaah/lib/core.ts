@@ -2486,7 +2486,7 @@ export async function getRiwayatRapor(u: User, hk: any, santriId: any, ta?: any,
     periode,
     riwayat: rows.map((r: any) => {
       const sid = String(r.entitas_id).split("|")[0], ses = r.sesudah || {}, seb = r.sebelum || {};
-      const rinci = Object.keys(ses).filter((k) => k !== "bagian" && k !== "aspek").map((k) => ({ bagian: k.startsWith("aspek.") ? "Nilai " + k.slice(6) : LABEL_RIWAYAT[k] || k, sebelum: seb[k] ?? null, sesudah: ses[k] ?? null }));
+      const rinci = Object.keys(ses).filter((k) => k !== "bagian" && k !== "aspek" && !k.startsWith("_")).map((k) => ({ bagian: k.startsWith("aspek.") ? "Nilai " + k.slice(6) : LABEL_RIWAYAT[k] || k, sebelum: seb[k] ?? null, sesudah: ses[k] ?? null }));
       const bagian = rinci.length ? [] : [...(ses.bagian || []).filter((k: string) => k !== "diperbarui").map((k: string) => LABEL_RIWAYAT[k] || k), ...(ses.aspek || []).map((k: string) => "Nilai " + k)];
       return { waktu: r.waktu, username: r.username, nama: r.nama, aksi: r.aksi, santri_id: sid, santri: nama.get(sid) || "", rinci, bagian };
     }),
