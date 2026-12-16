@@ -2344,7 +2344,7 @@ async function susunRapor(list: any[], periode: any) {
       // Riwayat hafalan dapat diubah di Pratinjau & edit; kosong = kembali otomatis.
       riwayat: Array.isArray(d.riwayat) && d.riwayat.length ? d.riwayat : riwayat, riwayat_auto: riwayat, riwayat_diubah: Array.isArray(d.riwayat) && d.riwayat.length > 0,
       catatan: r.catatan || catatanAuto, catatan_otomatis: !r.catatan, catatan_auto: catatanAuto,
-      ttd: { tempat: "Tengaran", tanggal: d.tanggal || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: s.musyrif, label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
+      ttd: { tempat: "Tengaran", tanggal: d.tanggal || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(s.musyrif || "").replace(/^\s*(ustadzah|ustazah|ustadz|ustaz|usth|ust)\b\.?\s*/i, "").trim(), /* tanpa sebutan Ust./Usth. (16 Des 2026) */ label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
       ujian_manual: d.ujian_manual ?? "", diperbarui: d.diperbarui || null,
     };
   });
