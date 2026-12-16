@@ -153,7 +153,7 @@ async function settings() {
 
 // Daftar kamar yang dapat dibuka; ampu = kamar binaan sendiri, penuh = boleh mengisi semua kelompok nilai.
 async function kamarList(a: Actor, ta: string, sem: number) {
-  return (await q(`SELECT k.id,k.nama,k.unit,k.lingkungan,k.tingkat,k.wali_username,coalesce(w.nama,k.wali_label) AS wali_nama,k.urut,
+  return (await q(`SELECT k.id,k.nama,k.unit,k.lingkungan,k.tingkat,k.wali_username,coalesce(nullif(w.nama_rapor,''),w.nama,k.wali_label) AS wali_nama,k.urut,
         (coalesce(k.wali_username=$1,false) OR coalesce(bool_or(g.wali_username=$1),false)) AS ampu,
         ($2 OR coalesce(k.wali_username=$1,false) OR coalesce(bool_or(g.wali_username=$1),false) OR ${KAMAR_UNIT}=ANY($6::text[])) AS penuh,
         count(s.id) FILTER (WHERE $2 OR coalesce(g.wali_username,k.wali_username)=$1 OR ${KAMAR_UNIT}=ANY($5::text[]))::int AS jumlah,
@@ -182,7 +182,7 @@ async function kamarNama(a: Actor, ta: string, sem: number) {
 async function kamarStudents(a: Actor, kamarId: string, ta: string, sem: number) {
   const args: unknown[] = [kamarId, ta, sem];
   const scope = scopeSql(a, args), penuh = penuhSql(a, args);
-  return (await q(`SELECT s.id,s.nama,s.unit,s.tingkat,s.halaqah,g.wali_username,coalesce(gw.nama,kw.nama,k.wali_label) AS wali_nama,
+  return (await q(`SELECT s.id,s.nama,s.unit,s.tingkat,s.halaqah,g.wali_username,coalesce(nullif(gw.nama_rapor,''),gw.nama,nullif(kw.nama_rapor,''),kw.nama,k.wali_label) AS wali_nama,coalesce(gw.username,kw.username,'') AS wali_user,
         n.data,n.version,n.updated_at,n.updated_by,coalesce(${penuh},false) AS penuh
         FROM rapor_pesantren.anggota g JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id JOIN public.santri s ON s.id=g.santri_id AND s.aktif
         LEFT JOIN public.akun gw ON gw.username=g.wali_username LEFT JOIN public.akun kw ON kw.username=k.wali_username
@@ -282,7 +282,7 @@ async function waliRute(path: string, req: Request, body: any) {
   if (path === 'wali-data') {
     const { ta, sem } = body.ta ? periodOf(body) : semKini();
     const s = (await q(`SELECT s.id,s.nama,s.unit,s.tingkat,s.halaqah,s.musyrif,k.nama AS kamar,k.id AS kamar_id,
-        coalesce(gw.nama,kw.nama,k.wali_label) AS wali_kamar
+        coalesce(nullif(gw.nama_rapor,''),gw.nama,nullif(kw.nama_rapor,''),kw.nama,k.wali_label) AS wali_kamar
         FROM public.santri s LEFT JOIN rapor_pesantren.anggota g ON g.santri_id=s.id LEFT JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id
         LEFT JOIN public.akun gw ON gw.username=g.wali_username LEFT JOIN public.akun kw ON kw.username=k.wali_username
         WHERE s.id=$1`, [w.santri_id])).rows[0];
@@ -437,7 +437,7 @@ async function handle(path: string, a: Actor, body: any) {
   if (path === 'kamar') {
     const { ta, sem } = periodOf(body);
     if (typeof body.kamar !== 'string' || body.kamar.length > 120) throw fail('Pilih kamar.');
-    const kamar = (await q(`SELECT k.*,coalesce(w.nama,k.wali_label) AS wali_nama FROM rapor_pesantren.kamar k LEFT JOIN public.akun w ON w.username=k.wali_username WHERE k.id=$1`, [body.kamar])).rows[0];
+    const kamar = (await q(`SELECT k.*,coalesce(nullif(w.nama_rapor,''),w.nama,k.wali_label) AS wali_nama FROM rapor_pesantren.kamar k LEFT JOIN public.akun w ON w.username=k.wali_username WHERE k.id=$1`, [body.kamar])).rows[0];
     if (!kamar) throw fail('Kamar tidak ditemukan.', 404);
     const students = await kamarStudents(a, body.kamar, ta, sem);
     if (!a.admin && !students.length) throw fail('Kamar ini bukan binaan atau unit akun Anda.', 403);

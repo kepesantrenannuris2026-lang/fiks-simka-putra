@@ -76,6 +76,7 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       getRaporSemester: () => C.getRaporSemester(u, a[0], a[1], a[2]),
       getRaporHalaqah: () => C.getRaporHalaqah(u, a[0], a[1], a[2]),
       saveRaporSemester: () => C.saveRaporSemester(u, a[0], a[1], a[2], a[3], ctx),
+      setNamaRapor: () => C.setNamaRapor(u, a[0], a[1], ctx),
       saveArbain: () => C.saveArbain(u, a[0], a[1], ctx),
       getPenilaianTajwid: () => C.getPenilaianTajwid(u, a[0]),
       savePenilaianTajwid: () => C.savePenilaianTajwid(u, a[0], a[1], ctx),

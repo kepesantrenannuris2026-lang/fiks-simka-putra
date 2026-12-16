@@ -38,7 +38,7 @@ export function raporHTML(r: any, logo: string, edit = false) {
   <div class="rt-catatan${r.catatan_otomatis ? ' rt-auto' : ''}"${e('catatan', 'catatan pembinaan')}>${esc(r.catatan || '-')}</div>
   <footer class="rt-ttd">
     <div><div class="rt-ttd-kepala"><p>${esc(r.ttd.kepala.jabatan)}</p></div><div class="rt-sah"><img class="rt-cap" src="${CAP}" alt=""><img class="rt-ttdimg" src="${TTD_KABID}" alt=""></div><p class="rt-nama">${esc(r.ttd.kepala.nama)}</p></div>
-    <div><div class="rt-ttd-kepala"><p${e('tanggal', 'tanggal rapor')}>${esc(r.ttd.tempat)}, ${esc(tanggalPanjang(r.ttd.tanggal))}</p><p>${esc(r.ttd.label_muhaffiz)}</p></div><div class="rt-sah"></div><p class="rt-nama">${esc(r.ttd.muhaffiz || '........................................')}</p></div>
+    <div><div class="rt-ttd-kepala"><p${e('tanggal', 'tanggal rapor')}>${esc(r.ttd.tempat)}, ${esc(tanggalPanjang(r.ttd.tanggal))}</p><p>${esc(r.ttd.label_muhaffiz)}</p></div><div class="rt-sah"></div><p class="rt-nama"${e('muhaffiz', 'nama musyrif/ah')}>${esc(r.ttd.muhaffiz || '........................................')}</p></div>
   </footer>
   <div class="rt-kaki"><span>Rapor Al-Qur'an · ${esc(String(r.santri.nama).slice(0, 48))} · ${esc(r.periode.label)}</span></div>
 </article>`;

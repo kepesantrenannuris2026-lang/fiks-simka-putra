@@ -163,7 +163,7 @@ export function raporHTML(s: Santri, data: any, auto: any, c: Ctx, editable = fa
   <p class="rp-skala rp-ar" dir="rtl" lang="ar"><b>التَّقْدِيرُ:</b> ${[['A', '90', '100'], ['B+', '80', '89'], ['B', '70', '79'], ['C', '', '70']].map(([h, a, z]) => `${TAQDIR[h].ar} \u200F(${a ? `مِنْ ${angkaArab(a)} إِلَى ${angkaArab(z)}` : `أَقَلُّ مِنْ ${angkaArab(z)}`}\u200F)\u200F`).join('، ')}.</p>
   <section class="rp-catatan"${editable ? ' data-edit="catatan" tabindex="0" role="button" aria-label="Ubah catatan"' : ''}><b>Catatan Wali Kamar</b><p${catatanAuto && editable ? ' class="rp-auto"' : ''}>${esc(catatan) || (editable ? '<span class="rp-kosong">Tulis catatan…</span>' : '&nbsp;')}</p></section>
   <footer class="rp-ttd"><div><p>&nbsp;</p><p>Orang Tua/Wali</p><p class="rp-nama">……………………………</p></div>
-  <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama">${esc(tanpaSebutan(s.wali_nama || c.kamar?.wali_nama || '') || '……………………………')}</p></div>
+  <div><p>${esc(u.tempat || '')}, ${esc(tgl)}</p><p>Wali Kamar</p><p class="rp-nama"${editable ? ' data-edit="wali_nama" tabindex="0" role="button" aria-label="Ubah nama wali kamar di rapor"' : ''}>${esc(tanpaSebutan(s.wali_nama || c.kamar?.wali_nama || '') || '……………………………')}</p></div>
   <div class="rp-kabid"><p>Mengetahui,</p><p>${esc(u.kabid_jabatan || KABID.jabatan)}</p><div class="rp-sah"><img class="rp-cap" src="${CAP}" alt=""><img class="rp-ttdimg" src="${TTD_KABID}" alt=""></div><p class="rp-nama rp-nama-sah">${esc(namaKabid(u.kabid_nama || KABID.nama))}</p></div></footer>
 </article>`;
 }

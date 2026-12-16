@@ -241,6 +241,10 @@ function popover(target: HTMLElement) {
     }, true);
   }
   else if (key === 'tanggal') pop.innerHTML = `<b>Tanggal rapor</b><input type="date" value="${esc(r.ttd.tanggal)}">${btns}`;
+  else if (key === 'muhaffiz') {
+    const sama = st.list.filter((x: any) => x.santri.musyrif === r.santri.musyrif).length;
+    pop.innerHTML = `<b>Nama musyrif/ah di rapor</b><input maxlength="100" value="${esc(r.ttd.muhaffiz)}"><p class="mrp-muted mrp-small">Berlaku untuk <b>semua rapor santri binaan</b> ${esc(r.ttd.muhaffiz || 'musyrif/ah ini')} (${sama} di daftar ini), di Rapor Al-Qur'an dan Rapor Pesantren. Tulis lengkap dengan gelar bila ada, tanpa Ust./Usth. Kosongkan untuk kembali ke nama akun.</p>${btns}`;
+  }
   else return;
   document.body.append(pop);
   const b = target.getBoundingClientRect();
@@ -275,6 +279,17 @@ function popover(target: HTMLElement) {
     else if (key === 'rekap') { const rk: any = {}; $$<HTMLInputElement>('input', pop).forEach((x) => { const k2 = x.dataset.k!; const v = x.value.trim() || String(r.rekap_auto?.[k2] ?? ''); if (v !== String(r.rekap[k2] ?? '')) { rk[k2] = v; r.rekap[k2] = v; } }); if (Object.keys(rk).length) queue(id, (x) => (x.pelengkap.rekap = { ...(x.pelengkap.rekap || {}), ...rk })); }
     else if (key === 'riwayat') { const isi = $$('.mrp-rw', pop).map((x) => ({ judul: (x.querySelector('[data-k=judul]') as HTMLInputElement).value.trim(), isi: (x.querySelector('[data-k=isi]') as HTMLTextAreaElement).value.trim() })).filter((x) => x.judul || x.isi); r.riwayat = isi.length ? isi : r.riwayat_auto || []; r.riwayat_diubah = isi.length > 0; queue(id, (x) => (x.pelengkap.riwayat = isi.length ? isi : null)); }
     else if (key === 'tanggal') { r.ttd.tanggal = (pop.querySelector('input') as HTMLInputElement).value; queue(id, (x) => (x.pelengkap.tanggal = r.ttd.tanggal)); }
+    else if (key === 'muhaffiz') {
+      const v = (pop.querySelector('input') as HTMLInputElement).value.trim().replace(/\s+/g, ' ');
+      if (!r.ttd.muhaffiz_username) { toast('Akun musyrif/ah santri ini tidak ditemukan; hubungi admin.', true); return; }
+      const ok = pop.querySelector('[data-x=ok]') as HTMLButtonElement; ok.disabled = true;
+      rpc('setNamaRapor', r.ttd.muhaffiz_username, v).then((res: any) => {
+        const tampil = res?.nama_tampil || v, tuju = st.list.filter((x: any) => x.ttd.muhaffiz_username === r.ttd.muhaffiz_username);
+        for (const x of tuju) { x.ttd.muhaffiz_auto = tampil; if (!x.ttd.muhaffiz_diubah) x.ttd.muhaffiz = tampil; }
+        toast(`Nama di rapor diperbarui untuk semua santri binaan (${tuju.length} di daftar ini).`); done(); draw();
+      }).catch((e: any) => { ok.disabled = false; toast(e.message, true); });
+      return;
+    }
     done(); draw();
   });
   // Ketuk di luar jendela: isian yang berubah DISIMPAN (dulu dibuang tanpa peringatan — penyebab nilai hilang, 14 Des 2026).

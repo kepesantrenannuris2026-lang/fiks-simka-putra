@@ -1,3 +1,4 @@
+import { tanpaSebutan } from '../../shared/pengesahan';
 import { BAGIAN, KITAB, KITAB_KELAS, AKHLAK, INDIKATOR_AKHLAK, itemsFor, Santri, Item } from './kurikulum';
 import { HURUF, normHuruf, hurufAkhlakJumlah, RUBRIK_AKHLAK } from '../../shared/skala';
 import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, catatanOtomatis, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis, JUDUL_AR } from './rapor';
@@ -201,6 +202,44 @@ function fitPreview() {
   ($('#preview') as HTMLElement).style.height = page.offsetHeight * k + 'px';
 }
 
+/* ---------- Nama wali kamar di rapor (16 Des 2026) ----------
+   Diubah sekali untuk semua rapor santri binaannya (juga di Rapor Al-Qur'an). Disimpan di akun lewat API Mutabaah. */
+const API_MUT = 'https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api';
+async function rpcMut(fn: string, ...args: any[]) {
+  const r = await fetch(API_MUT, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() }, body: JSON.stringify({ fn, args }) });
+  const j = await r.json().catch(() => ({ ok: false, error: 'Respons server tidak terbaca.' }));
+  if (!j.ok) throw new Error(j.error || 'Permintaan gagal.');
+  return j.data;
+}
+function namaWaliDialog(s: Student, target: HTMLElement) {
+  const un = (s as any).wali_user || '';
+  if (!un) { toast('Akun wali kamar santri ini belum ditetapkan; hubungi admin.', 'err'); return; }
+  const tuju = st.students.filter((x: any) => (x.wali_user || '') === un);
+  const kini = tanpaSebutan((s as any).wali_nama || '');
+  $('.rp-pop')?.remove();
+  const pop = document.createElement('div'); pop.className = 'rp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Nama wali kamar di rapor');
+  pop.innerHTML = `<label>Nama wali kamar di rapor<input maxlength="100" value="${esc(kini)}"></label><small>Berlaku untuk <b>semua rapor santri binaan</b> (${tuju.length} di kamar ini), juga di Rapor Al-Qur'an. Tulis lengkap dengan gelar bila ada, tanpa Ust./Usth. Kosongkan untuk kembali ke nama akun.</small><div><button class="rp-btn ghost" data-x="batal">Batal</button><button class="rp-btn primary" data-x="ok">Simpan</button></div>`;
+  document.body.append(pop);
+  const r = target.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, r.left + r.width / 2 - pop.offsetWidth / 2)) + 'px';
+  pop.style.top = Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.bottom + 8)) + 'px';
+  const inp = pop.querySelector('input') as HTMLInputElement; inp.focus();
+  const close = () => { pop.remove(); target.focus(); };
+  const simpan = async () => {
+    const v = inp.value.trim().replace(/\s+/g, ' ');
+    if (v === kini) return close();
+    const ok = pop.querySelector('[data-x=ok]') as HTMLButtonElement; ok.disabled = true;
+    try {
+      const res = await rpcMut('setNamaRapor', un, v);
+      const tampil = res?.nama_tampil || v;
+      for (const x of tuju as any[]) x.wali_nama = tampil;
+      toast(`Nama wali kamar di rapor diperbarui untuk ${tuju.length} santri.`); close(); drawPreview();
+    } catch (e: any) { ok.disabled = false; toast(e.message, 'err'); }
+  };
+  pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); if (e.key === 'Enter') simpan(); });
+  pop.addEventListener('click', (e) => { const t = (e.target as HTMLElement).closest('button'); if (!t) return; if (t.dataset.x === 'batal') close(); if (t.dataset.x === 'ok') simpan(); });
+}
+
 /* ---------- Edit nilai di pratinjau ---------- */
 function editPopover(target: HTMLElement) {
   const key = target.dataset.edit!; const s = studentById(st.current);
@@ -208,6 +247,7 @@ function editPopover(target: HTMLElement) {
   if (key.startsWith('akhlak.')) { indikatorDialog(s); return; } // predikat akhlak hanya dari skor indikator
   $('.rp-pop')?.remove();
   const pop = document.createElement('div'); pop.className = 'rp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Ubah nilai');
+  if (key === 'wali_nama') { namaWaliDialog(s, target); return; }
   if (key === 'catatan') {
     pop.innerHTML = `<label>Catatan wali kamar<textarea rows="5" maxlength="800">${esc(s.data?.catatan || catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem))}</textarea></label><small>${s.data?.catatan ? '' : 'Terisi otomatis dari nilai santri. Ubah bila perlu, lalu Simpan.'}</small><div><button class="rp-btn ghost" data-x="batal">Batal</button><button class="rp-btn primary" data-x="ok">Simpan</button></div>`;
   } else {

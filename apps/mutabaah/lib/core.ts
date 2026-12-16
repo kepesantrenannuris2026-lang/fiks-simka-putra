@@ -2221,6 +2221,7 @@ async function susunRapor(list: any[], periode: any) {
   // berlebih. Angka verifikasi hanya menaikkan ziyadah bila hafalan awal menurut posisi (juz tuntas + bagian juz sebelum ayat
   // pertama semester ini) menunjukkan lebih dari 1 halaman hafalan yang tidak tercatat.
   const catSem = (await MS.siapMushaf()) ? await catatanZiyadah(ids) : {};
+  const namaRapor = await namaRaporMap();
   return list.map((s) => {
     const r = uj[s.id] || {}, h = haf[s.id], d = sup[s.id] || {};
     let p = prog[s.id] || { ziyadah: 0, hadir: 0, pertemuan: 0, setoran: 0 };
@@ -2344,6 +2345,8 @@ async function susunRapor(list: any[], periode: any) {
     const tahsin = { lulus: iqroLulus, wajib: !!tgt.iqro || tahsinAktif, aktif: tahsinAktif, bawaan: tahsinBawaan, centang: d.tahsin_aktif === true, tuntas: iqroTuntas, total: T.IQRO_TOPIK.length, persen: tahsinPct,
       materi: d.tahsin_materi || "", sumber: d.iqro_lulus != null ? "isian" : tahsinUjian != null ? "ujian" : tahsinRerata ? "rerata" : "",
       rata: tr.rata, n: tr.n, predikat: T.predikatMurajaah(tr.rata), rata_teks: tr.rata == null ? "" : angkaId(tr.rata) };
+    const nr = namaRapor[String(s.musyrif || "").trim().replace(/\s+/g, " ").toLowerCase()];
+    const muhaffizAuto = String(nr?.nama_rapor || "").trim() || tanpaSebutan(s.musyrif); // tanpa sebutan Ust./Usth.; nama di rapor dari akun (16 Des 2026)
     const catatanAuto = T.narasiCatatan(pred, gender, { ziyadah_hal: zHal, target_juz: tgt.semester, murajaah_rata: m.rata, murajaah_n: m.n, ujian: nilaiUjian });
     const ab = abs[s.id] || { s: 0, i: 0, a: 0 }, abM = d.absen || {}, pilih = (x: any, y: any) => (x == null || x === "" ? y : x);
 
@@ -2361,7 +2364,7 @@ async function susunRapor(list: any[], periode: any) {
       riwayat: Array.isArray(d.riwayat) && d.riwayat.length ? d.riwayat : riwayat, riwayat_auto: riwayat, riwayat_diubah: Array.isArray(d.riwayat) && d.riwayat.length > 0,
       // 16 Des 2026: kalimat otomatis "Hafalan bertambah N halaman" yang sudah tersimpan mengikuti angka ziyadah rapor terkini.
       catatan: r.catatan ? (zHal > 0 ? String(r.catatan).replace(/Hafalan bertambah [0-9]+(?:[.,][0-9]+)? halaman/, `Hafalan bertambah ${String(zHal).replace(".", ",")} halaman`) : r.catatan) : catatanAuto, catatan_otomatis: !r.catatan, catatan_auto: catatanAuto,
-      ttd: { tempat: "Tengaran", tanggal: d.tanggal || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(s.musyrif || "").replace(/^\s*(ustadzah|ustazah|ustadz|ustaz|usth|ust)\b\.?\s*/i, "").trim(), /* tanpa sebutan Ust./Usth. (16 Des 2026) */ label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
+      ttd: { tempat: "Tengaran", tanggal: d.tanggal || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(d.muhaffiz || "").trim() || muhaffizAuto, muhaffiz_auto: muhaffizAuto, muhaffiz_username: nr?.username || "", muhaffiz_diubah: !!String(d.muhaffiz || "").trim(), label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
       ujian_manual: d.ujian_manual ?? "", diperbarui: d.diperbarui || null,
     };
   });
@@ -2409,6 +2412,29 @@ const predikatValid = (v: any, label: string, boleh: readonly string[] = T.PREDI
 };
 const isianNilai = (v: any, label: string) => ({ n: nilai100(v?.n, label), k: U.clip(U.safeText(v?.k, 80), 80) });
 
+/** Nama musyrif/ah di rapor (16 Des 2026): diubah sekali, berlaku di semua rapor santri binaannya (Rapor Al-Qur'an & Rapor Pesantren). */
+const tanpaSebutan = (n: string) => String(n || "").replace(/^\s*(ustadzah|ustazah|ustadz|ustaz|usth|ust)\b\.?\s*/i, "").trim();
+async function namaRaporMap(): Promise<Record<string, { username: string; nama_rapor: string }>> {
+  const m: Record<string, { username: string; nama_rapor: string }> = {};
+  (await q("SELECT username, nama, musyrif_master, coalesce(nama_rapor, '') AS nama_rapor FROM akun WHERE role = 'musyrif'")).forEach((r: any) => {
+    for (const n of [r.musyrif_master, r.nama]) { const k = String(n || "").trim().replace(/\s+/g, " ").toLowerCase(); if (k && !m[k]) m[k] = { username: r.username, nama_rapor: r.nama_rapor }; }
+  });
+  return m;
+}
+export async function setNamaRapor(u: User, username: any, nama: any, ctx: Ctx) {
+  const un = U.clip(U.safeText(username, 100), 100);
+  if (!un) throw new Error("Akun musyrif/ah tidak dikenal.");
+  if (!isPimpinan(u) && u.username !== un) throw new Error("Hanya musyrif/ah yang bersangkutan atau pimpinan yang dapat mengubah nama di rapor.");
+  const baru = U.clip(U.safeText(nama, 100), 100).replace(/\s+/g, " ").trim();
+  if (baru && baru.length < 3) throw new Error("Nama terlalu pendek.");
+  return await tx(async (run) => {
+    const a = (await run("SELECT username, nama, nama_rapor FROM akun WHERE username = $1 AND role = 'musyrif' FOR UPDATE", [un]))[0];
+    if (!a) throw new Error("Akun musyrif/ah tidak ditemukan.");
+    await run("UPDATE akun SET nama_rapor = $2 WHERE username = $1", [un, baru || null]);
+    await audit(run, u, "UPDATE_NAMA_RAPOR", "Akun", un, { nama_rapor: a.nama_rapor }, { nama_rapor: baru || null });
+    return { ok: true, username: un, nama_rapor: baru, nama_tampil: baru || tanpaSebutan(a.nama) };
+  });
+}
 /** Simpan pelengkap rapor (identitas, ketidakhadiran, status tahsin, murajaah) dan predikat aspek. Yang disimpan hanya bagian yang diubah. */
 export async function saveRaporSemester(u: User, santriId: any, ta: any, sem: any, d: any, ctx: Ctx) {
   const periode = semDari(ta, sem), s = await findSantri(u, santriId);
@@ -2419,6 +2445,8 @@ export async function saveRaporSemester(u: User, santriId: any, ta: any, sem: an
   if (pl.nomor != null) patch.nomor = U.clip(U.safeText(pl.nomor, 20), 20);
   if (pl.templat) { if (!T.TEMPLAT_RAPOR.some((t) => t.id === pl.templat)) throw new Error("Templat rapor tidak dikenal."); patch.templat = pl.templat; }
   if (pl.tanggal) { if (!/^\d{4}-\d{2}-\d{2}$/.test(pl.tanggal)) throw new Error("Tanggal rapor tidak valid."); patch.tanggal = pl.tanggal; }
+  // Nama musyrif/ah di tanda tangan rapor (16 Des 2026); kosong / null = kembali ke nama otomatis dari data santri.
+  if (pl.muhaffiz !== undefined) patch.muhaffiz = pl.muhaffiz === null ? null : U.clip(U.safeText(pl.muhaffiz, 100), 100).trim() || null;
   if (pl.ujian_manual !== undefined) patch.ujian_manual = nilai100(pl.ujian_manual, "Nilai ujian manual");
   if (pl.absen) patch.absen = Object.fromEntries(["sakit", "izin", "alpa"].filter((k) => pl.absen[k] !== "" && pl.absen[k] != null).map((k) => [k, U.optionalInt(pl.absen[k], k, 0, 500)]));
   if (pl.surat) { patch.surat = {}; Object.entries(pl.surat).forEach(([id, v]) => { if (!T.SURAT_RAPOR.some((x) => x.id === Number(id))) throw new Error("Surat tidak dikenal."); patch.surat[Number(id)] = isianNilai(v, `Surat ${id}`); }); }
