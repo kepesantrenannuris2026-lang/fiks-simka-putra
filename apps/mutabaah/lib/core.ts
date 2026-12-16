@@ -2226,10 +2226,15 @@ async function susunRapor(list: any[], periode: any) {
     let p = prog[s.id] || { ziyadah: 0, hadir: 0, pertemuan: 0, setoran: 0 };
     const zTeks = catSem[s.id] ? MS.hitungZiyadah(catSem[s.id], periode.dari, periode.sampai) : null;
     if (zTeks != null && h?.total) {
-      const awalPos = MS.barisAwalPosisi(catSem[s.id], periode.dari, periode.sampai, h.juz_selesai || []);
-      const zPos = awalPos == null ? null : (h.total.baris_total || 0) - (zSesudah[s.id] || 0) - awalPos;
-      if (zPos != null && zPos > zTeks + U.BARIS_PER_HAL) p = { ...p, ziyadah: zPos, ziyadah_setoran: zTeks };
-      else p = { ...p, ziyadah: zTeks };
+      p = { ...p, ziyadah: zTeks };
+      if (hv[s.id] && Number(hv[s.id].baris_awal) > 0) {
+        const tot = (h.total.baris_total || 0) - (zSesudah[s.id] || 0);
+        const zVer = tot - (Number(hv[s.id].baris_awal) || 0) - (zSebelum[s.id] || 0);
+        const awalPos = MS.barisAwalPosisi(catSem[s.id], periode.dari, periode.sampai, h.juz_selesai || []);
+        const zPos = awalPos == null ? -1 : tot - awalPos;
+        // Keduanya (verifikasi & posisi) menunjukkan hafalan lebih dari catatan → catatan tertinggal; ambil yang lebih kecil.
+        if (zVer > zTeks + U.BARIS_PER_HAL && zPos > zTeks + U.BARIS_PER_HAL) p = { ...p, ziyadah: Math.min(zVer, zPos), ziyadah_setoran: zTeks };
+      }
     } else if (hv[s.id] && h?.total && Number(hv[s.id].baris_awal) > 0) {
       // Ditinjau ulang musyrif (awal & verifikasi diisi sejak 9 Des): angka verifikasi selalu dipakai (selama tidak negatif).
       // Selain itu dipakai hanya bila hafalan awal terisi dan selisihnya wajar: verifikasi lebih tinggi ≤ 10 halaman dari jumlah setoran
