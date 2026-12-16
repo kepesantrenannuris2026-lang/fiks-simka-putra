@@ -2216,10 +2216,21 @@ async function susunRapor(list: any[], periode: any) {
   const idsV = Object.keys(hv);
   if (idsV.length) (await q("SELECT santri_id, sum(ziyadah_baris)::int z FROM setoran WHERE ym < $1 AND santri_id = ANY($2) GROUP BY santri_id", [periode.dari, idsV])).forEach((r: any) => (zSebelum[r.santri_id] = r.z || 0));
 
+  // 16 Des 2026: bila catatan surat semester terbaca, ziyadah = halaman baru dari catatan (tepat menurut mushaf) dan hafalan
+  // awal = total − ziyadah. Angka hafalan awal yang diisi musyrif sering dibulatkan ("15 juz") sehingga "terverifikasi − awal"
+  // berlebih. Angka verifikasi hanya menaikkan ziyadah bila hafalan awal menurut posisi (juz tuntas + bagian juz sebelum ayat
+  // pertama semester ini) menunjukkan lebih dari 1 halaman hafalan yang tidak tercatat.
+  const catSem = (await MS.siapMushaf()) ? await catatanZiyadah(ids) : {};
   return list.map((s) => {
     const r = uj[s.id] || {}, h = haf[s.id], d = sup[s.id] || {};
     let p = prog[s.id] || { ziyadah: 0, hadir: 0, pertemuan: 0, setoran: 0 };
-    if (hv[s.id] && h?.total && Number(hv[s.id].baris_awal) > 0) {
+    const zTeks = catSem[s.id] ? MS.hitungZiyadah(catSem[s.id], periode.dari, periode.sampai) : null;
+    if (zTeks != null && h?.total) {
+      const awalPos = MS.barisAwalPosisi(catSem[s.id], periode.dari, periode.sampai, h.juz_selesai || []);
+      const zPos = awalPos == null ? null : (h.total.baris_total || 0) - (zSesudah[s.id] || 0) - awalPos;
+      if (zPos != null && zPos > zTeks + U.BARIS_PER_HAL) p = { ...p, ziyadah: zPos, ziyadah_setoran: zTeks };
+      else p = { ...p, ziyadah: zTeks };
+    } else if (hv[s.id] && h?.total && Number(hv[s.id].baris_awal) > 0) {
       // Ditinjau ulang musyrif (awal & verifikasi diisi sejak 9 Des): angka verifikasi selalu dipakai (selama tidak negatif).
       // Selain itu dipakai hanya bila hafalan awal terisi dan selisihnya wajar: verifikasi lebih tinggi ≤ 10 halaman dari jumlah setoran
       // (setoran kurang tercatat). Selisih besar/negatif menandakan hafalan awal bukan awal semester → tetap jumlah setoran.
@@ -2328,7 +2339,7 @@ async function susunRapor(list: any[], periode: any) {
     const tahsin = { lulus: iqroLulus, wajib: !!tgt.iqro || tahsinAktif, aktif: tahsinAktif, bawaan: tahsinBawaan, centang: d.tahsin_aktif === true, tuntas: iqroTuntas, total: T.IQRO_TOPIK.length, persen: tahsinPct,
       materi: d.tahsin_materi || "", sumber: d.iqro_lulus != null ? "isian" : tahsinUjian != null ? "ujian" : tahsinRerata ? "rerata" : "",
       rata: tr.rata, n: tr.n, predikat: T.predikatMurajaah(tr.rata), rata_teks: tr.rata == null ? "" : angkaId(tr.rata) };
-    const catatanAuto = T.narasiCatatan(pred, gender, { ziyadah_hal: Math.round((p.ziyadah / 15) * 10) / 10, target_juz: tgt.semester, murajaah_rata: m.rata, murajaah_n: m.n, ujian: nilaiUjian });
+    const catatanAuto = T.narasiCatatan(pred, gender, { ziyadah_hal: zHal, target_juz: tgt.semester, murajaah_rata: m.rata, murajaah_n: m.n, ujian: nilaiUjian });
     const ab = abs[s.id] || { s: 0, i: 0, a: 0 }, abM = d.absen || {}, pilih = (x: any, y: any) => (x == null || x === "" ? y : x);
 
     return {
@@ -2343,7 +2354,8 @@ async function susunRapor(list: any[], periode: any) {
       rekap, rekap_auto: rekapAuto,
       // Riwayat hafalan dapat diubah di Pratinjau & edit; kosong = kembali otomatis.
       riwayat: Array.isArray(d.riwayat) && d.riwayat.length ? d.riwayat : riwayat, riwayat_auto: riwayat, riwayat_diubah: Array.isArray(d.riwayat) && d.riwayat.length > 0,
-      catatan: r.catatan || catatanAuto, catatan_otomatis: !r.catatan, catatan_auto: catatanAuto,
+      // 16 Des 2026: kalimat otomatis "Hafalan bertambah N halaman" yang sudah tersimpan mengikuti angka ziyadah rapor terkini.
+      catatan: r.catatan ? (zHal > 0 ? String(r.catatan).replace(/Hafalan bertambah [0-9]+(?:[.,][0-9]+)? halaman/, `Hafalan bertambah ${String(zHal).replace(".", ",")} halaman`) : r.catatan) : catatanAuto, catatan_otomatis: !r.catatan, catatan_auto: catatanAuto,
       ttd: { tempat: "Tengaran", tanggal: d.tanggal || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(s.musyrif || "").replace(/^\s*(ustadzah|ustazah|ustadz|ustaz|usth|ust)\b\.?\s*/i, "").trim(), /* tanpa sebutan Ust./Usth. (16 Des 2026) */ label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
       ujian_manual: d.ujian_manual ?? "", diperbarui: d.diperbarui || null,
     };

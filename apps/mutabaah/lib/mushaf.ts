@@ -111,3 +111,23 @@ export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string) {
   isiCelah(sebelum); isiCelah(semua);
   return { sebelum, semua, lepas };
 }
+
+/** Hafalan awal semester menurut posisi (16 Des 2026): juz tuntas yang tidak tersentuh ziyadah semester ini + catatan sebelum
+ *  semester + bagian juz yang sedang dihafal sebelum ayat pertama semester ini (dihafal dari awal juz; Juz 30 tidak).
+ *  null bila catatan semester tidak terbaca. Dipakai untuk menguji angka hafalan awal yang dibulatkan (mis. "15 juz"). */
+export function barisAwalPosisi(catat: Catat[], dari: string, sampai: string, juzSelesai: number[]): number | null {
+  if (!M) return null;
+  const c = cakupanZiyadah(catat, dari, sampai);
+  if (!c) return null;
+  const baru = new Uint8Array(6236); for (let i = 0; i < 6236; i++) baru[i] = c.semua[i] && !c.sebelum[i] ? 1 : 0;
+  const pilih = new Uint8Array(c.sebelum);
+  for (const j of juzSelesai) {
+    if (j < 1 || j > 30) continue;
+    const [a, b] = rentangJuz(j); let kena = false;
+    for (let i = a; i <= b; i++) if (baru[i]) { kena = true; break; }
+    if (!kena) for (let i = a; i <= b; i++) pilih[i] = 1;
+  }
+  let pertama = -1; for (let i = 0; i < 6236; i++) if (baru[i]) { pertama = i; break; }
+  if (pertama >= 0) { const j = juzDari(pertama); if (j !== 30) for (let i = JUZ_IDX[j - 1]; i < pertama; i++) pilih[i] = 1; }
+  return barisDariPilih(pilih);
+}
