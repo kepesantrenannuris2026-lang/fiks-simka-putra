@@ -164,7 +164,7 @@ async function kamarList(a: Actor, ta: string, sem: number) {
         LEFT JOIN rapor_pesantren.anggota g ON g.kamar_id=k.id LEFT JOIN public.santri s ON s.id=g.santri_id AND s.aktif
         LEFT JOIN rapor_pesantren.nilai n ON n.santri_id=s.id AND n.tahun_ajaran=$3 AND n.semester=$4
         WHERE k.aktif AND ($2 OR k.wali_username=$1 OR ${KAMAR_UNIT}=ANY($5::text[]) OR EXISTS (SELECT 1 FROM rapor_pesantren.anggota x WHERE x.kamar_id=k.id AND x.wali_username=$1))
-        GROUP BY k.id,w.nama ORDER BY k.lingkungan,array_position(ARRAY['SMP','SMA','MA'],k.unit),k.tingkat::int,k.urut`, [a.username, a.admin, ta, sem || 0, a.units, a.koordinator])).rows;
+        GROUP BY k.id,w.nama,w.nama_rapor ORDER BY k.lingkungan,array_position(ARRAY['SMP','SMA','MA'],k.unit),k.tingkat::int,k.urut`, [a.username, a.admin, ta, sem || 0, a.units, a.koordinator])).rows;
 }
 // Daftar nama santri di semua kamar yang dapat diakses (untuk pencarian nama lintas kamar di Yaumiyyah › Nilai).
 // Ikut dikirim: butir nilai Kajian Kitab & Pidato yang SUDAH terisi per santri (periode aktif), untuk progres per jenjang/kajian.
