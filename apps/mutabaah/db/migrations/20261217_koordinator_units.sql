@@ -1,0 +1,1 @@
+-- 17 Des 2026: unit koordinasi untuk verifikasi Rapor Al-Qur'an (lihat migrasi Supabase koordinator_units_fn).

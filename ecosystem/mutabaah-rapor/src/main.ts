@@ -111,6 +111,7 @@ async function openEditor(ctx: Ctx | null, nama?: string) {
   if (!$('#mrp-style')) document.head.insertAdjacentHTML('beforeend', `<style id="mrp-style">${RAPOR_CSS}</style>`);
   if (!st.logo) fetch('/logo-mark.png').then((r) => r.blob()).then((b) => new Promise<string>((ok) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.readAsDataURL(b); })).then((u) => { st.logo = u; draw(); }).catch(() => {});
   document.documentElement.classList.add('mrp-lock');
+  rpc('getHalaqahVerifikasi', st.ctx.ta, st.ctx.sem).then((d: any) => { st.verHalaqah = d?.halaqah || []; if (st.verHalaqah.length && st.list.length) render(); }).catch(() => {});
   await load(nama);
 }
 async function load(nama?: string) {
@@ -134,7 +135,7 @@ function shell(body: string) {
   root.innerHTML = `<header class="mrp-head"><div class="mrp-title"><small>Rapor Al-Qur'an</small><b>Pratinjau &amp; edit</b></div>
     <select data-a="periode" aria-label="Periode">${pOpt}</select>
     <select data-a="halaqah" aria-label="Halaqah">${c.halaqah.map((h) => `<option value="${esc(h.key)}" ${h.key === c.hk ? 'selected' : ''}>${esc(h.label)}</option>`).join('')}</select>
-    <span class="mrp-grow"></span><button class="mrp-btn" data-a="close">${IC.x}Tutup</button></header><div class="mrp-body">${body}</div>`;
+    <span class="mrp-grow"></span>${st.verHalaqah?.length ? `<button class="mrp-btn" data-a="verlist">${IC.check}Verifikasi halaqah lain</button>` : ''}<button class="mrp-btn" data-a="close">${IC.x}Tutup</button></header><div class="mrp-body">${body}</div>`;
   saveBar();
 }
 function render() {
@@ -146,6 +147,7 @@ function render() {
     <section class="mrp-preview"><div class="mrp-actions"><span class="mrp-muted">F4 · 215 × 330 mm · 1 lembar</span><span class="mrp-grow"></span>
       <button class="mrp-btn" data-a="print1">${IC.print}Cetak santri ini</button><button class="mrp-btn" data-a="pdf1">${IC.pdf}PDF santri ini</button>
       <button class="mrp-btn primary" data-a="printsel" ${n ? '' : 'disabled'}>${IC.print}Cetak ${n || ''} terpilih</button><button class="mrp-btn primary" data-a="pdfsel" ${n ? '' : 'disabled'}>${IC.pdf}PDF ${n || ''} terpilih</button></div>
+      <div id="mrp-verif" class="mrp-verif"></div>
       <p class="mrp-muted mrp-tip">Klik nilai, catatan, kelas, tanggal, ujian, tahsin (termasuk jalur santri &amp; Iqro'), riwayat hafalan, atau ketidakhadiran pada rapor untuk mengubahnya. Perubahan tersimpan otomatis ke Mutabaah. Teks hijau = otomatis dari aplikasi. Kamar diambil dari data kamar Rapor Pesantren.</p>
       <div class="mrp-scroll"><div id="mrp-preview"></div></div></section></div>`);
   draw();
@@ -153,7 +155,8 @@ function render() {
 function draw() {
   const box = $('#mrp-preview'); if (!box) return;
   const r = byId(st.current); if (!r) { box.innerHTML = ''; return; }
-  box.innerHTML = raporHTML(r, st.logo, true);
+  box.innerHTML = raporHTML(r, st.logo, r.boleh_ubah !== false);
+  const vb = $('#mrp-verif'); if (vb) vb.innerHTML = verifBar(r);
   const pg = $<HTMLElement>('.rt-page', box); if (pg) fitPage(pg);
   const sc = $<HTMLElement>('.mrp-scroll'); if (sc && pg) { const k = Math.min(1, (sc.clientWidth - 10) / pg.offsetWidth); box.style.transform = `scale(${k})`; box.style.height = pg.offsetHeight * k + 'px'; }
 }
@@ -199,6 +202,7 @@ function saveBar() {
 }
 function popover(target: HTMLElement) {
   const key = target.dataset.edit!; const r = byId(st.current); if (!r) return;
+  if (r.boleh_ubah === false) { toast('Rapor halaqah ini hanya untuk dilihat & diverifikasi.', true); return; }
   $('.mrp-pop')?.remove();
   const pop = document.createElement('div'); pop.className = 'mrp-pop'; pop.setAttribute('role', 'dialog');
   const btns = '<div class="mrp-pop-act"><button class="mrp-btn" data-x="batal">Batal</button><button class="mrp-btn accent" data-x="ok">Simpan</button></div>';
@@ -342,6 +346,18 @@ document.addEventListener('click', (e) => {
   else if (a === 'pdf1') pdf([st.current]);
   else if (a === 'printsel') printPages(sel());
   else if (a === 'pdfsel') pdf(sel());
+  else if (a === 'verif1') verifikasi([st.current], false);
+  else if (a === 'verbatal') verifikasi([st.current], true);
+  else if (a === 'verall') verifikasi(st.list.filter((r: any) => r.bisa_verifikasi).map((r: any) => r.santri.id), false);
+  else if (a === 'riw1') riwayat(st.current);
+  else if (a === 'riwhk') riwayat('');
+  else if (a === 'cek') cekData();
+  else if (a === 'aicat') aiCatatan();
+  else if (a === 'airiw') aiRiwayat();
+  else if (a === 'verlist') daftarVerifikasi();
+  else if (a === 'verbuka') { flush().then(() => { const h = st.verHalaqah.find((x: any) => x.key === t.dataset.hk); if (h && !st.ctx.halaqah.some((x: any) => x.key === h.key)) st.ctx.halaqah.push({ key: h.key, label: `${h.label} · ${h.musyrif} (verifikasi)` }); st.ctx.hk = t.dataset.hk; st.sel = new Set(); $('#mrp-modal')?.remove(); load(); }); }
+  else if (a === 'modaltutup') $('#mrp-modal')?.remove();
+  else if (a === 'aipakai') aiPakai(t.dataset.k!);
 });
 document.addEventListener('change', async (e) => {
   if (!st.open) return;
@@ -354,6 +370,7 @@ document.addEventListener('keydown', (e) => {
   if (!st.open) return;
   const t = e.target as HTMLElement;
   if ((e.key === 'Enter' || e.key === ' ') && t.dataset?.edit && t.closest('#mrp-preview')) { e.preventDefault(); popover(t); }
+  else if (e.key === 'Escape' && $('#mrp-modal')) $('#mrp-modal')!.remove();
   else if (e.key === 'Escape' && !$('.mrp-pop')) close();
 });
 addEventListener('resize', () => st.open && draw());
@@ -361,3 +378,139 @@ addEventListener('beforeunload', (e) => { if (st.pending.size) { flush(); e.prev
 // HP: aplikasi ditinggalkan/dikunci → kirim segera; masih ada yang tertunda → coba ulang tiap 15 detik.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && st.pending.size) { clearTimeout(st.timer); flush(); } });
 setInterval(() => { if (st.pending.size && !st.saving && navigator.onLine !== false) flush(); }, 15000);
+
+
+/* ---------- Verifikasi, riwayat pengisian, cek data & AI bawaan perangkat (17 Des 2026) ---------- */
+const tglPendek = (iso: string) => { try { return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+function verifBar(r: any) {
+  const v = r.verifikasi, nVer = st.list.filter((x: any) => x.verifikasi).length, bisa = st.list.filter((x: any) => x.bisa_verifikasi).length;
+  const status = v ? `<span class="mrp-chip ok">${IC.check}Terverifikasi · ${esc(v.nama || v.oleh)} · ${esc(tglPendek(v.pada))}</span>` : `<span class="mrp-chip">Belum diverifikasi</span>`;
+  return `${status}<small class="mrp-muted">${nVer}/${st.list.length} terverifikasi${r.boleh_ubah === false ? ' · hanya lihat' : ''}</small><span class="mrp-grow"></span>
+    ${r.bisa_verifikasi ? (v ? `<button class="mrp-btn" data-a="verbatal">Batalkan verifikasi</button>` : `<button class="mrp-btn accent" data-a="verif1">${IC.check}Verifikasi santri ini</button>`) : ''}
+    ${bisa > 1 ? `<button class="mrp-btn" data-a="verall">Verifikasi semua (${bisa})</button>` : ''}
+    <button class="mrp-btn" data-a="riw1">Riwayat santri</button><button class="mrp-btn" data-a="riwhk">Riwayat halaqah</button>
+    <button class="mrp-btn" data-a="cek">Cek data</button>
+    ${r.boleh_ubah !== false ? `<button class="mrp-btn" data-a="aicat">AI: catatan</button><button class="mrp-btn" data-a="airiw">AI: riwayat</button>` : ''}`;
+}
+function modal(judul: string, isi: string) {
+  $('#mrp-modal')?.remove();
+  const m = document.createElement('div'); m.id = 'mrp-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', judul);
+  m.innerHTML = `<div class="mrp-modal-box"><header><b>${esc(judul)}</b><span class="mrp-grow"></span><button class="mrp-btn" data-a="modaltutup">${IC.x}Tutup</button></header><div class="mrp-modal-isi">${isi}</div></div>`;
+  ($('#mrp') || document.body).append(m);
+  m.addEventListener('click', (e) => { if (e.target === m) m.remove(); });
+  return m;
+}
+async function verifikasi(ids: string[], batal: boolean) {
+  if (!ids.length) return;
+  await flush();
+  const nama = ids.length === 1 ? byId(ids[0])?.santri.nama : `${ids.length} santri`;
+  const teks = batal ? `Batalkan verifikasi rapor ${nama}?` : `Verifikasi rapor ${nama}?\n\nAngka total hafalan di rapor akan disimpan sebagai hafalan terverifikasi sampai bulan ini, sehingga Beranda, papan capaian & total hafalan mengikuti rapor. Catatan setoran pekanan tidak diubah. Rapor yang diubah sesudah diverifikasi perlu diverifikasi ulang.`;
+  if (!confirm(teks)) return;
+  try {
+    const res = await rpc('verifikasiRapor', ids, st.ctx.ta, st.ctx.sem, batal);
+    for (const h of res?.hasil || []) { const r = byId(h.id); if (r) r.verifikasi = h.verifikasi; }
+    toast(batal ? 'Verifikasi dibatalkan.' : `${(res?.hasil || []).length} rapor terverifikasi.`); draw();
+    st.verHalaqah && rpc('getHalaqahVerifikasi', st.ctx.ta, st.ctx.sem).then((d: any) => (st.verHalaqah = d?.halaqah || [])).catch(() => {});
+  } catch (e: any) { toast(e.message, true); }
+}
+async function daftarVerifikasi() {
+  const m = modal('Verifikasi rapor halaqah', '<div class="mrp-loading"><span></span>Memuat…</div>');
+  try {
+    const d = await rpc('getHalaqahVerifikasi', st.ctx.ta, st.ctx.sem); st.verHalaqah = d?.halaqah || [];
+    const isi = st.verHalaqah.length ? `<ul class="mrp-riw">${st.verHalaqah.map((h: any) => `<li><button class="mrp-btn" data-a="verbuka" data-hk="${esc(h.key)}">Buka</button> <b>${esc(h.musyrif)}</b> · ${esc(h.unit)} · ${esc(h.label)} <small class="mrp-muted">${h.terverifikasi}/${h.jumlah} terverifikasi</small></li>`).join('')}</ul>` : '<p>Tidak ada halaqah lain dalam kewenangan verifikasi Anda.</p>';
+    ($('.mrp-modal-isi', m) as HTMLElement).innerHTML = isi;
+  } catch (e: any) { ($('.mrp-modal-isi', m) as HTMLElement).innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+const nilaiRiw = (v: any): string => v == null || v === '' ? '—' : typeof v === 'string' ? v : Array.isArray(v) ? v.map((x: any) => (x && typeof x === 'object' ? [x.judul, x.isi].filter(Boolean).join(': ') : String(x))).join(' · ')
+  : typeof v === 'object' ? (v.p !== undefined && v.k !== undefined ? [v.p, v.k].filter(Boolean).join(' — ') : Object.entries(v).filter(([, x]) => x !== '' && x != null).map(([k, x]) => `${k}: ${typeof x === 'object' ? JSON.stringify(x) : x}`).join(', ')) : String(v);
+async function riwayat(sid: string) {
+  const judul = sid ? `Riwayat pengisian · ${byId(sid)?.santri.nama || ''}` : 'Riwayat pengisian halaqah';
+  const m = modal(judul, '<div class="mrp-loading"><span></span>Memuat…</div>');
+  try {
+    const d = await rpc('getRiwayatRapor', st.ctx.hk, sid || null, st.ctx.ta, st.ctx.sem);
+    const aksi: Record<string, string> = { UPDATE: 'mengubah', VERIFIKASI: 'memverifikasi', BATAL_VERIFIKASI: 'membatalkan verifikasi', CREATE_UPDATE: 'mengisi' };
+    const rows = (d?.riwayat || []).map((x: any) => `<li><div><b>${esc(x.nama)}</b> ${aksi[x.aksi] || esc(x.aksi.toLowerCase())}${sid ? '' : ` · <b>${esc(x.santri)}</b>`} <small class="mrp-muted">${esc(tglPendek(x.waktu))}</small></div>
+      ${x.rinci.length ? `<table class="mrp-riw-t">${x.rinci.map((c: any) => `<tr><th>${esc(c.bagian)}</th><td><s>${esc(nilaiRiw(c.sebelum))}</s></td><td>→ ${esc(nilaiRiw(c.sesudah))}</td></tr>`).join('')}</table>` : x.bagian.length ? `<small class="mrp-muted">Bagian: ${esc(x.bagian.join(', '))} (rincian sebelum/sesudah tercatat mulai 17 Des 2026)</small>` : ''}</li>`).join('');
+    ($('.mrp-modal-isi', m) as HTMLElement).innerHTML = rows ? `<ul class="mrp-riw">${rows}</ul>` : '<p>Belum ada riwayat pengisian.</p>';
+  } catch (e: any) { ($('.mrp-modal-isi', m) as HTMLElement).innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+const num = (v: any) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
+function cekData() {
+  const r = byId(st.current); if (!r) return;
+  const out: { lv: string; t: string }[] = [], rk = r.rekap || {};
+  const awal = num(rk.hafalan_awal), z = num(rk.ziyadah), tot = num(rk.total), tgt = num(rk.target_semester);
+  if (Number.isFinite(awal) && Number.isFinite(z) && Number.isFinite(tot) && Math.abs(awal + z / 20 - tot) > 0.15) out.push({ lv: 'warn', t: `Total hafalan ${rk.total} juz ≠ hafalan awal ${rk.hafalan_awal} juz + ziyadah ${rk.ziyadah} hlm (= ${(awal + z / 20).toFixed(2).replace('.', ',')} juz).` });
+  if (Number.isFinite(z) && z > 60) out.push({ lv: 'warn', t: `Ziyadah ${rk.ziyadah} halaman dalam satu semester tidak biasa — pastikan bukan total hafalan.` });
+  if (Number.isFinite(tot) && Number.isFinite(awal) && tot < awal) out.push({ lv: 'err', t: 'Total hafalan lebih kecil dari hafalan awal.' });
+  if (Number.isFinite(tgt) && tgt > 0 && Number.isFinite(z)) { const capai = z >= tgt * 20; if (rk.capaian && /^tercapai$/i.test(rk.capaian) !== capai) out.push({ lv: 'warn', t: `Status target "${rk.capaian}" tidak sesuai ziyadah ${rk.ziyadah} hlm (target ${tgt * 20} hlm).` }); }
+  const m = String(r.catatan || '').match(/Hafalan bertambah ([0-9]+(?:[.,][0-9]+)?) halaman/);
+  if (m && Number.isFinite(z) && Math.abs(num(m[1]) - z) > 0.05) out.push({ lv: 'warn', t: `Catatan pembinaan menyebut ${m[1]} halaman, ringkasan menyebut ${rk.ziyadah} halaman.` });
+  const kosong = (r.aspek || []).filter((a: any) => !a.predikat).map((a: any) => a.label);
+  if (kosong.length) out.push({ lv: 'info', t: `Nilai belum diisi: ${kosong.join(', ')}.` });
+  const tanpa = (r.ziyadah_catatan || []).filter((c: any) => !c.teks && c.baris > 0);
+  if (tanpa.length) out.push({ lv: 'info', t: `${tanpa.length} setoran ziyadah tanpa nama surat (${tanpa.map((c: any) => `${c.ym} p${c.pekan}`).join(', ')}) — angka ziyadah memakai jumlah halaman yang diisi.` });
+  const zr = (r.riwayat || []).find((x: any) => /ziyadah/i.test(x.judul));
+  const mh = zr && String(zr.isi).match(/\(([0-9]+(?:[.,][0-9]+)?)\s*hlm\)/);
+  if (mh && Number.isFinite(z) && Math.abs(num(mh[1]) - z) > 0.05) out.push({ lv: 'warn', t: `Riwayat hafalan menyebut ${mh[1]} hlm, ringkasan menyebut ${rk.ziyadah} hlm.` });
+  if (!r.catatan) out.push({ lv: 'info', t: 'Catatan pembinaan masih kosong.' });
+  modal(`Cek data · ${r.santri.nama}`, out.length ? `<ul class="mrp-cek">${out.map((x) => `<li class="${x.lv}">${esc(x.t)}</li>`).join('')}</ul><p class="mrp-muted mrp-small">Pemeriksaan otomatis di perangkat ini; tidak mengubah data.</p>` : `<p>${IC.check} Tidak ditemukan kejanggalan.</p>`);
+}
+/* AI bawaan perangkat: Chrome (Gemini Nano, Prompt API). Data yang dikirim ke AI hanya rapor santri yang sedang dibuka —
+   sudah dibatasi server ke santri binaan/kewenangan akun ini — dan diproses di perangkat; tidak ada yang dikirim ke server lain. */
+let aiSesi: any = null, aiHasil: Record<string, string> = {};
+async function aiSiapkan(m: HTMLElement): Promise<any> {
+  const LM = (globalThis as any).LanguageModel;
+  const isi = $('.mrp-modal-isi', m) as HTMLElement;
+  if (!LM) { isi.innerHTML = '<p><b>AI bawaan perangkat belum tersedia di sini.</b></p><p class="mrp-muted">Fitur ini memakai AI yang terpasang di perangkat (Gemini Nano di Google Chrome versi baru untuk komputer). Di iPhone/Android, gunakan alat tulis AI dari keyboard/sistem (mis. Writing Tools) langsung di kotak catatan.</p>'; return null; }
+  if (aiSesi) return aiSesi;
+  try {
+    const ada = await LM.availability();
+    if (ada === 'unavailable') { isi.innerHTML = '<p><b>Perangkat ini tidak mendukung AI bawaan.</b></p>'; return null; }
+    isi.innerHTML = `<p>${ada === 'available' ? 'Menyiapkan AI di perangkat…' : 'Mengunduh model AI ke perangkat (sekali saja)… <b id="mrp-ai-pr">0%</b>'}</p>`;
+    aiSesi = await LM.create({
+      initialPrompts: [{ role: 'system', content: 'Anda membantu musyrif/ah pesantren mengisi rapor Al-Qur\'an. Tulis dalam bahasa Indonesia yang santun dan ringkas. Gunakan HANYA data yang diberikan; jangan menambah fakta, nama, atau angka.' }],
+      monitor(mon: any) { mon.addEventListener('downloadprogress', (e: any) => { const b = document.getElementById('mrp-ai-pr'); if (b) b.textContent = Math.round((e.loaded || 0) * 100) + '%'; }); },
+    });
+    return aiSesi;
+  } catch (e: any) { isi.innerHTML = `<p>AI bawaan gagal disiapkan: ${esc(e.message || String(e))}</p>`; return null; }
+}
+function dataRingkas(r: any) {
+  return { jalur: r.jalur, rekap: r.rekap, nilai: (r.aspek || []).map((a: any) => ({ aspek: a.label, predikat: a.predikat, catatan: a.keterangan })), ujian: r.ujian?.nilai ?? null, kkm_lulus: r.ujian?.lulus ?? null,
+    tahsin: r.tahsin?.rata_teks || r.tahsin?.predikat || null, murajaah_rata: r.murajaah?.rata ?? null, ketidakhadiran: { sakit: r.absen?.sakit, izin: r.absen?.izin, alpa: r.absen?.alpa }, riwayat: r.riwayat };
+}
+async function aiJalankan(judul: string, kunci: string, prompt: string) {
+  const r = byId(st.current); if (!r) return;
+  const m = modal(`${judul} · ${r.santri.nama}`, '<div class="mrp-loading"><span></span>Menyiapkan…</div>');
+  const ses = await aiSiapkan(m); if (!ses) return;
+  const isi = $('.mrp-modal-isi', m) as HTMLElement;
+  isi.innerHTML = '<div class="mrp-loading"><span></span>AI sedang menulis di perangkat ini…</div>';
+  try {
+    const sesi = await ses.clone();
+    const out = String(await sesi.prompt(prompt)).trim(); sesi.destroy?.();
+    aiHasil[kunci] = out;
+    isi.innerHTML = `<p class="mrp-muted mrp-small">Usulan AI — periksa dan ubah bila perlu sebelum dipakai.</p><textarea id="mrp-ai-out" rows="7" maxlength="${kunci === 'catatan' ? 1000 : 220}">${esc(out)}</textarea>
+      <div class="mrp-pop-act"><span class="mrp-grow"></span><button class="mrp-btn" data-a="modaltutup">Batal</button><button class="mrp-btn accent" data-a="aipakai" data-k="${kunci}">Pakai</button></div>`;
+  } catch (e: any) { isi.innerHTML = `<p>AI gagal: ${esc(e.message || String(e))}</p>`; }
+}
+function aiCatatan() {
+  const r = byId(st.current); if (!r) return;
+  aiJalankan('AI: catatan pembinaan', 'catatan', `Susun catatan pembinaan rapor Al-Qur'an (2–4 kalimat, maksimal 600 karakter) untuk santri dengan data berikut. Sebut capaian ziyadah (halaman) dan target, kekuatan, hal yang perlu ditingkatkan, dan motivasi singkat. Tanpa salam, tanpa nama santri.\nDATA: ${JSON.stringify(dataRingkas(r))}`);
+}
+function aiRiwayat() {
+  const r = byId(st.current); if (!r) return;
+  const cat = (r.ziyadah_catatan || []).filter((c: any) => c.teks).map((c: any) => `${c.ym} pekan ${c.pekan}: ${c.teks}`).join('\n');
+  if (!cat) { toast('Belum ada catatan surat ziyadah semester ini.', true); return; }
+  aiJalankan('AI: ringkas riwayat hafalan', 'riwayat', `Ringkas catatan setoran ziyadah berikut menjadi satu baris rentang hafalan baku, urut sesuai urutan hafalan, gabungkan rentang yang bersambung, format seperti "An-Naba' – An-Nas; Al-Mulk – Al-Haqqah 8". Jawab hanya baris rentangnya (maks. 160 karakter), tanpa penjelasan.\nCATATAN:\n${cat}`);
+}
+function aiPakai(k: string) {
+  const r = byId(st.current); const v = ($('#mrp-ai-out') as HTMLTextAreaElement | null)?.value.trim(); if (!r || !v) return;
+  const id = r.santri.id;
+  if (k === 'catatan') { r.catatan = v; r.catatan_otomatis = false; queue(id, (x) => (x.catatan = r.catatan)); }
+  else if (k === 'riwayat') {
+    const rw = (r.riwayat || []).map((x: any) => ({ ...x })); const i = rw.findIndex((x: any) => /ziyadah/i.test(x.judul));
+    const hlm = r.rekap?.ziyadah ? ` (${r.rekap.ziyadah} hlm)` : '';
+    if (i >= 0) rw[i].isi = v.replace(/\s*\([^)]*hlm\)\s*$/, '') + hlm; else rw.push({ judul: 'Ziyadah', isi: v + hlm });
+    r.riwayat = rw; r.riwayat_diubah = true; queue(id, (x) => (x.pelengkap.riwayat = rw));
+  }
+  $('#mrp-modal')?.remove(); draw(); toast('Usulan AI dipakai. Tersimpan otomatis.');
+}

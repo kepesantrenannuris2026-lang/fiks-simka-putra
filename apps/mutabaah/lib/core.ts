@@ -2314,7 +2314,9 @@ async function susunRapor(list: any[], periode: any) {
     // Status tahsin/Iqro' ditampilkan terpisah (bagian C), tidak memengaruhi capaian target hafalan.
     const capaian = tgt.semester === 0 ? "" : tuntasHafalan ? "Tercapai" : "Belum tercapai";
     const rekapAuto = {
-      hafalan_awal: angkaJuz(awal / T.BARIS_PER_JUZ), ziyadah: angkaId(p.ziyadah / 15), total: angkaJuz(totalAkhir / T.BARIS_PER_JUZ),
+      // 17 Des 2026: bila ziyadah diisi manual, total = hafalan awal + ziyadah manual (dulu total tetap angka otomatis).
+      hafalan_awal: angkaJuz(awal / T.BARIS_PER_JUZ), ziyadah: angkaId(p.ziyadah / 15),
+      total: angkaJuz((String(d.rekap?.ziyadah ?? "").trim() !== "" && Number.isFinite(zManual) ? awal + zManual * 15 : totalAkhir) / T.BARIS_PER_JUZ),
       murajaah: String(murajaahHal), target_semester: String(tgt.semester), target_tahunan: String(tgt.tahunan), capaian,
     };
     const rekap = { ...rekapAuto, ...Object.fromEntries(Object.entries(d.rekap || {}).filter(([, v]) => v !== "" && v != null)) };
@@ -2363,6 +2365,8 @@ async function susunRapor(list: any[], periode: any) {
       // Riwayat hafalan dapat diubah di Pratinjau & edit; kosong = kembali otomatis.
       riwayat: Array.isArray(d.riwayat) && d.riwayat.length ? d.riwayat : riwayat, riwayat_auto: riwayat, riwayat_diubah: Array.isArray(d.riwayat) && d.riwayat.length > 0,
       // 16 Des 2026: kalimat otomatis "Hafalan bertambah N halaman" yang sudah tersimpan mengikuti angka ziyadah rapor terkini.
+      verifikasi: d.verifikasi || null,
+      ziyadah_catatan: (catSem[s.id] || []).filter((c) => c.ym >= periode.dari && c.ym <= periode.sampai).slice(-40).map((c) => ({ ym: c.ym, pekan: c.pekan, baris: c.baris, teks: c.teks })),
       catatan: r.catatan ? (zHal > 0 ? String(r.catatan).replace(/Hafalan bertambah [0-9]+(?:[.,][0-9]+)? halaman/, `Hafalan bertambah ${String(zHal).replace(".", ",")} halaman`) : r.catatan) : catatanAuto, catatan_otomatis: !r.catatan, catatan_auto: catatanAuto,
       ttd: { tempat: "Tengaran", tanggal: d.tanggal || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(d.muhaffiz || "").trim() || muhaffizAuto, muhaffiz_auto: muhaffizAuto, muhaffiz_username: nr?.username || "", muhaffiz_diubah: !!String(d.muhaffiz || "").trim(), label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
       ujian_manual: d.ujian_manual ?? "", diperbarui: d.diperbarui || null,
@@ -2394,9 +2398,99 @@ export async function getRaporSemester(u: User, santriId: any, ta?: any, sem?: a
 }
 export async function getRaporHalaqah(u: User, hk: any, ta?: any, sem?: any) {
   const periode = semDari(ta, sem), key = String(hk || "");
-  const list = (await santriForUser(u)).filter((s: any) => s.halaqah_key === key);
+  let list = (await santriForUser(u)).filter((s: any) => s.halaqah_key === key), bolehUbah = true;
+  if (!list.length) { list = (await santriVerifikasi(u)).filter((s: any) => s.halaqah_key === key); bolehUbah = false; }
   if (!list.length) throw new Error("Halaqah tidak ditemukan atau bukan binaan Anda.");
-  return { periode, santri: await susunRapor(list, periode) };
+  const ver = new Set((await santriVerifikasi(u)).filter((s: any) => isPimpinan(u) || norm(s.musyrif) !== norm(u.musyrif_master || u.nama)).map((s: any) => s.id));
+  return { periode, boleh_ubah: bolehUbah, santri: (await susunRapor(list, periode)).map((r: any) => ({ ...r, boleh_ubah: bolehUbah, bisa_verifikasi: ver.has(r.santri.id) })) };
+}
+
+/* ============ Verifikasi & riwayat rapor (17 Des 2026) ============
+ * Pimpinan memverifikasi semua halaqah; koordinator unit (Pengaturan Rapor Pesantren > Koordinator) memverifikasi halaqah di
+ * unitnya, kecuali binaannya sendiri. Verifikasi menyimpan angka rapor (total hafalan) sebagai hafalan terverifikasi s.d. bulan
+ * berjalan, sehingga Beranda, papan capaian & total hafalan mengikuti rapor; catatan setoran pekanan tidak diubah. */
+async function koorUnits(u: User): Promise<string[]> {
+  if (isPimpinan(u)) return [];
+  try { return (await q("SELECT public.koordinator_units($1) AS u", [u.username]))[0]?.u || []; } catch { return []; }
+}
+async function santriVerifikasi(u: User): Promise<any[]> {
+  if (isPimpinan(u)) return await readMaster();
+  const units = await koorUnits(u);
+  if (!units.length) return [];
+  return (await readMaster()).filter((s: any) => units.includes(s.unit));
+}
+export async function getHalaqahVerifikasi(u: User, ta?: any, sem?: any) {
+  const periode = semDari(ta, sem), my = norm(u.musyrif_master || u.nama);
+  const list = (await santriVerifikasi(u)).filter((s: any) => isPimpinan(u) || norm(s.musyrif) !== my);
+  if (!list.length) return { periode, halaqah: [] };
+  const ver = new Set((await q(`SELECT santri_id FROM rapor_semester WHERE tahun_ajaran=$1 AND semester=$2 AND santri_id = ANY($3) AND data ? 'verifikasi' AND data->'verifikasi' <> 'null'::jsonb`,
+    [periode.tahun_ajaran, periode.semester, list.map((s: any) => s.id)])).map((r: any) => r.santri_id));
+  const m: Record<string, any> = {};
+  for (const s of list) { const h = (m[s.halaqah_key] ||= { key: s.halaqah_key, label: s.halaqah, musyrif: s.musyrif, unit: s.unit, jumlah: 0, terverifikasi: 0 }); h.jumlah++; if (ver.has(s.id)) h.terverifikasi++; }
+  return { periode, halaqah: Object.values(m).sort((a: any, b: any) => String(a.unit).localeCompare(b.unit) || String(a.musyrif).localeCompare(b.musyrif)) };
+}
+const angkaKoma = (v: any) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
+export async function verifikasiRapor(u: User, ids: any, ta: any, sem: any, batal: any, ctx: Ctx) {
+  const periode = semDari(ta, sem), my = norm(u.musyrif_master || u.nama);
+  if (!Array.isArray(ids) || !ids.length || ids.length > 80) throw new Error("Pilih 1–80 santri.");
+  const boleh = new Map((await santriVerifikasi(u)).map((s: any) => [s.id, s]));
+  const list = ids.map((id: any) => boleh.get(String(id))).filter(Boolean);
+  if (list.length !== ids.length) throw new Error("Sebagian santri di luar kewenangan verifikasi Anda.");
+  if (!isPimpinan(u) && list.some((s: any) => norm(s.musyrif) === my)) throw new Error("Rapor santri binaan sendiri diverifikasi oleh pimpinan atau koordinator lain.");
+  const raps = batal ? [] : await susunRapor(list, periode);
+  const n = U.nowWib(), ym = periode.sampai < n.ym ? periode.sampai : n.ym, pada = new Date().toISOString();
+  const hasil: any[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i], id = `${s.id}|${periode.tahun_ajaran}|${periode.semester}`;
+    let ver: any = null;
+    if (!batal) {
+      const r = raps[i], tj = angkaKoma(r.rekap.total), zh = angkaKoma(r.rekap.ziyadah);
+      if (!Number.isFinite(tj) || tj < 0 || tj > 30) throw new Error(`${s.nama}: total hafalan rapor tidak terbaca.`);
+      ver = { oleh: U.clip(u.username, 100), nama: U.clip(u.nama, 120), pada, total_baris: Math.round(tj * T.BARIS_PER_JUZ), ziyadah_hal: Number.isFinite(zh) ? zh : null, sampai_ym: ym };
+    }
+    await tx(async (run) => {
+      const lama = (await run("SELECT data FROM rapor_semester WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3 FOR UPDATE", [s.id, periode.tahun_ajaran, periode.semester]))[0]?.data || {};
+      await run(`INSERT INTO rapor_semester (santri_id, tahun_ajaran, semester, data, diperbarui_oleh, diperbarui_pada) VALUES ($1,$2,$3,$4,$5,now())
+        ON CONFLICT (santri_id, tahun_ajaran, semester) DO UPDATE SET data=EXCLUDED.data, diperbarui_oleh=EXCLUDED.diperbarui_oleh, diperbarui_pada=now()`,
+        [s.id, periode.tahun_ajaran, periode.semester, JSON.stringify({ ...lama, verifikasi: ver }), U.clip(u.username, 100)]);
+      await audit(run, u, batal ? "BATAL_VERIFIKASI" : "VERIFIKASI", "RaporSemester", id, { verifikasi: lama.verifikasi || null }, { verifikasi: ver });
+    });
+    if (ver) await upsertHafalan(u, s, { baris_terverifikasi: ver.total_baris, terverifikasi_sampai_ym: ym, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: pada,
+      keterangan: U.safeText(`Verifikasi rapor ${periode.tahun_ajaran} smt ${periode.semester}`, 1000) }, "VERIFY_RAPOR", ctx);
+    hasil.push({ id: s.id, verifikasi: ver });
+  }
+  return { ok: true, hasil };
+}
+const LABEL_RIWAYAT: Record<string, string> = { rekap: "Ringkasan capaian", riwayat: "Riwayat hafalan", catatan: "Catatan pembinaan", absen: "Ketidakhadiran", ujian_manual: "Nilai ujian", kelas: "Kelas", kamar: "Kamar",
+  tanggal: "Tanggal", muhaffiz: "Nama musyrif/ah", jalur: "Jalur", iqro: "Iqro'", iqro_lulus: "Lulus tahsin", tahsin_aktif: "Tahap tahsin", tahsin_materi: "Materi tahsin", murajaah: "Murajaah", surat: "Nilai surat",
+  perempat: "Sertifikasi", templat: "Templat", verifikasi: "Verifikasi", nomor: "Nomor" };
+export async function getRiwayatRapor(u: User, hk: any, santriId: any, ta?: any, sem?: any) {
+  const periode = semDari(ta, sem);
+  let list: any[];
+  if (santriId) {
+    const sid = String(santriId);
+    const s = (await santriForUser(u)).find((x: any) => x.id === sid) || (await santriVerifikasi(u)).find((x: any) => x.id === sid);
+    if (!s) throw new Error("Santri di luar kewenangan Anda.");
+    list = [s];
+  } else {
+    const key = String(hk || "");
+    list = (await santriForUser(u)).filter((s: any) => s.halaqah_key === key);
+    if (!list.length) list = (await santriVerifikasi(u)).filter((s: any) => s.halaqah_key === key);
+    if (!list.length) throw new Error("Halaqah tidak ditemukan atau di luar kewenangan Anda.");
+  }
+  const nama = new Map(list.map((s: any) => [s.id, s.nama]));
+  const ids = list.map((s: any) => `${s.id}|${periode.tahun_ajaran}|${periode.semester}`);
+  const rows = await q(`SELECT a.waktu, a.username, coalesce(k.nama, a.username) AS nama, a.aksi, a.entitas_id, a.sebelum, a.sesudah FROM audit a LEFT JOIN akun k ON k.username = a.username
+    WHERE a.entitas = 'RaporSemester' AND a.entitas_id = ANY($1) ORDER BY a.waktu DESC LIMIT 300`, [ids]);
+  return {
+    periode,
+    riwayat: rows.map((r: any) => {
+      const sid = String(r.entitas_id).split("|")[0], ses = r.sesudah || {}, seb = r.sebelum || {};
+      const rinci = Object.keys(ses).filter((k) => k !== "bagian" && k !== "aspek").map((k) => ({ bagian: k.startsWith("aspek.") ? "Nilai " + k.slice(6) : LABEL_RIWAYAT[k] || k, sebelum: seb[k] ?? null, sesudah: ses[k] ?? null }));
+      const bagian = rinci.length ? [] : [...(ses.bagian || []).filter((k: string) => k !== "diperbarui").map((k: string) => LABEL_RIWAYAT[k] || k), ...(ses.aspek || []).map((k: string) => "Nilai " + k)];
+      return { waktu: r.waktu, username: r.username, nama: r.nama, aksi: r.aksi, santri_id: sid, santri: nama.get(sid) || "", rinci, bagian };
+    }),
+  };
 }
 
 const nilai100 = (v: any, label: string) => {
@@ -2475,6 +2569,13 @@ export async function saveRaporSemester(u: User, santriId: any, ta: any, sem: an
   const kolom = T.ASPEK.map((a) => a.key).filter((k) => aspek[k]);
   await tx(async (run) => {
     const lama = (await run("SELECT data FROM rapor_semester WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3 FOR UPDATE", [s.id, periode.tahun_ajaran, periode.semester]))[0]?.data || {};
+    // 17 Des 2026: rapor yang diubah sesudah diverifikasi perlu diverifikasi ulang.
+    if (lama.verifikasi && (Object.keys(patch).some((k) => k !== "diperbarui") || kolom.length || d.catatan !== undefined)) patch.verifikasi = null;
+    const ujLama = kolom.length || d.catatan !== undefined ? (await run(`SELECT ${[...kolom.flatMap((k) => [k, "ket_" + k]), "catatan"].join(",")} FROM ujian_semester WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3`, [s.id, periode.tahun_ajaran, periode.semester]))[0] || {} : {};
+    const audSeb: any = {}, audSes: any = {};
+    for (const k of Object.keys(patch)) if (k !== "diperbarui" && JSON.stringify(lama[k] ?? null) !== JSON.stringify(patch[k] ?? null)) { audSeb[k] = lama[k] ?? null; audSes[k] = patch[k] ?? null; }
+    for (const k of kolom) { const b = { p: ujLama[k] || "", k: ujLama["ket_" + k] || "" }, a = { p: String(aspek[k].p || ""), k: String(aspek[k].k || "") }; if (b.p !== a.p || b.k !== a.k) { audSeb["aspek." + k] = b; audSes["aspek." + k] = a; } }
+    if (d.catatan !== undefined && String(ujLama.catatan || "") !== String(d.catatan || "")) { audSeb.catatan = ujLama.catatan || ""; audSes.catatan = String(d.catatan || ""); }
     await run(`INSERT INTO rapor_semester (santri_id, tahun_ajaran, semester, data, diperbarui_oleh, diperbarui_pada) VALUES ($1,$2,$3,$4,$5,now())
       ON CONFLICT (santri_id, tahun_ajaran, semester) DO UPDATE SET data=EXCLUDED.data, diperbarui_oleh=EXCLUDED.diperbarui_oleh, diperbarui_pada=now()`,
       [s.id, periode.tahun_ajaran, periode.semester, JSON.stringify({ ...lama, ...patch }), U.clip(u.username, 100)]);
@@ -2487,7 +2588,7 @@ export async function saveRaporSemester(u: User, santriId: any, ta: any, sem: an
       await run(`INSERT INTO ujian_semester (${cols.join(",")}) VALUES (${cols.map((_, i) => "$" + (i + 1)).join(",")})
         ON CONFLICT (santri_id, tahun_ajaran, semester) DO UPDATE SET ${upd.map((c) => c + "=EXCLUDED." + c).join(",")}`, cols.map((c) => rec[c]));
     }
-    await audit(run, u, "UPDATE", "RaporSemester", id, null, { bagian: Object.keys(patch), aspek: Object.keys(aspek) });
+    await audit(run, u, "UPDATE", "RaporSemester", id, audSeb, { ...audSes, bagian: Object.keys(patch), aspek: Object.keys(aspek) });
   });
   const hasil = (await susunRapor([s], periode))[0];
   await antreRaporSheet(hasil, u);
