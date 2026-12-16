@@ -90,12 +90,29 @@ export function hitungZiyadah(catat: Catat[], dari: string, sampai: string): num
 export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string) {
   const sebelum = new Uint8Array(6236), semua = new Uint8Array(6236);
   let akhir: number | null = null, lepas = 0, terbaca = false;
+  // 17 Des 2026: setoran tanpa nama surat yang terletak di antara dua catatan surat dalam satu juz (mis. "An-Naba' – At-Takwir",
+  // lalu 2 pekan hanya jumlah halaman, lalu "Al-Qadr – An-Nas") dianggap mengisi celah di antara keduanya, bukan hafalan tambahan.
+  let tunda: { baris: number; dalam: boolean }[] = [];
+  const lepaskan = () => { for (const t of tunda) if (t.dalam) lepas += t.baris; tunda = []; };
   for (const c of catat) {
     if (sampai && c.ym > sampai) break;
     const dalam = !dari || c.ym >= dari, segs = c.teks ? bacaCatatan(c.teks) : [];
-    if (!segs.length) { if (dalam) lepas += Math.max(0, Number(c.baris) || 0); continue; }
+    if (!segs.length) { const b = Math.max(0, Number(c.baris) || 0); if (b > 0) tunda.push({ baris: b, dalam }); continue; }
     if (dalam) terbaca = true;
     for (let [x, y] of segs) {
+      if (tunda.length) {
+        let serap = false;
+        if (akhir != null && M && x > akhir + 1 && juzDari(akhir) === juzDari(x)) {
+          let celah = 0; for (let i = akhir + 1; i < x; i++) if (!semua[i]) celah += M.pjg[i];
+          const tb = tunda.reduce((n, t) => n + t.baris, 0);
+          if (celah <= 2 * tb + 45) {
+            const dlm = tunda.some((t) => t.dalam);
+            for (let i = akhir + 1; i < x; i++) { semua[i] = 1; if (!dlm) sebelum[i] = 1; }
+            serap = true; tunda = [];
+          }
+        }
+        if (!serap) lepaskan();
+      }
       if (x === y) {
         if (akhir != null && akhir < x && x - akhir <= 300) x = akhir + 1;
         else { const j = juzDari(x), a = JUZ_IDX[j - 1]; if (j !== 30) { let ada = false; for (let i = a; i < x; i++) if (semua[i]) { ada = true; break; } if (!ada) x = a; } }
@@ -107,6 +124,7 @@ export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string) {
       akhir = y;
     }
   }
+  lepaskan();
   if (!terbaca) return null;
   isiCelah(sebelum); isiCelah(semua);
   return { sebelum, semua, lepas };
