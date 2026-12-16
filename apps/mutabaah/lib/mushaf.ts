@@ -81,13 +81,13 @@ function isiCelah(pilih: Uint8Array) {
 }
 /** Ziyadah (baris) dalam rentang bulan [dari, sampai] (format "YYYY-MM"; dari kosong = sejak awal, ekslusif bila
  *  diakhiri "~"). catat harus urut waktu. null bila tidak ada catatan surat/ayat yang terbaca di rentang itu. */
-export function hitungZiyadah(catat: Catat[], dari: string, sampai: string): number | null {
+export function hitungZiyadah(catat: Catat[], dari: string, sampai: string, serap = true): number | null {
   if (!M) return null;
-  const c = cakupanZiyadah(catat, dari, sampai);
+  const c = cakupanZiyadah(catat, dari, sampai, serap);
   if (!c) return null;
   return Math.max(0, (barisDariPilih(c.semua) || 0) - (barisDariPilih(c.sebelum) || 0)) + c.lepas;
 }
-export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string) {
+export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string, serap = true) {
   const sebelum = new Uint8Array(6236), semua = new Uint8Array(6236);
   let akhir: number | null = null, lepas = 0, terbaca = false;
   // 17 Des 2026: setoran tanpa nama surat yang terletak di antara dua catatan surat dalam satu juz (mis. "An-Naba' – At-Takwir",
@@ -101,17 +101,17 @@ export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string) {
     if (dalam) terbaca = true;
     for (let [x, y] of segs) {
       if (tunda.length) {
-        let serap = false;
-        if (akhir != null && M && x > akhir + 1 && juzDari(akhir) === juzDari(x)) {
+        let diserap = false;
+        if (serap && akhir != null && M && x > akhir + 1 && juzDari(akhir) === juzDari(x)) {
           let celah = 0; for (let i = akhir + 1; i < x; i++) if (!semua[i]) celah += M.pjg[i];
           const tb = tunda.reduce((n, t) => n + t.baris, 0);
           if (celah <= 2 * tb + 45) {
             const dlm = tunda.some((t) => t.dalam);
             for (let i = akhir + 1; i < x; i++) { semua[i] = 1; if (!dlm) sebelum[i] = 1; }
-            serap = true; tunda = [];
+            diserap = true; tunda = [];
           }
         }
-        if (!serap) lepaskan();
+        if (!diserap) lepaskan();
       }
       if (x === y) {
         if (akhir != null && akhir < x && x - akhir <= 300) x = akhir + 1;
@@ -133,9 +133,9 @@ export function cakupanZiyadah(catat: Catat[], dari: string, sampai: string) {
 /** Hafalan awal semester menurut posisi (16 Des 2026): juz tuntas yang tidak tersentuh ziyadah semester ini + catatan sebelum
  *  semester + bagian juz yang sedang dihafal sebelum ayat pertama semester ini (dihafal dari awal juz; Juz 30 tidak).
  *  null bila catatan semester tidak terbaca. Dipakai untuk menguji angka hafalan awal yang dibulatkan (mis. "15 juz"). */
-export function barisAwalPosisi(catat: Catat[], dari: string, sampai: string, juzSelesai: number[]): number | null {
+export function barisAwalPosisi(catat: Catat[], dari: string, sampai: string, juzSelesai: number[], serap = true): number | null {
   if (!M) return null;
-  const c = cakupanZiyadah(catat, dari, sampai);
+  const c = cakupanZiyadah(catat, dari, sampai, serap);
   if (!c) return null;
   const baru = new Uint8Array(6236); for (let i = 0; i < 6236; i++) baru[i] = c.semua[i] && !c.sebelum[i] ? 1 : 0;
   const pilih = new Uint8Array(c.sebelum);

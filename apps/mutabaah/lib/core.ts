@@ -2225,13 +2225,16 @@ async function susunRapor(list: any[], periode: any) {
   return list.map((s) => {
     const r = uj[s.id] || {}, h = haf[s.id], d = sup[s.id] || {};
     let p = prog[s.id] || { ziyadah: 0, hadir: 0, pertemuan: 0, setoran: 0 };
-    const zTeks = catSem[s.id] ? MS.hitungZiyadah(catSem[s.id], periode.dari, periode.sampai) : null;
+    // 17 Des 2026: rapor yang sudah diperiksa musyrif/ah sebelum perubahan hitungan pagi ini (dan belum diubah lagi) memakai
+    // hitungan 16 Des (tanpa penyerapan setoran tanpa nama surat; total tidak dihitung ulang dari ziyadah manual).
+    const hitLama = d.hitung === "20261216";
+    const zTeks = catSem[s.id] ? MS.hitungZiyadah(catSem[s.id], periode.dari, periode.sampai, !hitLama) : null;
     if (zTeks != null && h?.total) {
       p = { ...p, ziyadah: zTeks };
       if (hv[s.id] && Number(hv[s.id].baris_awal) > 0) {
         const tot = (h.total.baris_total || 0) - (zSesudah[s.id] || 0);
         const zVer = tot - (Number(hv[s.id].baris_awal) || 0) - (zSebelum[s.id] || 0);
-        const awalPos = MS.barisAwalPosisi(catSem[s.id], periode.dari, periode.sampai, h.juz_selesai || []);
+        const awalPos = MS.barisAwalPosisi(catSem[s.id], periode.dari, periode.sampai, h.juz_selesai || [], !hitLama);
         const zPos = awalPos == null ? -1 : tot - awalPos;
         // Keduanya (verifikasi & posisi) menunjukkan hafalan lebih dari catatan → catatan tertinggal; ambil yang lebih kecil.
         if (zVer > zTeks + U.BARIS_PER_HAL && zPos > zTeks + U.BARIS_PER_HAL) p = { ...p, ziyadah: Math.min(zVer, zPos), ziyadah_setoran: zTeks };
@@ -2316,7 +2319,7 @@ async function susunRapor(list: any[], periode: any) {
     const rekapAuto = {
       // 17 Des 2026: bila ziyadah diisi manual, total = hafalan awal + ziyadah manual (dulu total tetap angka otomatis).
       hafalan_awal: angkaJuz(awal / T.BARIS_PER_JUZ), ziyadah: angkaId(p.ziyadah / 15),
-      total: angkaJuz((String(d.rekap?.ziyadah ?? "").trim() !== "" && Number.isFinite(zManual) ? awal + zManual * 15 : totalAkhir) / T.BARIS_PER_JUZ),
+      total: angkaJuz((!hitLama && String(d.rekap?.ziyadah ?? "").trim() !== "" && Number.isFinite(zManual) ? awal + zManual * 15 : totalAkhir) / T.BARIS_PER_JUZ),
       murajaah: String(murajaahHal), target_semester: String(tgt.semester), target_tahunan: String(tgt.tahunan), capaian,
     };
     const rekap = { ...rekapAuto, ...Object.fromEntries(Object.entries(d.rekap || {}).filter(([, v]) => v !== "" && v != null)) };
