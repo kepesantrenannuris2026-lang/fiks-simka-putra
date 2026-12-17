@@ -2307,6 +2307,8 @@ async function susunRapor(list: any[], periode: any) {
     const perempat: Record<number, Record<number, any>> = {};
     Object.entries(sert[s.id] || {}).forEach(([j, b]) => Object.entries(b).forEach(([bg, n]) => ((perempat[Number(j)] = perempat[Number(j)] || {})[Number(bg)] = { n: String(n), k: T.hurufNilai(n) })));
     Object.entries(d.perempat || {}).forEach(([j, b]: any) => (perempat[Number(j)] = { ...(perempat[Number(j)] || {}), ...b }));
+    // 17 Des 2026: kelas 9 & 12 yang sudah memulai sertifikasi — target semester tertulis "Sertifikasi" tanpa status tercapai.
+    const tgtR = [9, 12].includes(Number(s.tingkat)) && Object.keys(perempat).length ? { ...tgt, semester: 0 } : tgt;
 
     // Ringkasan hafalan (halaman/juz)
     const totalBaris = h?.total?.baris_total || 0, totalAkhir = Math.max(0, totalBaris - (zSesudah[s.id] || 0)), awal = Math.max(0, totalAkhir - p.ziyadah);
@@ -2314,19 +2316,20 @@ async function susunRapor(list: any[], periode: any) {
     // Isian manual "Ziyadah semester (hlm)" di editor rapor ikut menentukan capaian (angka yang tercetak = dasar status).
     const zManual = Number(String(d.rekap?.ziyadah ?? "").replace(",", "."));
     const zHal = String(d.rekap?.ziyadah ?? "").trim() !== "" && Number.isFinite(zManual) ? zManual : Math.round((p.ziyadah / 15) * 10) / 10;
-    const tuntasHafalan = tgt.semester ? zHal >= tgt.semester * 20 : null;
+    const tuntasHafalan = tgtR.semester ? zHal >= tgtR.semester * 20 : null;
     // Status tahsin: isian pelengkap; bila kosong, dari ujian semester materi "Tahsin / dasar" yang sudah final.
     const tahsinUjian = v2?.mode === "tahsin" && r.ujian_status === "final" && r.tahfidz_nilai != null ? Number(r.tahfidz_nilai) >= T.KKM : null;
     const iqroLulus = d.iqro_lulus == null ? tahsinUjian : !!d.iqro_lulus;
     // Status tahsin/Iqro' ditampilkan terpisah (bagian C), tidak memengaruhi capaian target hafalan.
-    const capaian = tgt.semester === 0 ? "" : tuntasHafalan ? "Tercapai" : "Belum tercapai";
+    const capaian = tgtR.semester === 0 ? "" : tuntasHafalan ? "Tercapai" : "Belum tercapai";
     const rekapAuto = {
       // 17 Des 2026: bila ziyadah diisi manual, total = hafalan awal + ziyadah manual (dulu total tetap angka otomatis).
       hafalan_awal: angkaJuz(awal / T.BARIS_PER_JUZ), ziyadah: angkaId(p.ziyadah / 15),
       total: angkaJuz((!hitLama && String(d.rekap?.ziyadah ?? "").trim() !== "" && Number.isFinite(zManual) ? awal + zManual * 15 : totalAkhir) / T.BARIS_PER_JUZ),
-      murajaah: String(murajaahHal), target_semester: String(tgt.semester), target_tahunan: String(tgt.tahunan), capaian,
+      murajaah: String(murajaahHal), target_semester: String(tgtR.semester), target_tahunan: String(tgt.tahunan), capaian,
     };
     const rekap = { ...rekapAuto, ...Object.fromEntries(Object.entries(d.rekap || {}).filter(([, v]) => v !== "" && v != null)) };
+    if (tgtR !== tgt) { rekap.target_semester = "0"; rekap.capaian = ""; } // "Sertifikasi" tanpa keterangan apa pun
     // 17 Des 2026: isian manual hafalan awal / ziyadah selalu menghitung ulang total (awal + ziyadah/20), kecuali total diisi manual.
     const isiM = (k: string) => String(d.rekap?.[k] ?? "").trim() !== "";
     if (!isiM("total") && (isiM("hafalan_awal") || isiM("ziyadah"))) {
@@ -2362,7 +2365,7 @@ async function susunRapor(list: any[], periode: any) {
       rata: tr.rata, n: tr.n, predikat: T.predikatMurajaah(tr.rata), rata_teks: tr.rata == null ? "" : angkaId(tr.rata) };
     const nr = namaRapor[String(s.musyrif || "").trim().replace(/\s+/g, " ").toLowerCase()];
     const muhaffizAuto = String(nr?.nama_rapor || "").trim() || tanpaSebutan(s.musyrif); // tanpa sebutan Ust./Usth.; nama di rapor dari akun (16 Des 2026)
-    const catatanAuto = T.narasiCatatan(pred, gender, { ziyadah_hal: zHal, target_juz: tgt.semester, murajaah_rata: m.rata, murajaah_n: m.n, ujian: nilaiUjian });
+    const catatanAuto = T.narasiCatatan(pred, gender, { ziyadah_hal: zHal, target_juz: tgtR.semester, murajaah_rata: m.rata, murajaah_n: m.n, ujian: nilaiUjian });
     const ab = abs[s.id] || { s: 0, i: 0, a: 0 }, abM = d.absen || {}, pilih = (x: any, y: any) => (x == null || x === "" ? y : x);
 
     return {
@@ -2370,7 +2373,7 @@ async function susunRapor(list: any[], periode: any) {
       periode: { tahun_ajaran: periode.tahun_ajaran, semester: periode.semester, nama: periode.nama, label: `${periode.tahun_ajaran.replace("/", "-")}/${periode.nama}`, semester_ke: semKe },
       identitas: { kelas: d.kelas || T.romawi(s.tingkat), kamar: kmr[s.id] || d.kamar || "", kamar_resmi: !!kmr[s.id], nomor: d.nomor || "" },
       templat: d.templat || T.templatOtomatis(s.tingkat, totalAkhir / T.BARIS_PER_JUZ),
-      aspek, ujian, target: tgt, tahsin, jalur, jalur_label: T.JALUR.find((j) => j.id === jalur)!.label,
+      aspek, ujian, target: tgtR, tahsin, jalur, jalur_label: T.JALUR.find((j) => j.id === jalur)!.label,
       murajaah: { ...m, halaman: murajaahHal, halaman_setoran: T.halamanBulat(m.baris), sertifikasi_bagian: ss.bagian, sertifikasi_hal: ss.hal, predikat: pred.murajaah || "" },
       absen: { sakit: Number(pilih(abM.sakit, ab.s)) || 0, izin: Number(pilih(abM.izin, ab.i)) || 0, alpa: Number(pilih(abM.alpa, ab.a)) || 0, otomatis: { sakit: ab.s || 0, izin: ab.i || 0, alpa: ab.a || 0 } },
       surat: suratAll, surat_auto: suratAuto, perempat, iqro: d.iqro || {}, iqro_lulus: iqroLulus,
