@@ -2236,8 +2236,12 @@ async function susunRapor(list: any[], periode: any) {
         const zVer = tot - (Number(hv[s.id].baris_awal) || 0) - (zSebelum[s.id] || 0);
         const awalPos = MS.barisAwalPosisi(catSem[s.id], periode.dari, periode.sampai, h.juz_selesai || [], !hitLama);
         const zPos = awalPos == null ? -1 : tot - awalPos;
+        // 17 Des 2026: hafalan awal yang diisi musyrif/ah dipercaya bila selisih verifikasi (terverifikasi − awal) tidak melebihi
+        // jumlah halaman yang ia isi di setoran semester ini (catatan surat sering tidak lengkap, mis. hanya angka halaman).
+        const zIsi = catSem[s.id].filter((c) => c.ym >= periode.dari && c.ym <= periode.sampai).reduce((n, c) => n + (Number(c.baris) || 0), 0);
+        if (zVer > zTeks + U.BARIS_PER_HAL && zVer <= zIsi + U.BARIS_PER_HAL) p = { ...p, ziyadah: zVer, ziyadah_setoran: zTeks };
         // Keduanya (verifikasi & posisi) menunjukkan hafalan lebih dari catatan → catatan tertinggal; ambil yang lebih kecil.
-        if (zVer > zTeks + U.BARIS_PER_HAL && zPos > zTeks + U.BARIS_PER_HAL) p = { ...p, ziyadah: Math.min(zVer, zPos), ziyadah_setoran: zTeks };
+        else if (zVer > zTeks + U.BARIS_PER_HAL && zPos > zTeks + U.BARIS_PER_HAL) p = { ...p, ziyadah: Math.min(zVer, zPos), ziyadah_setoran: zTeks };
       }
     } else if (hv[s.id] && h?.total && Number(hv[s.id].baris_awal) > 0) {
       // Ditinjau ulang musyrif (awal & verifikasi diisi sejak 9 Des): angka verifikasi selalu dipakai (selama tidak negatif).
