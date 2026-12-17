@@ -2323,6 +2323,12 @@ async function susunRapor(list: any[], periode: any) {
       murajaah: String(murajaahHal), target_semester: String(tgt.semester), target_tahunan: String(tgt.tahunan), capaian,
     };
     const rekap = { ...rekapAuto, ...Object.fromEntries(Object.entries(d.rekap || {}).filter(([, v]) => v !== "" && v != null)) };
+    // 17 Des 2026: isian manual hafalan awal / ziyadah selalu menghitung ulang total (awal + ziyadah/20), kecuali total diisi manual.
+    const isiM = (k: string) => String(d.rekap?.[k] ?? "").trim() !== "";
+    if (!isiM("total") && (isiM("hafalan_awal") || isiM("ziyadah"))) {
+      const aw = Number(String(rekap.hafalan_awal).replace(",", "."));
+      if (Number.isFinite(aw) && Number.isFinite(zHal)) rekap.total = angkaJuz(aw + zHal / 20);
+    }
 
     // Riwayat hafalan (format baku 15 Des 2026; maks. 4 baris di cetakan):
     //  Juz tuntas · Ziyadah semester (rentang ayat baku dari semua catatan, termasuk tulisan bebas lama) · Ujian juz · Sertifikasi.
@@ -2574,6 +2580,8 @@ export async function saveRaporSemester(u: User, santriId: any, ta: any, sem: an
     const lama = (await run("SELECT data FROM rapor_semester WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3 FOR UPDATE", [s.id, periode.tahun_ajaran, periode.semester]))[0]?.data || {};
     // 17 Des 2026: rapor yang diubah sesudah diverifikasi perlu diverifikasi ulang.
     if (lama.verifikasi && (Object.keys(patch).some((k) => k !== "diperbarui") || kolom.length || d.catatan !== undefined)) patch.verifikasi = null;
+    // Rapor yang diubah lagi oleh musyrif/ah tidak lagi memakai hitungan lama (penanda 17 Des c).
+    if (lama.hitung && (Object.keys(patch).some((k) => k !== "diperbarui") || kolom.length || d.catatan !== undefined)) patch.hitung = null;
     const ujLama = kolom.length || d.catatan !== undefined ? (await run(`SELECT ${[...kolom.flatMap((k) => [k, "ket_" + k]), "catatan"].join(",")} FROM ujian_semester WHERE santri_id=$1 AND tahun_ajaran=$2 AND semester=$3`, [s.id, periode.tahun_ajaran, periode.semester]))[0] || {} : {};
     const audSeb: any = {}, audSes: any = {};
     for (const k of Object.keys(patch)) if (k !== "diperbarui" && JSON.stringify(lama[k] ?? null) !== JSON.stringify(patch[k] ?? null)) { audSeb[k] = lama[k] ?? null; audSes[k] = patch[k] ?? null; }
