@@ -2153,6 +2153,8 @@ export async function restartUjian(u: User, santriId: any, ta: any, sem: any, ct
 }
 
 /* ---------------- Rapor satu lembar ---------------- */
+/** Tanggal pembagian rapor per jenjang (17 Des 2026): SMP 18 Des, SMA/MA 19 Des; bawaan tanggal tanda tangan rapor. */
+const TANGGAL_BAGI: Record<string, { smp: string; sma: string }> = { "2026/2027-1": { smp: "2026-12-18", sma: "2026-12-19" } };
 const angkaId = (n: number) => { const r = Math.round(n * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1).replace(".", ","); };
 /** Juz dengan 2 desimal (5 juz 19 hlm = 5,95 juz, bukan dibulatkan ke 6). */
 /** Awal masa tinjau ulang hafalan (pengumuman verifikasi 9 Des 2026, WIB). */
@@ -2384,7 +2386,7 @@ async function susunRapor(list: any[], periode: any) {
       verifikasi: d.verifikasi || null,
       ziyadah_catatan: (catSem[s.id] || []).filter((c) => c.ym >= periode.dari && c.ym <= periode.sampai).slice(-40).map((c) => ({ ym: c.ym, pekan: c.pekan, baris: c.baris, teks: c.teks })),
       catatan: r.catatan ? (zHal > 0 ? String(r.catatan).replace(/Hafalan bertambah [0-9]+(?:[.,][0-9]+)? halaman/, `Hafalan bertambah ${String(zHal).replace(".", ",")} halaman`) : r.catatan) : catatanAuto, catatan_otomatis: !r.catatan, catatan_auto: catatanAuto,
-      ttd: { tempat: "Tengaran", tanggal: d.tanggal || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(d.muhaffiz || "").trim() || muhaffizAuto, muhaffiz_auto: muhaffizAuto, muhaffiz_username: nr?.username || "", muhaffiz_diubah: !!String(d.muhaffiz || "").trim(), label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
+      ttd: { tempat: "Tengaran", tanggal: d.tanggal || TANGGAL_BAGI[`${periode.tahun_ajaran}-${periode.semester}`]?.[T.jenjangOf(s.unit) === "SMP" ? "smp" : "sma"] || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(d.muhaffiz || "").trim() || muhaffizAuto, muhaffiz_auto: muhaffizAuto, muhaffiz_username: nr?.username || "", muhaffiz_diubah: !!String(d.muhaffiz || "").trim(), label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
       ujian_manual: d.ujian_manual ?? "", diperbarui: d.diperbarui || null,
     };
   });
