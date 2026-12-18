@@ -1,0 +1,1 @@
+-- 18 Des 2026: Tasmi' musyrif/ah (lihat migrasi Supabase tasmi_musyrif).
