@@ -80,8 +80,6 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       setNamaRapor: () => C.setNamaRapor(u, a[0], a[1], ctx),
       getTasmi: () => TS.getTasmi(u),
       buatPutaranTasmi: () => TS.buatPutaranTasmi(u, a[0]),
-      acakUlangTasmi: () => TS.acakUlangTasmi(u),
-      aturPenyimakTasmi: () => TS.aturPenyimakTasmi(u, a[0], a[1]),
       kirimTasmi: () => TS.kirimTasmi(u, a[0], a[1]),
       verifikasiRapor: () => C.verifikasiRapor(u, a[0], a[1], a[2], a[3], ctx),
       getHalaqahVerifikasi: () => C.getHalaqahVerifikasi(u, a[0], a[1]),

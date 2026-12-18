@@ -1,5 +1,5 @@
-/* Tasmi' Musyrif/ah (18 Des 2026) — musyrif/ah saling menyimak 1,5 juz (Juz 30 + ½ Juz 29), dipasangkan acak per kelompok.
-   Penyimak hanya mengirim potongan; nilai (skala 1–100) hanya tampil untuk pimpinan. Data lewat API Mutabaah. */
+/* Tasmi' Musyrif/ah (18 Des 2026) — musyrif/ah saling menyimak 1,5 juz (Juz 30 + ½ Juz 29); penyimak memilih sendiri rekan sekelompok.
+   Penyimak memilih sendiri rekan sekelompok yang disimak, lalu mengirim potongan; nilai (skala 1–100) hanya tampil untuk pimpinan. Data lewat API Mutabaah. */
 (function () {
   'use strict';
   const API = 'https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api';
@@ -9,7 +9,7 @@
   const token = () => { try { return localStorage.getItem('mut_token') || ''; } catch { return ''; } };
   const tgl = (iso) => { if (!iso) return ''; try { return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
   const tanpaSebutan = (n) => String(n || '').replace(/^\s*(ustadzah|ustazah|ustadz|ustaz|usth|ust)\b\.?\s*/i, '');
-  let st = { data: null, tab: 'putra', simak: null };
+  let st = { data: null, tab: 'putra', simak: null, cari: '' };
 
   async function rpc(fn, ...args) {
     const t = token(); if (!t) throw Object.assign(new Error('Silakan masuk melalui portal.'), { sesi: true });
@@ -31,45 +31,46 @@
 
   function render() {
     const d = st.data, p = d.putaran;
-    const head = `<header class="tm-head"><h1>Tasmi' Musyrif/ah</h1><p>${p ? esc(p.label) + ' · ' : ''}Bacaan 1,5 juz: Juz 30 dan setengah awal Juz 29 (Al-Mulk – Nuh). Musyrif menyimak musyrif, musyrifah menyimak musyrifah.</p></header>`;
-    let html = head;
-    if (!p) {
-      html += d.pimpinan ? kartuBuat() : `<div class="tm-card"><h2>Belum ada jadwal tasmi'</h2><p class="tm-muted">Pasangan penyimak akan muncul di sini setelah pimpinan membuat putaran tasmi'.</p></div>`;
-      app.innerHTML = html; return;
-    }
-    html += `<section class="tm-card" aria-labelledby="tm-tugas"><h2 id="tm-tugas">Tugas menyimak Anda</h2>${
-      d.tugas.length ? d.tugas.map((r) => `<div class="tm-person"><div class="tm-grow"><b>${esc(tanpaSebutan(r.peserta_nama))}</b>${chip(r)}${r.jumlah_kirim > 1 ? ` <small class="tm-muted">dikirim ${r.jumlah_kirim}×</small>` : ''}</div>
-        <button class="tm-btn ${r.status === 'terkirim' ? '' : 'primary'}" data-a="simak" data-id="${esc(r.id)}">${r.status === 'terkirim' ? 'Simak ulang' : 'Mulai simak'}</button></div>`).join('')
-        : '<p class="tm-muted">Tidak ada peserta yang ditugaskan kepada Anda.</p>'}
-      <p class="tm-muted tm-small">Nilai hanya dapat dilihat pimpinan. Setelah dikirim, status menjadi "Nilai terkirim". Bila diulang, nilai terkirim diganti dengan yang terbaru.</p></section>`;
-    if (!d.pimpinan) html += `<section class="tm-card"><h2>Giliran Anda disimak</h2>${d.saya ? `<div class="tm-person"><div class="tm-grow"><span class="tm-muted tm-small">Penyimak</span><b>${esc(tanpaSebutan(d.saya.penyimak_nama) || 'Belum ditentukan')}</b></div>${chip(d.saya)}</div>` : '<p class="tm-muted">Anda belum terdaftar sebagai peserta putaran ini.</p>'}</section>`;
+    let html = `<header class="tm-head"><h1>Tasmi' Musyrif/ah</h1><p>${esc(p.label)} · Bacaan 1,5 juz: Juz 30 dan setengah awal Juz 29 (Al-Mulk – Nuh). Musyrif menyimak musyrif, musyrifah menyimak musyrifah.</p></header>`;
+    if (!d.pimpinan) html += `<section class="tm-card"><h2>Status Anda</h2><div class="tm-person"><div class="tm-grow"><span class="tm-muted tm-small">Tasmi' Anda</span><b>${d.saya.status === 'terkirim' ? 'Sudah disimak' + (d.saya.penyimak_nama ? ' oleh ' + esc(tanpaSebutan(d.saya.penyimak_nama)) : '') : 'Belum disimak'}</b></div>${chip(d.saya)}</div></section>`;
+    html += kartuDaftar();
     if (d.pimpinan) html += kartuPimpinan();
     app.innerHTML = html;
+    const cari = document.getElementById('tm-cari');
+    if (cari) { cari.value = st.cari || ''; cari.addEventListener('input', () => { st.cari = cari.value; saring(); }); saring(); }
     if (st.simak) bukaSimak(st.simak.id, true);
   }
-  function kartuBuat() {
-    return `<section class="tm-card"><h2>Buat putaran tasmi'</h2><p class="tm-muted">Semua musyrif/ah aktif akan dipasangkan secara acak (putra dengan putra, putri dengan putri). Setiap orang menyimak satu orang dan disimak satu orang.</p>
-      <label class="tm-small tm-muted" for="tm-label">Nama putaran</label><input id="tm-label" class="tm-input" maxlength="120" value="Tasmi' Musyrif/ah ${esc(new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }))}">
-      <div class="tm-row"><button class="tm-btn primary" data-a="buat">Buat & acak pasangan</button></div></section>`;
+  function saring() {
+    const t = (st.cari || '').toLowerCase().trim();
+    document.querySelectorAll('[data-nama]').forEach((el) => { el.hidden = !!t && !el.dataset.nama.includes(t); });
+  }
+  function kartuDaftar() {
+    const d = st.data;
+    const g = d.pimpinan ? d.peserta.filter((r) => r.kelompok === st.tab) : d.peserta;
+    const sel = g.filter((r) => r.status === 'terkirim').length;
+    return `<section class="tm-card" aria-labelledby="tm-pilih"><div class="tm-row"><h2 id="tm-pilih" class="tm-grow">Pilih yang disimak</h2><span class="tm-chip">${sel}/${g.length} terkirim</span></div>
+      ${d.pimpinan ? `<div class="tm-tabs" role="group" aria-label="Kelompok"><button data-a="tab" data-k="putra" aria-pressed="${st.tab === 'putra'}">Musyrif</button><button data-a="tab" data-k="putri" aria-pressed="${st.tab === 'putri'}">Musyrifah</button></div>` : ''}
+      <input id="tm-cari" class="tm-input" type="search" placeholder="Cari nama…" aria-label="Cari nama">
+      ${g.map((r) => `<div class="tm-person" data-nama="${esc(String(r.peserta_nama).toLowerCase())}"><div class="tm-grow"><b>${esc(tanpaSebutan(r.peserta_nama))}</b>${chip(r)}${r.status === 'terkirim' && r.penyimak_nama ? ` <small class="tm-muted">oleh ${r.oleh_saya ? 'Anda' : esc(tanpaSebutan(r.penyimak_nama))}</small>` : ''}</div>
+        <button class="tm-btn ${r.status === 'terkirim' ? '' : 'primary'}" data-a="simak" data-id="${esc(r.peserta)}">${r.status === 'terkirim' ? 'Simak ulang' : 'Simak'}</button></div>`).join('') || '<p class="tm-muted">Tidak ada musyrif/ah lain di kelompok ini.</p>'}
+      <p class="tm-muted tm-small">Nilai hanya dapat dilihat pimpinan. Setelah dikirim, status menjadi "Nilai terkirim". Bila disimak ulang, nilai terkirim diganti dengan yang terbaru.</p></section>`;
   }
   function kartuPimpinan() {
-    const d = st.data, semua = d.semua || [], g = semua.filter((r) => r.kelompok === st.tab);
+    const d = st.data, semua = d.peserta || [], g = semua.filter((r) => r.kelompok === st.tab && r.status === 'terkirim');
     const n = (k) => semua.filter((r) => r.kelompok === k), sel = (k) => n(k).filter((r) => r.status === 'terkirim');
     const rata = (a) => a.length ? (a.reduce((t, r) => t + (r.nilai || 0), 0) / a.length).toFixed(1).replace('.', ',') : '—';
-    const opsi = (r) => `<select data-a="atur" data-id="${esc(r.id)}" aria-label="Penyimak ${esc(r.peserta_nama)}" ${r.status === 'terkirim' ? 'disabled' : ''}><option value="">— belum ditentukan —</option>${(d.musyrif || []).filter((m) => m.kelompok === r.kelompok && m.username !== r.peserta).map((m) => `<option value="${esc(m.username)}" ${m.username === r.penyimak ? 'selected' : ''}>${esc(tanpaSebutan(m.nama))}</option>`).join('')}</select>`;
-    const det = (r) => r.rincian ? `<details class="tm-det"><summary>Rincian</summary><table class="tm-table"><tr><th>Bagian</th>${POT.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${r.rincian.map((b) => `<tr><td>${esc(b.label)}</td>${POT.map(([k]) => `<td>${b[k] || 0}</td>`).join('')}</tr>`).join('')}</table>${r.catatan ? `<p class="tm-small">Catatan: ${esc(r.catatan)}</p>` : ''}<p class="tm-small tm-muted">Dikirim oleh ${esc(r.dikirim_oleh)} · ${esc(tgl(r.dikirim_pada))}${r.jumlah_kirim > 1 ? ` · ${r.jumlah_kirim}× (nilai terakhir dipakai)` : ''}</p></details>` : '';
+    const det = (r) => r.rincian ? `<details class="tm-det"><summary>Rincian</summary><table class="tm-table"><tr><th>Bagian</th>${POT.map(([, l]) => `<th>${l}</th>`).join('')}</tr>${r.rincian.map((b) => `<tr><td>${esc(b.label)}</td>${POT.map(([k]) => `<td>${b[k] || 0}</td>`).join('')}</tr>`).join('')}</table>${r.catatan ? `<p class="tm-small">Catatan: ${esc(r.catatan)}</p>` : ''}<p class="tm-small tm-muted">Disimak ${esc(tanpaSebutan(r.penyimak_nama))} · ${esc(tgl(r.dikirim_pada))}${r.jumlah_kirim > 1 ? ` · dikirim ${r.jumlah_kirim}× (nilai terakhir dipakai)` : ''}</p></details>` : '';
     return `<section class="tm-card" aria-labelledby="tm-rekap"><div class="tm-row"><h2 id="tm-rekap" class="tm-grow">Rekap nilai (khusus pimpinan)</h2>
-        <button class="tm-btn" data-a="csv">Unduh CSV</button><button class="tm-btn" data-a="acak">Acak ulang yang belum</button><button class="tm-btn ghost" data-a="baru">Putaran baru</button></div>
+        <button class="tm-btn" data-a="csv">Unduh CSV</button><button class="tm-btn ghost" data-a="baru">Putaran baru</button></div>
       <div class="tm-stat"><div><span class="tm-small tm-muted">Musyrif</span><b>${sel('putra').length}/${n('putra').length}</b><span class="tm-small tm-muted">rerata ${rata(sel('putra'))}</span></div><div><span class="tm-small tm-muted">Musyrifah</span><b>${sel('putri').length}/${n('putri').length}</b><span class="tm-small tm-muted">rerata ${rata(sel('putri'))}</span></div></div>
-      <div class="tm-tabs" role="group" aria-label="Kelompok"><button data-a="tab" data-k="putra" aria-pressed="${st.tab === 'putra'}">Musyrif</button><button data-a="tab" data-k="putri" aria-pressed="${st.tab === 'putri'}">Musyrifah</button></div>
-      <div class="tm-scroll"><table class="tm-table"><thead><tr><th>Peserta</th><th>Penyimak</th><th>Status</th><th>Nilai (1–100)</th><th></th></tr></thead><tbody>
-      ${g.map((r) => `<tr><td><b>${esc(tanpaSebutan(r.peserta_nama))}</b>${det(r)}</td><td>${opsi(r)}</td><td>${chip(r)}</td><td><span class="tm-nilai">${r.nilai != null ? String(r.nilai).replace('.', ',') : '—'}</span>${r.skor != null ? `<br><small class="tm-muted">${String(r.skor).replace('.', ',')}/150</small>` : ''}</td><td><button class="tm-btn" data-a="simak" data-id="${esc(r.id)}">Simak</button></td></tr>`).join('') || '<tr><td colspan="5" class="tm-muted">Tidak ada peserta.</td></tr>'}
+      <div class="tm-scroll"><table class="tm-table"><thead><tr><th>${st.tab === 'putri' ? 'Musyrifah' : 'Musyrif'}</th><th>Penyimak</th><th>Nilai (1–100)</th></tr></thead><tbody>
+      ${g.map((r) => `<tr><td><b>${esc(tanpaSebutan(r.peserta_nama))}</b>${det(r)}</td><td>${esc(tanpaSebutan(r.penyimak_nama))}</td><td><span class="tm-nilai">${r.nilai != null ? String(r.nilai).replace('.', ',') : '—'}</span>${r.skor != null ? `<br><small class="tm-muted">${String(r.skor).replace('.', ',')}/150</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="tm-muted">Belum ada nilai terkirim.</td></tr>'}
       </tbody></table></div>
-      <p class="tm-muted tm-small">Skor awal 150 (Juz 30 = 100, ½ Juz 29 = 50) dikurangi khafi 0,5 · jali 1 · lupa 3 · tidak lanjut 10. Nilai = skor ÷ 1,5 (skala 1–100). Penyimak yang sudah mengirim nilai tidak dapat diganti.</p></section>`;
+      <p class="tm-muted tm-small">Skor awal 150 (Juz 30 = 100, ½ Juz 29 = 50) dikurangi khafi 0,5 · jali 1 · lupa 3 · tidak lanjut 10. Nilai = skor ÷ 1,5 (skala 1–100). "Putaran baru" dipakai untuk ujian berikutnya: nilai lama tetap tersimpan.</p></section>`;
   }
 
   function bukaSimak(id, pulih) {
-    const d = st.data, r = [...(d.tugas || []), ...(d.semua || [])].find((x) => x.id === id); if (!r) return;
+    const d = st.data, r = d.peserta.find((x) => x.peserta === id); if (!r) return;
     if (!pulih) st.simak = { id, items: d.bagian.map(() => ({ khafi: 0, jali: 0, lupa: 0, tidak: 0 })), catatan: '' };
     document.querySelector('.tm-sheet-root')?.remove();
     const root = document.createElement('div'); root.className = 'tm-sheet-root';
@@ -82,7 +83,7 @@
     root.querySelector('[data-a=kirim]').focus();
   }
   async function kirim(btn) {
-    const id = btn.dataset.id, d = st.data, r = [...(d.tugas || []), ...(d.semua || [])].find((x) => x.id === id);
+    const id = btn.dataset.id, d = st.data, r = d.peserta.find((x) => x.peserta === id);
     const total = st.simak.items.reduce((t, it) => t + POT.reduce((x, [k]) => x + it[k], 0), 0);
     if (!confirm(`${r.status === 'terkirim' ? 'Kirim ulang' : 'Kirim'} hasil simak ${tanpaSebutan(r.peserta_nama)}? (${total} catatan kesalahan)${r.status === 'terkirim' ? '\nNilai yang sudah terkirim akan diganti.' : ''}`)) return;
     btn.disabled = true;
@@ -94,7 +95,7 @@
   }
   function csv() {
     const rows = [['Kelompok', 'Peserta', 'Penyimak', 'Status', 'Skor (/150)', 'Nilai (1-100)', 'Dikirim', 'Jumlah kirim', 'Catatan']];
-    for (const r of st.data.semua || []) rows.push([r.kelompok === 'putri' ? 'Musyrifah' : 'Musyrif', r.peserta_nama, r.penyimak_nama, r.status, r.skor ?? '', r.nilai ?? '', r.dikirim_pada ? tgl(r.dikirim_pada) : '', r.jumlah_kirim, r.catatan || '']);
+    for (const r of st.data.peserta || []) rows.push([r.kelompok === 'putri' ? 'Musyrifah' : 'Musyrif', r.peserta_nama, r.penyimak_nama, r.status, r.skor ?? '', r.nilai ?? '', r.dikirim_pada ? tgl(r.dikirim_pada) : '', r.jumlah_kirim, r.catatan || '']);
     const t = '\uFEFF' + rows.map((x) => x.map((v) => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(';')).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv;charset=utf-8' })); a.download = `tasmi-musyrif-${(st.data.putaran?.label || 'rekap').replace(/[^\w-]+/g, '-')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
@@ -109,20 +110,12 @@
     else if (a === 'plus' || a === 'min') { const it = st.simak.items[+t.dataset.i], k = t.dataset.k; it[k] = Math.max(0, Math.min(99, it[k] + (a === 'plus' ? 1 : -1))); document.getElementById(`o-${t.dataset.i}-${k}`).textContent = it[k]; }
     else if (a === 'kirim') kirim(t);
     else if (a === 'csv') csv();
-    else if (a === 'buat' || a === 'baru') {
-      if (a === 'baru') { if (!confirm('Buat putaran baru? Putaran sekarang ditutup (nilainya tetap tersimpan) dan semua musyrif/ah dipasangkan ulang secara acak.')) return; st.data.putaran = null; render(); return; }
+    else if (a === 'baru') {
+      const lb = prompt('Nama putaran baru (nilai putaran sekarang tetap tersimpan, status semua kembali "belum"):', '');
+      if (lb === null) return;
       t.disabled = true;
-      try { st.data = await rpc('buatPutaranTasmi', document.getElementById('tm-label')?.value || ''); toast('Putaran dibuat dan pasangan diacak.'); render(); } catch (er) { t.disabled = false; toast(er.message, true); }
-    } else if (a === 'acak') {
-      if (!confirm('Acak ulang penyimak untuk peserta yang nilainya belum terkirim?')) return;
-      t.disabled = true;
-      try { st.data = await rpc('acakUlangTasmi'); toast('Pasangan yang belum terkirim diacak ulang.'); render(); } catch (er) { t.disabled = false; toast(er.message, true); }
+      try { st.data = await rpc('buatPutaranTasmi', lb); toast('Putaran baru dimulai.'); render(); } catch (er) { t.disabled = false; toast(er.message, true); }
     }
-  });
-  document.addEventListener('change', async (e) => {
-    const s = e.target.closest('select[data-a=atur]'); if (!s) return;
-    s.disabled = true;
-    try { st.data = await rpc('aturPenyimakTasmi', s.dataset.id, s.value); toast('Penyimak diperbarui.'); render(); } catch (er) { toast(er.message, true); await muat(); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.tm-sheet-root')) document.querySelector('[data-a=tutup].tm-btn')?.click(); });
   muat();
