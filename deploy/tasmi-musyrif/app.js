@@ -31,10 +31,10 @@
 
   function render() {
     const d = st.data, p = d.putaran;
-    let html = `<header class="tm-head"><h1>Tasmi' Musyrif/ah</h1><p>${esc(p.label)} · Bacaan 1,5 juz: Juz 30 dan setengah awal Juz 29 (Al-Mulk – Nuh). Musyrif menyimak musyrif, musyrifah menyimak musyrifah.</p></header>`;
+    let html = `<header class="tm-head"><p>${esc(p.label)} · Bacaan 1,5 juz: Juz 30 dan setengah awal Juz 29 (Al-Mulk – Nuh). Musyrif menyimak musyrif, musyrifah menyimak musyrifah.</p></header>`;
+    if (d.pimpinan) html += kartuPimpinan();
     if (!d.pimpinan) html += `<section class="tm-card"><h2>Status Anda</h2><div class="tm-person"><div class="tm-grow"><span class="tm-muted tm-small">Tasmi' Anda</span><b>${d.saya.status === 'terkirim' ? 'Sudah disimak' + (d.saya.penyimak_nama ? ' oleh ' + esc(tanpaSebutan(d.saya.penyimak_nama)) : '') : 'Belum disimak'}</b></div>${chip(d.saya)}</div></section>`;
     html += kartuDaftar();
-    if (d.pimpinan) html += kartuPimpinan();
     app.innerHTML = html;
     const cari = document.getElementById('tm-cari');
     if (cari) { cari.value = st.cari || ''; cari.addEventListener('input', () => { st.cari = cari.value; saring(); }); saring(); }
@@ -116,6 +116,9 @@
       t.disabled = true;
       try { st.data = await rpc('buatPutaranTasmi', lb); toast('Putaran baru dimulai.'); render(); } catch (er) { t.disabled = false; toast(er.message, true); }
     }
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('a[data-portal]') && window.parent !== window) { e.preventDefault(); parent.postMessage({ type: 'nuris:navigate', app: 'beranda' }, location.origin); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.tm-sheet-root')) document.querySelector('[data-a=tutup].tm-btn')?.click(); });
   muat();
