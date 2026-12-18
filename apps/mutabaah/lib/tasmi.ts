@@ -1,7 +1,7 @@
 /* Tasmi' Musyrif/ah (18 Des 2026)
  * Musyrif/ah saling menyimak bacaan hafalan 1,5 juz: Juz 30 (poin awal 100) + setengah awal Juz 29 (poin awal 50).
  * Penyimak dipilih sendiri di lapangan: setiap musyrif/ah dapat langsung menyimak & menilai rekan mana pun di kelompoknya
- * (musyrif putra / musyrifah putri, bukan diri sendiri); pimpinan dapat menilai siapa pun. (Revisi 18 Des: tanpa pengacakan.) Potongan sama dengan ujian santri: khafi 0,5 · jali 1 · lupa 3 · tidak lanjut 10.
+ * (musyrif putra / musyrifah putri, bukan diri sendiri); pimpinan dapat menilai siapa pun. (Revisi 18 Des: tanpa pengacakan.) Potongan: khafi 0,5 · jali 1 · lupa 3.
  * Skor = 150 − potongan (min 0); nilai skala 1–100 = skor ÷ 1,5. Nilai HANYA untuk pimpinan; penyimak & peserta hanya
  * melihat status "Nilai terkirim". Mengirim ulang menggantikan nilai sebelumnya (riwayat lengkap tetap di audit). */
 import { q, tx } from "./db";
@@ -9,16 +9,13 @@ import * as U from "./util";
 
 type User = { username: string; nama: string; role: string; musyrif_master: string };
 const isPimpinan = (u: User) => u.role === "pimpinan" || u.role === "admin";
-const POT = { khafi: 0.5, jali: 1, lupa: 3, tidak: 10 } as const;
-/** Bagian bacaan: Juz 30 dibagi per ±5 halaman (582–604), setengah awal Juz 29 (562–571: Al-Mulk – Nuh). */
+const POT = { khafi: 0.5, jali: 1, lupa: 3 } as const;
+/** Bagian bacaan per setengah juz: Juz 30 (dua bagian, batas hizb di Al-A'la) dan setengah awal Juz 29 (Al-Mulk – Nuh).
+ *  Tasmi' dibaca bersambung tanpa soal, jadi tidak ada potongan "tidak lanjut" (revisi 18 Des). */
 export const BAGIAN = [
-  { juz: 30, label: "Juz 30 · hal. 582–586 · An-Naba' – At-Takwir" },
-  { juz: 30, label: "Juz 30 · hal. 587–591 · Al-Infithar – Al-A'la 15" },
-  { juz: 30, label: "Juz 30 · hal. 592–596 · Al-A'la 16 – Al-Insyirah" },
-  { juz: 30, label: "Juz 30 · hal. 597–600 · At-Tin – At-Takatsur" },
-  { juz: 30, label: "Juz 30 · hal. 601–604 · Al-'Ashr – An-Nas" },
-  { juz: 29, label: "½ Juz 29 · hal. 562–566 · Al-Mulk – Al-Haqqah 8" },
-  { juz: 29, label: "½ Juz 29 · hal. 567–571 · Al-Haqqah 9 – Nuh" },
+  { juz: 30, label: "½ Juz 30 (awal) · hal. 582–591 · An-Naba' – Ath-Thariq" },
+  { juz: 30, label: "½ Juz 30 (akhir) · hal. 591–604 · Al-A'la – An-Nas" },
+  { juz: 29, label: "½ Juz 29 (awal) · hal. 562–571 · Al-Mulk – Nuh" },
 ];
 export const POIN_AWAL = 150;
 const kelompokDari = (nama: string) => (/^\s*usth/i.test(nama) ? "putri" : "putra");

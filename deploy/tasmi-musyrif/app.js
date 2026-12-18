@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const API = 'https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api';
-  const POT = [['khafi', 'Khafi', 0.5], ['jali', 'Jali', 1], ['lupa', 'Lupa', 3], ['tidak', 'Tidak lanjut', 10]];
+  const POT = [['khafi', 'Khafi', 0.5], ['jali', 'Jali', 1], ['lupa', 'Lupa', 3]];
   const app = document.getElementById('app');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const token = () => { try { return localStorage.getItem('mut_token') || ''; } catch { return ''; } };
@@ -66,12 +66,12 @@
       <div class="tm-scroll"><table class="tm-table"><thead><tr><th>${st.tab === 'putri' ? 'Musyrifah' : 'Musyrif'}</th><th>Penyimak</th><th>Nilai (1–100)</th></tr></thead><tbody>
       ${g.map((r) => `<tr><td><b>${esc(tanpaSebutan(r.peserta_nama))}</b>${det(r)}</td><td>${esc(tanpaSebutan(r.penyimak_nama))}</td><td><span class="tm-nilai">${r.nilai != null ? String(r.nilai).replace('.', ',') : '—'}</span>${r.skor != null ? `<br><small class="tm-muted">${String(r.skor).replace('.', ',')}/150</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="tm-muted">Belum ada nilai terkirim.</td></tr>'}
       </tbody></table></div>
-      <p class="tm-muted tm-small">Skor awal 150 (Juz 30 = 100, ½ Juz 29 = 50) dikurangi khafi 0,5 · jali 1 · lupa 3 · tidak lanjut 10. Nilai = skor ÷ 1,5 (skala 1–100). "Putaran baru" dipakai untuk ujian berikutnya: nilai lama tetap tersimpan.</p></section>`;
+      <p class="tm-muted tm-small">Skor awal 150 (tiap setengah juz = 50) dikurangi khafi 0,5 · jali 1 · lupa 3. Nilai = skor ÷ 1,5 (skala 1–100). "Putaran baru" dipakai untuk ujian berikutnya: nilai lama tetap tersimpan.</p></section>`;
   }
 
   function bukaSimak(id, pulih) {
     const d = st.data, r = d.peserta.find((x) => x.peserta === id); if (!r) return;
-    if (!pulih) st.simak = { id, items: d.bagian.map(() => ({ khafi: 0, jali: 0, lupa: 0, tidak: 0 })), catatan: '' };
+    if (!pulih) st.simak = { id, items: d.bagian.map(() => ({ khafi: 0, jali: 0, lupa: 0 })), catatan: '' };
     document.querySelector('.tm-sheet-root')?.remove();
     const root = document.createElement('div'); root.className = 'tm-sheet-root';
     root.innerHTML = `<div class="tm-scrim" data-a="tutup"></div><section class="tm-sheet" role="dialog" aria-modal="true" aria-labelledby="tm-sh"><header><h2 id="tm-sh">Simak · ${esc(tanpaSebutan(r.peserta_nama))}</h2><p class="tm-muted tm-small">Ketuk + setiap kali ada kesalahan. ${r.status === 'terkirim' ? '<b>Nilai yang sudah terkirim akan diganti dengan hasil simak ini.</b>' : ''}</p></header>
