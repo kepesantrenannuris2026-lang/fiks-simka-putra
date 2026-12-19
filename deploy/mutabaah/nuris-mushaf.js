@@ -31,46 +31,53 @@
     tangan: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 13V5a2 2 0 0 1 4 0v6m0-1V4a2 2 0 0 1 4 0v7m0-3a2 2 0 0 1 4 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L4 14.5a2 2 0 0 1 3-2.6L8 13"/></svg>',
   };
   const CSS = `
-@font-face{font-family:"Nuris Mushaf";font-display:swap;src:url(https://cdnjs.cloudflare.com/ajax/libs/fontsource-amiri-quran/5.3.0/files/amiri-quran-arabic-400-normal.woff2) format("woff2"),url(/fonts/nuris-amiri-400.woff2) format("woff2")}
-.nmf,.nmf-luar{--nmf-bg:#fbf8ef;--nmf-ink:#14261c;--nmf-muted:#5d6f64;--nmf-line:#e4dcc6;--nmf-card:#fff;--nmf-pine:#0d4a28;--nmf-leaf:#158743;--nmf-gold:#c98a12;--nmf-kini:#f2c45a;--nmf-baca:#dff1e5;font:15px/1.45 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.nmf{position:fixed;top:0;bottom:0;left:var(--nmf-left,0);right:0;z-index:25;background:var(--nmf-bg);color:var(--nmf-ink);display:flex;flex-direction:column;font:15px/1.45 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-html.dark :is(.nmf,.nmf-luar),html[data-nuris-theme=dark] :is(.nmf,.nmf-luar){--nmf-bg:#0f1a14;--nmf-ink:#e9efe9;--nmf-muted:#9fb3a7;--nmf-line:#2b3a31;--nmf-card:#16241c;--nmf-kini:#8a6a1c;--nmf-baca:#173a26}
+@font-face{font-family:"Nuris Mushaf";font-display:swap;src:url("https://cdn.jsdelivr.net/gh/mustafa0x/qpc-fonts/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2"),url("https://raw.githubusercontent.com/mustafa0x/qpc-fonts/f93bf5f3/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2")}
+@font-face{font-family:"Nuris Mushaf Cadangan";font-display:swap;src:url(https://cdnjs.cloudflare.com/ajax/libs/fontsource-amiri-quran/5.3.0/files/amiri-quran-arabic-400-normal.woff2) format("woff2"),url(/fonts/nuris-amiri-400.woff2) format("woff2")}
+.nmf,.nmf-luar{--nmf-bg:#f4f1e8;--nmf-page:#fffdf7;--nmf-ink:#14261c;--nmf-muted:#6b7a71;--nmf-line:#e6dfcc;--nmf-card:#fff;--nmf-pine:#0d4a28;--nmf-leaf:#158743;--nmf-gold:#b8860b;--nmf-kini:#f8dcae;--nmf-baca:#e3f2e8;--nmf-blue:#2b7bd6;font:15px/1.45 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.nmf{position:fixed;top:0;bottom:0;left:var(--nmf-left,0);right:0;z-index:25;background:var(--nmf-bg);color:var(--nmf-ink);display:flex;flex-direction:column}
+html.dark :is(.nmf,.nmf-luar),html[data-nuris-theme=dark] :is(.nmf,.nmf-luar){--nmf-bg:#0c1611;--nmf-page:#13201a;--nmf-ink:#ebf1ec;--nmf-muted:#9fb3a7;--nmf-line:#26362d;--nmf-card:#16241c;--nmf-kini:#6b4f17;--nmf-baca:#173a26}
 .nmf *,.nmf-luar,.nmf-luar *{box-sizing:border-box}
-.nmf-top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--nmf-line);background:color-mix(in srgb,var(--nmf-bg) 92%,transparent);flex-wrap:nowrap}
+.nmf-top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--nmf-line);background:var(--nmf-page);flex-wrap:nowrap}
 .nmf-btn{flex:none;appearance:none;border:1px solid var(--nmf-line);background:var(--nmf-card);color:var(--nmf-ink);border-radius:12px;min-height:40px;padding:6px 12px;font:inherit;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.nmf-btn:focus-visible,.nmf-k:focus-visible,.nmf-no:focus-visible,.nmf-fab:focus-visible{outline:3px solid #2f9e62;outline-offset:2px}
+.nmf-btn:focus-visible,.nmf-k:focus-visible,.nmf-no:focus-visible,.nmf-fab:focus-visible,.nmf-info:focus-visible{outline:3px solid #2f9e62;outline-offset:2px}
 .nmf-btn.pri{background:var(--nmf-leaf);border-color:var(--nmf-leaf);color:#fff}.nmf-btn.ghost{background:transparent}.nmf-btn:disabled{opacity:.5}
-.nmf-btn.ikon{width:40px;padding:0;justify-content:center}
-.nmf-santri{max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}@media (min-width:600px){.nmf-santri{max-width:260px}}
-.nmf-info{flex:1;min-width:0;font-size:12px;color:var(--nmf-muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nmf-info b{display:block;color:var(--nmf-ink);font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
-.nmf-font{display:inline-flex;border:1px solid var(--nmf-line);border-radius:12px;overflow:hidden}.nmf-font{flex:none}.nmf-font button{border:0;background:var(--nmf-card);color:var(--nmf-ink);font:inherit;font-weight:800;min-width:38px;min-height:38px;cursor:pointer;padding:0 6px}.nmf-font button+button{border-left:1px solid var(--nmf-line)}
-.nmf-status{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#0d4a28;color:#fff;font-size:13px}.nmf-status b{font-weight:800}.nmf-status .nmf-lv{flex:0 0 70px;height:6px;border-radius:9px;background:#ffffff33;overflow:hidden}.nmf-status .nmf-lv i{display:block;height:100%;background:#7be3a0;width:0}
+.nmf-btn.ikon{width:40px;padding:0;justify-content:center;border-color:transparent;background:transparent}
+.nmf-btn-santri{max-width:34vw}.nmf-santri{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;min-width:0}
+.nmf-info{flex:1;min-width:0;border:0;background:none;color:var(--nmf-ink);font:inherit;text-align:center;cursor:pointer;padding:2px 4px;border-radius:10px;line-height:1.25}
+.nmf-info b{display:block;font-size:16px;font-weight:800;color:var(--nmf-pine);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dark .nmf-info b,html[data-nuris-theme=dark] .nmf-info b{color:#bfe6cc}
+.nmf-info b span{font-size:12px;color:var(--nmf-muted)}.nmf-info small{display:block;color:var(--nmf-muted);font-size:12.5px}
+.nmf-status{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--nmf-pine);color:#fff;font-size:13px}.nmf-status b{font-weight:800}.nmf-status .nmf-lv{flex:0 0 70px;height:6px;border-radius:9px;background:#ffffff33;overflow:hidden}.nmf-status .nmf-lv i{display:block;height:100%;background:#7be3a0;width:0}
 .nmf-status.tandai{background:#7a5a10}
 .nmf-rec{width:9px;height:9px;border-radius:50%;background:#ff6b5b;animation:nmfkedip 1.1s infinite}@keyframes nmfkedip{50%{opacity:.25}}
-.nmf-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 14px calc(170px + env(safe-area-inset-bottom));touch-action:pan-y}
-.nmf-hal{max-width:760px;margin:0 auto;background:var(--nmf-card);border:1px solid var(--nmf-line);border-radius:18px;padding:14px 16px 10px;box-shadow:0 1px 0 #0000000a}
-.nmf-surat{margin:10px 0 6px;border:1.5px solid var(--nmf-gold);border-radius:12px;padding:6px 10px;text-align:center;font-weight:800;color:var(--nmf-pine);background:color-mix(in srgb,var(--nmf-gold) 9%,transparent);display:flex;justify-content:space-between;align-items:center}
+.nmf-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:0 0 calc(170px + env(safe-area-inset-bottom))}
+.nmf-lembar{max-width:780px;margin:0 auto;background:var(--nmf-page);border-left:1px solid var(--nmf-line);border-right:1px solid var(--nmf-line);min-height:100%}
+.nmf-hal{padding:14px 20px 6px}
+.nmf-pisah{display:flex;align-items:center;gap:12px;padding:6px 20px 14px;color:var(--nmf-muted);font-size:13px;font-variant-numeric:tabular-nums}
+.nmf-pisah::before,.nmf-pisah::after{content:"";flex:1;height:1px;background:var(--nmf-line)}
+.nmf-surat{margin:6px 0 4px;border:1.5px solid var(--nmf-gold);border-radius:14px;padding:6px 12px;text-align:center;color:var(--nmf-pine);background:color-mix(in srgb,var(--nmf-gold) 8%,transparent);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nmf-surat b{font-size:16px}.nmf-surat-no{font-size:12px;color:var(--nmf-muted);font-weight:600}
 html.dark .nmf-surat,html[data-nuris-theme=dark] .nmf-surat{color:#e9d9a8}
-.nmf-surat small{font-weight:600;color:var(--nmf-muted)}
-.nmf-basmalah{text-align:center;font-family:"Nuris Mushaf","Amiri Quran","KFGQPC Uthmanic Script HAFS",serif;font-size:calc(var(--nmf-fs) * .92);line-height:2;margin:0 0 4px}
-.nmf-teks{font-family:"Nuris Mushaf","Amiri Quran","KFGQPC Uthmanic Script HAFS","Scheherazade New",serif;font-size:var(--nmf-fs);line-height:2.15;text-align:justify;text-align-last:center;margin:0;direction:rtl;word-spacing:.04em}
-.nmf-k{border-radius:7px;padding:0 1px;cursor:pointer;transition:background .15s}
-.nmf-k.baca{background:color-mix(in srgb,var(--nmf-baca) 70%,transparent)}
-.nmf-k.kini{background:var(--nmf-kini);color:#14261c;box-shadow:0 0 0 2px var(--nmf-kini)}
-.nmf-k.e-khafi{text-decoration:underline 2px #c98a12;text-underline-offset:.45em;color:#8a5a00}
-.nmf-k.e-jali{text-decoration:underline wavy #c0392b;text-underline-offset:.45em;color:#b3261e}
+.nmf-basmalah{text-align:center;font-family:"Nuris Mushaf","Nuris Mushaf Cadangan","KFGQPC Uthmanic Script HAFS",serif;font-size:calc(var(--nmf-fs,26px) * .95);line-height:1.9;margin:2px 0 0}
+.nmf-teks{font-family:"Nuris Mushaf","Nuris Mushaf Cadangan","KFGQPC Uthmanic Script HAFS","Scheherazade New",serif;font-size:var(--nmf-fs,26px);line-height:1.95;text-align:justify;margin:0;direction:rtl;color:var(--nmf-ink)}
+.nmf-k{border-radius:8px;cursor:pointer;transition:background .15s,box-shadow .15s}
+.nmf-k.baca{background:color-mix(in srgb,var(--nmf-baca) 75%,transparent)}
+.nmf-k.kini{background:var(--nmf-kini);box-shadow:0 0 0 .14em var(--nmf-kini)}
+html.dark .nmf-k.kini,html[data-nuris-theme=dark] .nmf-k.kini{color:#fff}
+.nmf-k.e-khafi{text-decoration:underline 2px #c98a12;text-underline-offset:.4em;color:#8a5a00}
+.nmf-k.e-jali{text-decoration:underline wavy #c0392b;text-underline-offset:.4em;color:#b3261e}
 .nmf-k.e-lupa{background:#fde2df;color:#9b1c14;text-decoration:line-through #c0392b 2px}
 html.dark .nmf-k.e-lupa,html[data-nuris-theme=dark] .nmf-k.e-lupa{background:#4a1d19;color:#ffb4ab}
-.nmf-no{border:0;background:none;color:var(--nmf-gold);font:inherit;font-size:.82em;padding:0 2px;cursor:pointer;border-radius:8px}
-.nmf-no.baca{background:var(--nmf-baca);color:var(--nmf-pine)}.nmf-no.jangkar{outline:2px dashed var(--nmf-gold)}
-.nmf-kaki{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--nmf-muted)}
-.nmf-nav{display:flex;justify-content:center;gap:10px;margin:12px auto 0;max-width:760px}
-.nmf-fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(98px + env(safe-area-inset-bottom));z-index:26;width:64px;height:64px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--nmf-leaf);color:#fff;box-shadow:0 10px 26px #0d4a2866;cursor:pointer}
+.nmf-no{display:inline-grid;place-items:center;width:1.12em;height:1.12em;vertical-align:-.12em;margin:0 .06em;padding:0;border:0;border-radius:50%;cursor:pointer;color:var(--nmf-pine);font:700 calc(var(--nmf-fs,26px) * .4)/1 "Nuris Mushaf Cadangan","Plus Jakarta Sans",sans-serif;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23b8860b'%3E%3Ccircle cx='20' cy='20' r='16.5' stroke-width='1.4'/%3E%3Ccircle cx='20' cy='20' r='13' stroke-width='.8'/%3E%3C/g%3E%3Cg fill='%23158743'%3E%3Ccircle cx='20' cy='1.8' r='1.6'/%3E%3Ccircle cx='20' cy='38.2' r='1.6'/%3E%3Ccircle cx='1.8' cy='20' r='1.6'/%3E%3Ccircle cx='38.2' cy='20' r='1.6'/%3E%3Ccircle cx='7.1' cy='7.1' r='1.2'/%3E%3Ccircle cx='32.9' cy='7.1' r='1.2'/%3E%3Ccircle cx='7.1' cy='32.9' r='1.2'/%3E%3Ccircle cx='32.9' cy='32.9' r='1.2'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+html.dark .nmf-no,html[data-nuris-theme=dark] .nmf-no{color:#bfe6cc}
+.nmf-no.baca{background-color:var(--nmf-baca)}.nmf-no.jangkar{box-shadow:0 0 0 3px var(--nmf-gold)}
+.nmf-fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(98px + env(safe-area-inset-bottom));z-index:26;width:64px;height:64px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--nmf-blue);color:#fff;box-shadow:0 10px 26px #2b7bd666;cursor:pointer}
 @media (min-width:768px){.nmf-fab{bottom:28px}.nmf-scroll{padding-bottom:120px}}
-.nmf-fab.on{background:#c0392b;box-shadow:0 0 0 6px #c0392b33,0 10px 26px #c0392b55;animation:nmfdenyut 1.6s infinite}
-@keyframes nmfdenyut{50%{box-shadow:0 0 0 12px #c0392b1a,0 10px 26px #c0392b55}}
+.nmf-fab.on{box-shadow:0 0 0 6px #2b7bd633,0 10px 26px #2b7bd666;animation:nmfdenyut 1.6s infinite}
+@keyframes nmfdenyut{50%{box-shadow:0 0 0 14px #2b7bd61a,0 10px 26px #2b7bd666}}
 @media (prefers-reduced-motion:reduce){.nmf-fab.on,.nmf-rec{animation:none}}
-.nmf-menu{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom));z-index:32;background:var(--nmf-card);border:1px solid var(--nmf-line);border-radius:18px;box-shadow:0 18px 40px #0003;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:220px}
+.nmf-menu{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom));z-index:32;background:var(--nmf-card);color:var(--nmf-ink);border:1px solid var(--nmf-line);border-radius:18px;box-shadow:0 18px 40px #0003;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:220px}
 @media (min-width:768px){.nmf-menu{bottom:104px}}
 .nmf-menu button{border:0;background:transparent;color:var(--nmf-ink);font:inherit;font-weight:700;text-align:left;padding:11px 12px;border-radius:12px;display:flex;align-items:center;gap:10px;cursor:pointer}.nmf-menu button:hover,.nmf-menu button:focus-visible{background:var(--nmf-baca)}
 .nmf-menu .bul{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}.nmf-menu small{display:block;font-weight:500;color:var(--nmf-muted);font-size:12px}
@@ -94,12 +101,11 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
 .nmf-toast{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:36;background:#0d4a28;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:92vw;font-size:13.5px}
 .nmf-toast.err{background:#b3261e}
 .nmf-juz{display:flex;flex-wrap:wrap;gap:6px}.nmf-juz button{min-width:44px;min-height:38px;border-radius:10px;border:1px solid var(--nmf-line);background:var(--nmf-card);color:var(--nmf-ink);font:inherit;font-weight:700;cursor:pointer}
-.nmf-legenda{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--nmf-muted)}
 `;
 
   let A = null, root = null;
   const S = {
-    hal: 1, fs: Math.max(18, Math.min(52, +ls.get('nmf-font', 30) || 30)), teks: null, pages: null,
+    hal: 1, fs: Math.max(16, Math.min(60, +ls.get('nmf-font', 26) || 26)), teks: null, pages: null,
     santri: null, rows: null, tanggal: '', jenis: null, fase: 'diam', progres: '', ikut: true,
     pel: null, sesi: null, siap: null, cek: new Map(), tandaManual: new Map(), ayatManual: new Map(), jangkar: -1, kini: null, sel: null,
     nilai: '', catatan: '', menu: false, sheet: null, cari: '', simpan: false,
@@ -134,8 +140,13 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
   }
 
   // ---------- tampilan halaman ----------
+  // Teks Tanzil → konvensi Mushaf Madinah (QPC) untuk tampilan saja (indeks kata Ikuti Bacaan tidak berubah):
+  //  tanwin tatabu' (idgham/ikhfa'): fathatan/dammatan + mim kecil bawah, kasratan + mim kecil atas → tanwin terbuka (U+08F0–08F2);
+  //  iqlab: tanwin + mim kecil → harakat tunggal + mim kecil (seperti cetakan Madinah).
+  const madinah = (t) => t.replace(/\u064B\u06ED/g, '\u08F0').replace(/\u064C\u06ED/g, '\u08F1').replace(/\u064D\u06E2/g, '\u08F2')
+    .replace(/\u064B\u06E2/g, '\u064E\u06E2').replace(/\u064C\u06E2/g, '\u064F\u06E2').replace(/\u064D\u06ED/g, '\u0650\u06ED');
   function kataAyat(i) {
-    return S.teks[i].split(' ').reduce((acc, w) => { if (WAQF.test(w) && acc.length) acc[acc.length - 1] += ' ' + w; else acc.push(w); return acc; }, []);
+    return madinah(S.teks[i]).split(' ').reduce((acc, w) => { if (WAQF.test(w) && acc.length) acc[acc.length - 1] += ' ' + w; else acc.push(w); return acc; }, []);
   }
   function setBaca() { // ayat (indeks global) yang dihitung dibaca: hasil Ikuti Bacaan ∪ tandai manual
     const set = new Set();
@@ -154,9 +165,10 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
     return m;
   }
   function juzHal(p) { const i = S.pages[p][0]; if (i == null) return ''; const { n, a } = dariIdx(i); return A.juzAyat(n, a); }
-  function renderHal() {
-    const box = root.querySelector('.nmf-scroll'); if (!box || !S.pages) return;
-    const p = S.hal, list = S.pages[p];
+  // ---- Halaman bersambung (gulir vertikal seperti mushaf digital): hanya beberapa halaman di sekitar posisi yang dirender ----
+  const JENDELA = 3; // halaman di atas & di bawah halaman aktif yang dipertahankan di DOM
+  function htmlHal(p) {
+    const list = S.pages[p] || [];
     const baca = setBaca(), salah = kesalahan();
     let html = '', para = '';
     const tutupPara = () => { if (para) { html += `<p class="nmf-teks" lang="ar">${para}</p>`; para = ''; } };
@@ -164,33 +176,68 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
       const { n, a } = dariIdx(i);
       if (a === 1) {
         tutupPara();
-        html += `<div class="nmf-surat"><small>${n}</small><span>${esc(A.SURAT[n - 1][0])}</span><small>${A.SURAT[n - 1][1]} ayat</small></div>`;
+        html += `<div class="nmf-surat"><span class="nmf-surat-no">${n}</span><b>${esc(A.SURAT[n - 1][0])}</b><span class="nmf-surat-no">${A.SURAT[n - 1][1]} ayat</span></div>`;
         if (n !== 1 && n !== 9) html += `<p class="nmf-basmalah" lang="ar">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>`;
       }
       const b = baca.has(i);
-      para += kataAyat(i).map((w, k) => { const e = salah.get(`${i}:${k}`); return `<span class="nmf-k${b ? ' baca' : ''}${e ? ' e-' + e : ''}" data-g="${i}" data-w="${k}" tabindex="-1">${esc(w)}</span>`; }).join(' ')
-        + ` <button type="button" class="nmf-no${b ? ' baca' : ''}${S.jangkar === i ? ' jangkar' : ''}" data-no="${i}" aria-label="Ayat ${a} ${esc(A.SURAT[n - 1][0])}">﴿${AR(a)}﴾</button> `;
+      para += kataAyat(i).map((w, k) => { const e = salah.get(`${i}:${k}`); return `<span class="nmf-k${b ? ' baca' : ''}${e ? ' e-' + e : ''}" data-g="${i}" data-w="${k}">${esc(w)}</span>`; }).join(' ')
+        + ` <button type="button" class="nmf-no${b ? ' baca' : ''}${S.jangkar === i ? ' jangkar' : ''}" data-no="${i}" aria-label="Ayat ${a} ${esc(A.SURAT[n - 1][0])}">${AR(a)}</button> `;
     }
     tutupPara();
-    const nmS = list.length ? A.SURAT[dariIdx(list[0]).n - 1][0] : '';
-    box.innerHTML = `<article class="nmf-hal" style="--nmf-fs:${S.fs}px" aria-label="Halaman ${p}">${html}<div class="nmf-kaki"><span>Juz ${juzHal(p)}</span><span>${AR(p)}</span><span>${esc(nmS)}</span></div></article>
-      <div class="nmf-nav"><button type="button" class="nmf-btn" data-a="hal" data-d="1" ${p >= 604 ? 'disabled' : ''}>${ICON.kiri} Halaman ${p + 1 <= 604 ? p + 1 : ''}</button><button type="button" class="nmf-btn" data-a="hal" data-d="-1" ${p <= 1 ? 'disabled' : ''}>Halaman ${p > 1 ? p - 1 : ''} ${ICON.kanan}</button></div>`;
-    S.sel = null; sorotKini(false);
-    renderInfo();
+    return `<article class="nmf-hal" data-hal="${p}" aria-label="Halaman ${p}">${html}</article><div class="nmf-pisah" data-pisah="${p}"><span>${p}</span></div>`;
+  }
+  function elHal(p) { const t = document.createElement('div'); t.innerHTML = htmlHal(p); return [...t.children]; }
+  /** Render ulang jendela halaman di sekitar p dan gulir ke awal halaman p (atau ke elemen tertentu). */
+  function renderHal(target) {
+    const box = root.querySelector('.nmf-scroll'); if (!box || !S.pages) return;
+    const p = S.hal;
+    S.r0 = Math.max(1, p - 1); S.r1 = Math.min(604, p + JENDELA);
+    let html = ''; for (let q = S.r0; q <= S.r1; q++) html += htmlHal(q);
+    box.innerHTML = `<div class="nmf-lembar">${html}</div>`;
+    S.sel = null;
+    const el = target ? box.querySelector(target) : box.querySelector(`.nmf-hal[data-hal="${p}"]`);
+    if (el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - (target ? box.clientHeight * 0.35 : 4);
+    sorotKini(false); renderInfo();
+  }
+  function perluasJendela() {
+    const box = root.querySelector('.nmf-scroll'), lb = box?.querySelector('.nmf-lembar'); if (!lb) return;
+    // tambah di bawah
+    while (S.r1 < 604 && box.scrollHeight - box.scrollTop - box.clientHeight < box.clientHeight * 1.5) { S.r1++; lb.append(...elHal(S.r1)); }
+    // tambah di atas (posisi gulir dipertahankan)
+    while (S.r0 > 1 && box.scrollTop < box.clientHeight * 1.2) {
+      const h0 = box.scrollHeight; S.r0--; lb.prepend(...elHal(S.r0)); box.scrollTop += box.scrollHeight - h0;
+    }
+    // buang halaman yang jauh
+    while (S.r1 - S.hal > JENDELA + 2) { lb.querySelector(`[data-pisah="${S.r1}"]`)?.remove(); lb.querySelector(`.nmf-hal[data-hal="${S.r1}"]`)?.remove(); S.r1--; }
+    while (S.hal - S.r0 > JENDELA + 2) { const a = lb.querySelector(`.nmf-hal[data-hal="${S.r0}"]`), b = lb.querySelector(`[data-pisah="${S.r0}"]`); const h0 = box.scrollHeight; a?.remove(); b?.remove(); box.scrollTop -= h0 - box.scrollHeight; S.r0++; }
+  }
+  function halTerlihat() {
+    const box = root.querySelector('.nmf-scroll'); const y = box.getBoundingClientRect().top + box.clientHeight * 0.12;
+    for (const a of box.querySelectorAll('.nmf-hal')) { const r = a.getBoundingClientRect(); if (r.bottom >= y) return +a.dataset.hal; }
+    return S.hal;
+  }
+  let antreGulir = 0;
+  function diGulir() {
+    if (antreGulir) return;
+    antreGulir = requestAnimationFrame(() => {
+      antreGulir = 0; if (!root || S.pinch) return;
+      const p = halTerlihat(); if (p !== S.hal) { S.hal = p; ls.set('nmf-hal', String(p)); renderInfo(); }
+      perluasJendela();
+    });
   }
   function renderInfo() {
     const i = root.querySelector('.nmf-info'); if (!i || !S.pages) return;
     const list = S.pages[S.hal]; const f = list.length ? dariIdx(list[0]) : null;
-    i.innerHTML = `<b>${f ? esc(A.SURAT[f.n - 1][0]) : ''}</b>Hal. ${S.hal} · Juz ${juzHal(S.hal)}`;
+    i.innerHTML = `<b>${f ? `${f.n}. ${esc(A.SURAT[f.n - 1][0])}` : ''} <span aria-hidden="true">⌄</span></b><small>Juz ${juzHal(S.hal)} · hlm ${S.hal}</small>`;
   }
   function sorotKini(gulir) {
     const k = S.kini; if (!k) { S.sel?.classList.remove('kini'); S.sel = null; return; }
-    if (S.ikut && halAyat(k.g) !== S.hal) { S.hal = halAyat(k.g); renderHal(); return; }
-    const el = root.querySelector(`.nmf-k[data-g="${k.g}"][data-w="${k.w}"]`);
+    let el = root.querySelector(`.nmf-k[data-g="${k.g}"][data-w="${k.w}"]`);
+    if (!el && S.ikut && gulir !== false) { S.hal = halAyat(k.g); renderHal(`.nmf-k[data-g="${k.g}"][data-w="${k.w}"]`); el = root.querySelector(`.nmf-k[data-g="${k.g}"][data-w="${k.w}"]`); }
     if (el === S.sel) return;
     S.sel?.classList.remove('kini'); S.sel = el; if (!el) return;
     el.classList.add('kini');
-    if (gulir !== false) { const r = el.getBoundingClientRect(), box = root.querySelector('.nmf-scroll').getBoundingClientRect(); if (r.top < box.top + 60 || r.bottom > box.bottom - 140) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+    if (gulir !== false && S.ikut) { const r = el.getBoundingClientRect(), box = root.querySelector('.nmf-scroll').getBoundingClientRect(); if (r.top < box.top + 70 || r.bottom > box.bottom - 170) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   }
   function tandaiBaca() { // perbarui sorotan ayat terbaca tanpa merender ulang halaman
     const baca = setBaca();
@@ -211,10 +258,9 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
   const nmSantri = () => S.santri ? S.santri.nama : 'Belum pilih santri';
   function renderTop() {
     const t = root.querySelector('.nmf-top'); if (!t) return;
-    t.innerHTML = `<button type="button" class="nmf-btn" data-a="pilih-santri" aria-label="Pilih santri">${ICON.orang}<span class="nmf-santri">${esc(nmSantri())}</span></button>
-      <div class="nmf-info"></div>
-      <button type="button" class="nmf-btn ikon" data-a="cari" aria-label="Cari surat, juz, atau halaman">${ICON.cari}</button>
-      <div class="nmf-font" role="group" aria-label="Ukuran huruf"><button type="button" data-a="fs" data-d="-2" aria-label="Perkecil huruf">A−</button><button type="button" data-a="fs" data-d="2" aria-label="Perbesar huruf">A+</button></div>`;
+    t.innerHTML = `<button type="button" class="nmf-btn nmf-btn-santri" data-a="pilih-santri" aria-label="Pilih santri: ${esc(nmSantri())}">${ICON.orang}<span class="nmf-santri">${esc(nmSantri())}</span></button>
+      <button type="button" class="nmf-info" data-a="cari" aria-label="Buka surat, juz, atau halaman"></button>
+      <button type="button" class="nmf-btn ikon" data-a="cari" aria-label="Cari surat, juz, atau halaman">${ICON.cari}</button>`;
     renderInfo();
   }
   function renderMenu() {
@@ -310,7 +356,7 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
     // Ziyadah/Tahsin/Murajaah: buka halaman lanjutan dari isian terakhir santri bila ada.
     const lalu = S.santri?.[KOL[jenis] + '_lalu'];
     const l = lalu && lalu.length ? A.lanjutAyat?.(lalu) : null;
-    if (l && l.n) { S.hal = halAyat(A.idxAyat(l.n, l.a)); renderHal(); }
+    if (l && l.n) { const g = A.idxAyat(l.n, l.a); S.hal = halAyat(g); renderHal(`.nmf-k[data-g="${g}"][data-w="0"]`); }
   }
   /** Bekukan hasil sesi (ayat terbaca & kesalahan mesin) menjadi tanda manual, agar bisa dilanjutkan/disunting. */
   function bekukan() {
@@ -398,7 +444,7 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
       if (!r.ada) r._hadirOtomatis = true;
       r.ada = true; r[TEKS_KOL[k]] = teks; r[kol] = { ...(r[kol] || {}), baris_total: L }; r['nilai_' + kol] = S.nilai; r.catatan = item.catatan;
       S.simpan = false; S.fase = 'diam'; tutupSheet(); S.pel = null; S.cek = new Map(); S.tandaManual = new Map(); S.ayatManual = new Map(); S.kini = null; S.jangkar = -1;
-      renderHal(); renderStatus();
+      segarkan(); renderStatus();
       toast(h && h.offline ? `Tidak ada sinyal · ${LBL[k]} ${r.nama} disimpan di HP ini dan terkirim otomatis` : `${LBL[k]} ${r.nama} tersimpan: ${teks} · nilai ${S.nilai}`);
       try { window.dispatchEvent(new CustomEvent('nuris-offline-terkirim', { detail: { fn: 'saveSetoranHarian', sumber: 'mushaf' } })); } catch {}
       if (!(h && h.offline)) muatSantri().catch(() => {});
@@ -431,8 +477,7 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
       renderStatus(); if (S.sheet === 'rekap') renderSheet(); return;
     }
     const a = t.dataset.a;
-    if (a === 'hal') { const d = +t.dataset.d; ke(S.hal + d); }
-    else if (a === 'fs') { S.fs = Math.max(18, Math.min(52, S.fs + +t.dataset.d)); ls.set('nmf-font', String(S.fs)); const h = root.querySelector('.nmf-hal'); if (h) h.style.setProperty('--nmf-fs', S.fs + 'px'); sorotKini(false); }
+    if (a === 'fs-x') { S.fs = Math.max(18, Math.min(52, S.fs + +t.dataset.d)); ls.set('nmf-font', String(S.fs)); const h = root.querySelector('.nmf-hal'); if (h) h.style.setProperty('--nmf-fs', S.fs + 'px'); sorotKini(false); }
     else if (a === 'pilih-santri') { S.setelahSantri = ''; bukaSantri(); }
     else if (a === 'cari') { S.cari = ''; bukaSheet('cari'); }
     else if (a === 'tutup-sheet') tutupSheet();
@@ -447,7 +492,7 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
     else if (a === 'nilai') { S.nilai = t.dataset.h; renderSheet(); }
     else if (a === 'lanjut') { tutupSheet(); bekukan(); S.fase = 'tandai'; renderStatus(); }
     else if (a === 'dengar-lagi') void mulai(S.jenis, true);
-    else if (a === 'buang') { if (!confirm('Buang hasil simakan ini? Tidak ada yang disimpan.')) return; tutupSheet(); S.fase = 'diam'; S.pel = null; S.cek = new Map(); S.tandaManual = new Map(); S.ayatManual = new Map(); S.kini = null; S.rekap = null; renderHal(); renderStatus(); }
+    else if (a === 'buang') { if (!confirm('Buang hasil simakan ini? Tidak ada yang disimpan.')) return; tutupSheet(); S.fase = 'diam'; S.pel = null; S.cek = new Map(); S.tandaManual = new Map(); S.ayatManual = new Map(); S.kini = null; S.rekap = null; segarkan(); renderStatus(); }
     else if (a === 'simpan') void simpan();
   }
   function pilihJenisManual() {
@@ -462,14 +507,31 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
     S.cari = ''; bukaSheet('santri');
     if (!S.rows) { try { await muatSantri(); } catch (e) { toast(e.message || 'Daftar santri gagal dimuat (cek koneksi).', true); } if (S.sheet === 'santri') renderSheet(); }
   }
-  function ke(p) { p = Math.max(1, Math.min(604, p | 0)); if (p === S.hal) return; S.hal = p; S.ikut = S.fase !== 'dengar' || !S.kini ? true : halAyat(S.kini.g) === p; ls.set('nmf-hal', String(p)); renderHal(); root.querySelector('.nmf-scroll').scrollTop = 0; }
-  // Geser halaman: ke kanan = halaman berikutnya (arah mushaf), ke kiri = sebelumnya.
-  let geser = null;
-  function sentuhMulai(e) { if (e.touches.length !== 1 || S.sheet) return; geser = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }; }
-  function sentuhAkhir(e) {
-    if (!geser) return; const t = e.changedTouches[0], dx = t.clientX - geser.x, dy = t.clientY - geser.y, dt = Date.now() - geser.t; geser = null;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6 && dt < 700) ke(S.hal + (dx > 0 ? 1 : -1));
+  function ke(p) { p = Math.max(1, Math.min(604, p | 0)); S.hal = p; S.ikut = S.fase !== 'dengar' || !S.kini ? true : halAyat(S.kini.g) === p; ls.set('nmf-hal', String(p)); renderHal(); }
+  /** Render ulang halaman yang sedang tampil tanpa memindahkan posisi gulir (mis. setelah simpan/buang). */
+  function segarkan() { const box = root?.querySelector('.nmf-scroll'); if (!box) return; const y = box.scrollTop; const lb = box.querySelector('.nmf-lembar'); if (!lb) return renderHal(); let h = ''; for (let q = S.r0; q <= S.r1; q++) h += htmlHal(q); lb.innerHTML = h; box.scrollTop = y; S.sel = null; sorotKini(false); }
+  // ---- Cubit untuk memperbesar/memperkecil huruf (Ctrl + gulir di komputer). Kata di tengah cubitan tetap di tempatnya. ----
+  const FS_MIN = 16, FS_MAX = 60;
+  const aturFs = () => root?.querySelector('.nmf-scroll')?.style.setProperty('--nmf-fs', S.fs + 'px');
+  const jarak = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  function jangkarDi(x, y) { const el = document.elementFromPoint(x, y)?.closest?.('.nmf-k, .nmf-no, .nmf-hal, .nmf-pisah'); return el && root.contains(el) ? { el, off: el.getBoundingClientRect().top - y, y } : null; }
+  function ubahFs(fs, j) {
+    fs = Math.max(FS_MIN, Math.min(FS_MAX, Math.round(fs))); if (fs === S.fs) return;
+    S.fs = fs; aturFs();
+    if (j && j.el.isConnected) { const box = root.querySelector('.nmf-scroll'); box.scrollTop += j.el.getBoundingClientRect().top - (j.y + j.off); }
   }
+  function pinchMulai(e) {
+    if (e.touches.length !== 2 || S.sheet) return;
+    const [a, b] = e.touches; S.pinch = { d0: jarak(e.touches), fs0: S.fs, j: jangkarDi((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) };
+  }
+  let antrePinch = 0, rasioPinch = 1;
+  function pinchGerak(e) {
+    if (!S.pinch || e.touches.length !== 2) return;
+    e.preventDefault(); rasioPinch = jarak(e.touches) / S.pinch.d0;
+    if (!antrePinch) antrePinch = requestAnimationFrame(() => { antrePinch = 0; if (S.pinch) ubahFs(S.pinch.fs0 * rasioPinch, S.pinch.j); });
+  }
+  function pinchAkhir(e) { if (S.pinch && e.touches.length < 2) { S.pinch = null; ls.set('nmf-font', String(S.fs)); diGulir(); } }
+  function rodaZoom(e) { if (!e.ctrlKey) return; e.preventDefault(); const j = jangkarDi(e.clientX, e.clientY); ubahFs(S.fs * (e.deltaY < 0 ? 1.06 : 0.94), j); ls.set('nmf-font', String(S.fs)); }
   const tombol = (e) => { if (e.key === 'Escape') { if (S.menu) { S.menu = false; renderMenu(); } else if (S.sheet && S.sheet !== 'rekap') tutupSheet(); } };
   const sembunyi = () => { if (document.visibilityState === 'hidden' && (S.fase === 'dengar' || S.fase === 'muat')) void henti(S.fase === 'dengar'); };
 
@@ -481,12 +543,18 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
     root.innerHTML = `<div class="nmf-top"></div><div class="nmf-status-wadah" aria-live="polite"></div><div class="nmf-scroll"><p class="nmf-muted" style="text-align:center;margin-top:40px">Memuat mushaf…</p></div><button type="button" class="nmf-fab" aria-label="Mulai menyimak" aria-haspopup="menu">${ICON.mic}</button>`;
     document.body.append(root);
     root.addEventListener('click', klik);
-    const sc = root.querySelector('.nmf-scroll'); sc.addEventListener('touchstart', sentuhMulai, { passive: true }); sc.addEventListener('touchend', sentuhAkhir, { passive: true });
+    const sc = root.querySelector('.nmf-scroll');
+    sc.addEventListener('scroll', diGulir, { passive: true });
+    sc.addEventListener('touchstart', pinchMulai, { passive: true }); sc.addEventListener('touchmove', pinchGerak, { passive: false });
+    sc.addEventListener('touchend', pinchAkhir, { passive: true }); sc.addEventListener('touchcancel', pinchAkhir, { passive: true });
+    sc.addEventListener('wheel', rodaZoom, { passive: false });
+    for (const ev of ['gesturestart', 'gesturechange']) root.addEventListener(ev, (e) => e.preventDefault()); // Safari: jangan perbesar seluruh halaman
+    aturFs();
     document.addEventListener('keydown', tombol); document.addEventListener('visibilitychange', sembunyi);
     addEventListener('resize', posisi);
     posisi(); S.hal = Math.max(1, Math.min(604, +ls.get('nmf-hal', 582) || 582));
     renderTop(); renderStatus();
-    try { await siapkanData(); renderHal(); } catch (e) { root.querySelector('.nmf-scroll').innerHTML = `<p class="nmf-galat" style="text-align:center;margin-top:40px">${esc(e.message)}</p>`; }
+    try { await siapkanData(); renderHal(); if (ls.get('nmf-cubit', '') !== '1') { ls.set('nmf-cubit', '1'); toast('Cubit layar untuk memperbesar atau memperkecil huruf'); } } catch (e) { root.querySelector('.nmf-scroll').innerHTML = `<p class="nmf-galat" style="text-align:center;margin-top:40px">${esc(e.message)}</p>`; }
     muatSantri().catch(() => {});
   }
   function posisi() { if (!root) return; const as = document.querySelector('aside.kufi-pattern'); const r = as && as.offsetParent !== null ? as.getBoundingClientRect() : null; root.style.setProperty('--nmf-left', r && r.width && r.left < 10 ? Math.round(r.right) + 'px' : '0px'); }
