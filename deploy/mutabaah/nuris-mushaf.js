@@ -31,7 +31,7 @@
     tangan: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 13V5a2 2 0 0 1 4 0v6m0-1V4a2 2 0 0 1 4 0v7m0-3a2 2 0 0 1 4 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L4 14.5a2 2 0 0 1 3-2.6L8 13"/></svg>',
   };
   const CSS = `
-@font-face{font-family:"Nuris Mushaf";font-display:swap;src:url("https://cdn.jsdelivr.net/gh/mustafa0x/qpc-fonts/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2"),url("https://raw.githubusercontent.com/mustafa0x/qpc-fonts/f93bf5f3/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2")}
+@font-face{font-family:"Nuris Mushaf";font-display:swap;src:url("https://static.qurancdn.com/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2") format("woff2"),url("https://cdn.jsdelivr.net/gh/mustafa0x/qpc-fonts/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2"),url("https://raw.githubusercontent.com/mustafa0x/qpc-fonts/f93bf5f3/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2")}
 @font-face{font-family:"Nuris Mushaf Cadangan";font-display:swap;src:url(https://cdnjs.cloudflare.com/ajax/libs/fontsource-amiri-quran/5.3.0/files/amiri-quran-arabic-400-normal.woff2) format("woff2"),url(/fonts/nuris-amiri-400.woff2) format("woff2")}
 .nmf,.nmf-luar{--nmf-bg:#f4f1e8;--nmf-page:#fffdf7;--nmf-ink:#14261c;--nmf-muted:#6b7a71;--nmf-line:#e6dfcc;--nmf-card:#fff;--nmf-pine:#0d4a28;--nmf-leaf:#158743;--nmf-gold:#b8860b;--nmf-kini:#f8dcae;--nmf-baca:#e3f2e8;--nmf-blue:#2b7bd6;font:15px/1.45 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .nmf{position:fixed;top:0;bottom:0;left:var(--nmf-left,0);right:0;z-index:25;background:var(--nmf-bg);color:var(--nmf-ink);display:flex;flex-direction:column}
@@ -101,6 +101,20 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
 .nmf-toast{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:36;background:#0d4a28;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:92vw;font-size:13.5px}
 .nmf-toast.err{background:#b3261e}
 .nmf-juz{display:flex;flex-wrap:wrap;gap:6px}.nmf-juz button{min-width:44px;min-height:38px;border-radius:10px;border:1px solid var(--nmf-line);background:var(--nmf-card);color:var(--nmf-ink);font:inherit;font-weight:700;cursor:pointer}
+
+.nmf-hal.nmf-qcf{font-size:var(--nmf-fs,26px);direction:rtl;color:var(--nmf-ink);padding:10px 20px 4px}
+.nmf-qcf .nmf-baris{display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap;gap:0 .06em;line-height:1.95}
+.nmf-qcf .nmf-baris.tengah{justify-content:center;gap:0 .22em}
+.nmf-lembar.ukur .nmf-qcf .nmf-baris{display:inline-flex!important;justify-content:flex-start!important;gap:0 .06em!important;width:auto!important}
+.nmf-qcf .nmf-bsm{font-family:"Nuris Mushaf","Nuris Mushaf Cadangan",serif;font-size:.92em}
+.nmf-qcf .nmf-surat{font-size:15px;margin:4px 0 2px}.nmf-qcf .nmf-surat b{font-family:"Nuris Mushaf","Nuris Mushaf Cadangan",serif;font-size:calc(var(--nmf-fs,26px) * .8);font-weight:400}
+.nmf-no.nmf-no-qcf{width:auto;height:auto;background:none;font:inherit;font-family:inherit;color:var(--nmf-pine);border-radius:50%;padding:0;vertical-align:baseline;margin:0}
+html.dark .nmf-no.nmf-no-qcf,html[data-nuris-theme=dark] .nmf-no.nmf-no-qcf{color:#9fd8b3}
+.nmf-lembar.alir .nmf-qcf{text-align:justify;line-height:2}
+.nmf-lembar.alir .nmf-qcf .nmf-baris:not(.nmf-bsm){display:inline;white-space:normal}
+.nmf-hal.nmf-tunggu{min-height:calc(var(--nmf-fs,26px) * 30);display:grid;place-items:center}
+.nmf-putar{width:22px;height:22px;border-radius:50%;border:3px solid var(--nmf-line);border-top-color:var(--nmf-leaf);animation:nmfputar .8s linear infinite}@keyframes nmfputar{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.nmf-putar{animation:none}}
 `;
 
   let A = null, root = null;
@@ -167,7 +181,77 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
   function juzHal(p) { const i = S.pages[p][0]; if (i == null) return ''; const { n, a } = dariIdx(i); return A.juzAyat(n, a); }
   // ---- Halaman bersambung (gulir vertikal seperti mushaf digital): hanya beberapa halaman di sekitar posisi yang dirender ----
   const JENDELA = 3; // halaman di atas & di bawah halaman aktif yang dipertahankan di DOM
-  function htmlHal(p) {
+  // ---- Tata letak Mushaf Madinah per baris (15 baris, sama dengan cetakan) ----
+  // Data per halaman: zonetecde/mushaf-layout (baris, judul surat, basmalah, kata + lokasi s:a:k + glif QPC V2).
+  // Huruf per halaman: QPC V2 (KFGQPC 1421H, CDN quran.com) — setiap kata satu glif, jadi bentuk & pemenggalan baris
+  // sama dengan cetakan. Disimpan di Cache API agar halaman yang pernah dibuka tetap tampil saat offline.
+  // Bila data/huruf gagal dimuat, halaman itu memakai teks Tanzil yang mengalir (cadangan).
+  const DATA_URL = (p) => `https://cdn.jsdelivr.net/gh/zonetecde/mushaf-layout@main/mushaf/page-${String(p).padStart(3, '0')}.json`;
+  const FONT_URL = (p) => [`https://static.qurancdn.com/fonts/quran/hafs/v2/woff2/p${p}.woff2`, `https://cdn.jsdelivr.net/gh/mustafa0x/qpc-fonts/mushaf-v2/QCF2${String(p).padStart(3, '0')}.woff2`];
+  const CACHE_TL = 'nuris-mushaf-v2';
+  S.lay = new Map(); S.janjiHal = new Map();
+  async function ambilCache(url, jenis) {
+    let r;
+    try { const c = await caches.open(CACHE_TL); r = await c.match(url); if (!r) { r = await fetch(url, { mode: 'cors' }); if (r.ok) await c.put(url, r.clone()); } }
+    catch { r = await fetch(url, { mode: 'cors' }); }
+    if (!r || !r.ok) throw new Error('gagal ' + url);
+    return jenis === 'json' ? r.json() : r.arrayBuffer();
+  }
+  function muatHal(p) {
+    if (S.lay.has(p)) return Promise.resolve(S.lay.get(p));
+    if (!S.janjiHal.has(p)) S.janjiHal.set(p, (async () => {
+      const data = await ambilCache(DATA_URL(p), 'json');
+      let buf = null;
+      for (const u of FONT_URL(p)) { try { buf = await ambilCache(u, 'buf'); break; } catch {} }
+      if (!buf) throw new Error('huruf');
+      const ff = new FontFace(`nmfp${p}`, buf); await ff.load(); document.fonts.add(ff);
+      S.lay.set(p, data); return data;
+    })().catch(() => { S.lay.set(p, null); return null; }).finally(() => S.janjiHal.delete(p)));
+    return S.janjiHal.get(p);
+  }
+  function isiTataLetak(p, data) {
+    const baca = setBaca(), salah = kesalahan();
+    let html = '';
+    for (const l of data.lines || []) {
+      if (l.type === 'surah-header') {
+        const n = +l.surah; html += `<div class="nmf-surat nmf-surat-qcf"><span class="nmf-surat-no">${n}</span><b lang="ar" dir="rtl">${esc(l.text || '')}</b><span class="nmf-surat-no">${esc(A.SURAT[n - 1]?.[0] || '')}</span></div>`;
+      } else if (l.type === 'basmala') {
+        html += `<div class="nmf-baris nmf-bsm tengah" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div> `;
+      } else {
+        const ws = (l.words || []).map((w) => {
+          const [s, a, k] = String(w.location).split(':').map(Number), g = A.idxAyat(s, a), kk = k - 1;
+          const [gl, nomor] = String(w.qpcV2 || '').split(' ');
+          const b = baca.has(g), e = salah.get(`${g}:${kk}`);
+          return `<span class="nmf-k${b ? ' baca' : ''}${e ? ' e-' + e : ''}" data-g="${g}" data-w="${kk}">${esc(gl)}</span>`
+            + (nomor ? ` <button type="button" class="nmf-no nmf-no-qcf${b ? ' baca' : ''}${S.jangkar === g ? ' jangkar' : ''}" data-no="${g}" aria-label="Ayat ${a} ${esc(A.SURAT[s - 1][0])}">${esc(nomor)}</button>` : '');
+        }).join(' ');
+        html += `<div class="nmf-baris" lang="ar">${ws}</div> `;
+      }
+    }
+    return `<article class="nmf-hal nmf-qcf" data-hal="${p}" style="font-family:nmfp${p},'Nuris Mushaf','Nuris Mushaf Cadangan',serif" aria-label="Halaman ${p}">${html}</article>`;
+  }
+  /** Ukuran huruf "pas satu halaman": baris penuh tepat selebar kolom. Juga menandai baris pendek (rata tengah). */
+  function hitungFit() {
+    const box = root?.querySelector('.nmf-scroll'), lb = box?.querySelector('.nmf-lembar'); if (!lb) return;
+    const art = lb.querySelector('.nmf-hal.nmf-qcf'); if (!art) return;
+    const lebar = art.clientWidth - parseFloat(getComputedStyle(art).paddingLeft) - parseFloat(getComputedStyle(art).paddingRight);
+    lb.classList.add('ukur');
+    const ws = [...art.querySelectorAll('.nmf-baris:not(.nmf-bsm)')].map((b) => b.scrollWidth).filter(Boolean).sort((a, b) => b - a);
+    lb.classList.remove('ukur');
+    if (!ws.length || !lebar) return;
+    const acuan = ws[0]; // baris terlebar: tidak ada baris yang melewati kolom
+    const fsKini = parseFloat(getComputedStyle(art).fontSize) || S.fs;
+    const fit = Math.max(12, Math.floor((fsKini * lebar / acuan) * 0.985 * 10) / 10);
+    if (!S.fit || Math.abs(fit - S.fit) > 0.3) { const z = S.fit ? S.fs / S.fit : Math.max(1, +ls.get('nmf-zoom', 1) || 1); S.fit = fit; S.fs = Math.max(fit, Math.min(fit * ZOOM_MAKS, fit * z)); aturFs(); }
+    tandaiTengah();
+  }
+  function tandaiTengah() {
+    const lb = root?.querySelector('.nmf-lembar'); if (!lb || lb.classList.contains('alir')) return;
+    lb.classList.add('ukur');
+    for (const art of lb.querySelectorAll('.nmf-hal.nmf-qcf')) { const L = art.clientWidth - 40; for (const b of art.querySelectorAll('.nmf-baris')) b.classList.toggle('tengah', b.classList.contains('nmf-bsm') || b.scrollWidth < L * 0.86); }
+    lb.classList.remove('ukur');
+  }
+  function htmlTanzil(p) {
     const list = S.pages[p] || [];
     const baca = setBaca(), salah = kesalahan();
     let html = '', para = '';
@@ -184,19 +268,39 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
         + ` <button type="button" class="nmf-no${b ? ' baca' : ''}${S.jangkar === i ? ' jangkar' : ''}" data-no="${i}" aria-label="Ayat ${a} ${esc(A.SURAT[n - 1][0])}">${AR(a)}</button> `;
     }
     tutupPara();
-    return `<article class="nmf-hal" data-hal="${p}" aria-label="Halaman ${p}">${html}</article><div class="nmf-pisah" data-pisah="${p}"><span>${p}</span></div>`;
+    return `<article class="nmf-hal" data-hal="${p}" aria-label="Halaman ${p}">${html}</article>`;
+  }
+  function htmlHal(p) {
+    const pisah = `<div class="nmf-pisah" data-pisah="${p}"><span>${p}</span></div>`;
+    if (S.lay.has(p)) { const d = S.lay.get(p); return (d ? isiTataLetak(p, d) : htmlTanzil(p)) + pisah; }
+    muatHal(p).then(() => gantiHal(p));
+    return `<article class="nmf-hal nmf-tunggu" data-hal="${p}" aria-label="Memuat halaman ${p}" aria-busy="true"><span class="nmf-putar" aria-hidden="true"></span></article>` + pisah;
+  }
+  /** Halaman selesai dimuat: ganti kerangka; bila berada di atas layar, posisi gulir dijaga. */
+  function gantiHal(p) {
+    const box = root?.querySelector('.nmf-scroll'), lama = box?.querySelector(`.nmf-hal[data-hal="${p}"]`); if (!lama || !lama.classList.contains('nmf-tunggu')) return;
+    const t = document.createElement('div'); t.innerHTML = S.lay.get(p) ? isiTataLetak(p, S.lay.get(p)) : htmlTanzil(p);
+    const baru = t.firstElementChild, atas = lama.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 4, h0 = box.scrollHeight;
+    lama.replaceWith(baru);
+    if (atas) box.scrollTop += box.scrollHeight - h0;
+    if (!S.fit && S.lay.get(p)) hitungFit(); else tandaiTengah();
+    if (S.tujuan && S.tujuan.p === p) { const el = box.querySelector(S.tujuan.sel); if (el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - (S.tujuan.tengah ? box.clientHeight * 0.35 : 4); S.tujuan = null; }
+    S.sel = null; sorotKini(false);
   }
   function elHal(p) { const t = document.createElement('div'); t.innerHTML = htmlHal(p); return [...t.children]; }
   /** Render ulang jendela halaman di sekitar p dan gulir ke awal halaman p (atau ke elemen tertentu). */
   function renderHal(target) {
     const box = root.querySelector('.nmf-scroll'); if (!box || !S.pages) return;
     const p = S.hal;
-    S.r0 = Math.max(1, p - 1); S.r1 = Math.min(604, p + JENDELA);
+    S.r0 = Math.max(1, p - 1); S.r1 = Math.min(604, p + 2);
     let html = ''; for (let q = S.r0; q <= S.r1; q++) html += htmlHal(q);
     box.innerHTML = `<div class="nmf-lembar">${html}</div>`;
     S.sel = null;
     const el = target ? box.querySelector(target) : box.querySelector(`.nmf-hal[data-hal="${p}"]`);
     if (el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - (target ? box.clientHeight * 0.35 : 4);
+    S.tujuan = box.querySelector(`.nmf-hal[data-hal="${p}"]`)?.classList.contains('nmf-tunggu') ? { p, sel: target || `.nmf-hal[data-hal="${p}"]`, tengah: !!target } : null;
+    if (!S.tujuan && target && !box.querySelector(target)) S.tujuan = null;
+    terapkanMode(); if (S.fit) tandaiTengah();
     sorotKini(false); renderInfo();
   }
   function perluasJendela() {
@@ -511,12 +615,15 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
   /** Render ulang halaman yang sedang tampil tanpa memindahkan posisi gulir (mis. setelah simpan/buang). */
   function segarkan() { const box = root?.querySelector('.nmf-scroll'); if (!box) return; const y = box.scrollTop; const lb = box.querySelector('.nmf-lembar'); if (!lb) return renderHal(); let h = ''; for (let q = S.r0; q <= S.r1; q++) h += htmlHal(q); lb.innerHTML = h; box.scrollTop = y; S.sel = null; sorotKini(false); }
   // ---- Cubit untuk memperbesar/memperkecil huruf (Ctrl + gulir di komputer). Kata di tengah cubitan tetap di tempatnya. ----
-  const FS_MIN = 16, FS_MAX = 60;
-  const aturFs = () => root?.querySelector('.nmf-scroll')?.style.setProperty('--nmf-fs', S.fs + 'px');
+  const ZOOM_MAKS = 3;
+  const aturFs = () => { root?.querySelector('.nmf-scroll')?.style.setProperty('--nmf-fs', S.fs + 'px'); terapkanMode(); };
+  /** Lebih besar dari "pas satu halaman" → teks mengalir di dalam halaman (baris tidak lagi sama dengan cetakan). */
+  function terapkanMode() { const lb = root?.querySelector('.nmf-lembar'); if (!lb) return; const alir = !!S.fit && S.fs > S.fit * 1.02; if (lb.classList.contains('alir') !== alir) { lb.classList.toggle('alir', alir); if (!alir) tandaiTengah(); } }
   const jarak = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   function jangkarDi(x, y) { const el = document.elementFromPoint(x, y)?.closest?.('.nmf-k, .nmf-no, .nmf-hal, .nmf-pisah'); return el && root.contains(el) ? { el, off: el.getBoundingClientRect().top - y, y } : null; }
   function ubahFs(fs, j) {
-    fs = Math.max(FS_MIN, Math.min(FS_MAX, Math.round(fs))); if (fs === S.fs) return;
+    const min = S.fit || 16, max = (S.fit || 26) * ZOOM_MAKS;
+    fs = Math.max(min, Math.min(max, Math.round(fs * 10) / 10)); if (fs === S.fs) return;
     S.fs = fs; aturFs();
     if (j && j.el.isConnected) { const box = root.querySelector('.nmf-scroll'); box.scrollTop += j.el.getBoundingClientRect().top - (j.y + j.off); }
   }
@@ -530,8 +637,9 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
     e.preventDefault(); rasioPinch = jarak(e.touches) / S.pinch.d0;
     if (!antrePinch) antrePinch = requestAnimationFrame(() => { antrePinch = 0; if (S.pinch) ubahFs(S.pinch.fs0 * rasioPinch, S.pinch.j); });
   }
-  function pinchAkhir(e) { if (S.pinch && e.touches.length < 2) { S.pinch = null; ls.set('nmf-font', String(S.fs)); diGulir(); } }
-  function rodaZoom(e) { if (!e.ctrlKey) return; e.preventDefault(); const j = jangkarDi(e.clientX, e.clientY); ubahFs(S.fs * (e.deltaY < 0 ? 1.06 : 0.94), j); ls.set('nmf-font', String(S.fs)); }
+  const simpanZoom = () => { if (S.fit) ls.set('nmf-zoom', String(Math.round((S.fs / S.fit) * 100) / 100)); };
+  function pinchAkhir(e) { if (S.pinch && e.touches.length < 2) { S.pinch = null; simpanZoom(); diGulir(); } }
+  function rodaZoom(e) { if (!e.ctrlKey) return; e.preventDefault(); const j = jangkarDi(e.clientX, e.clientY); ubahFs(S.fs * (e.deltaY < 0 ? 1.06 : 0.94), j); simpanZoom(); }
   const tombol = (e) => { if (e.key === 'Escape') { if (S.menu) { S.menu = false; renderMenu(); } else if (S.sheet && S.sheet !== 'rekap') tutupSheet(); } };
   const sembunyi = () => { if (document.visibilityState === 'hidden' && (S.fase === 'dengar' || S.fase === 'muat')) void henti(S.fase === 'dengar'); };
 
@@ -551,7 +659,7 @@ html.dark .nmf-chip,html[data-nuris-theme=dark] .nmf-chip{color:#bfe6cc}
     for (const ev of ['gesturestart', 'gesturechange']) root.addEventListener(ev, (e) => e.preventDefault()); // Safari: jangan perbesar seluruh halaman
     aturFs();
     document.addEventListener('keydown', tombol); document.addEventListener('visibilitychange', sembunyi);
-    addEventListener('resize', posisi);
+    addEventListener('resize', () => { posisi(); clearTimeout(S.tUkur); S.tUkur = setTimeout(() => { const z = S.fit ? S.fs / S.fit : 1; S.fit = 0; S.fs = 26 * z; aturFs(); requestAnimationFrame(hitungFit); }, 200); });
     posisi(); S.hal = Math.max(1, Math.min(604, +ls.get('nmf-hal', 582) || 582));
     renderTop(); renderStatus();
     try { await siapkanData(); renderHal(); if (ls.get('nmf-cubit', '') !== '1') { ls.set('nmf-cubit', '1'); toast('Cubit layar untuk memperbesar atau memperkecil huruf'); } } catch (e) { root.querySelector('.nmf-scroll').innerHTML = `<p class="nmf-galat" style="text-align:center;margin-top:40px">${esc(e.message)}</p>`; }
