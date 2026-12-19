@@ -1829,7 +1829,9 @@
 [data-nmf-laci] .nmf-sw{width:42px;height:24px;border-radius:999px;background:#c9d3cd;position:relative;flex:none;transition:background .2s}[data-nmf-laci] .nmf-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
 [data-nmf-laci] [aria-checked=true] .nmf-sw{background:#158743}[data-nmf-laci] [aria-checked=true] .nmf-sw::after{transform:translateX(18px)}
 [data-nmf-laci].gelap .nmf-l-b{background:#ffffff10;border-color:#ffffff22;color:#e6efe9}[data-nmf-laci].gelap .nmf-l-b small{color:#a9cbb4}
-html.dark [data-nmf-laci] .nmf-l-b,html[data-nuris-theme=dark] [data-nmf-laci] .nmf-l-b{background:#16241c;border-color:#2b3a31;color:#e6efe9}`;
+html.dark [data-nmf-laci] .nmf-l-b,html[data-nuris-theme=dark] [data-nmf-laci] .nmf-l-b{background:#16241c;border-color:#2b3a31;color:#e6efe9}
+div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 10px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+[data-nmf-ubin] svg{width:28px;height:28px}`;
     document.head.append(g);
   }
   let nmfJanji = null, nmfTerbuka = false, nmfCurrent = null;
@@ -1900,8 +1902,27 @@ html.dark [data-nmf-laci] .nmf-l-b,html[data-nuris-theme=dark] [data-nmf-laci] .
       const ref = host.querySelector(':scope > [data-nsh-menu]') || host.querySelector(':scope > [data-nuris-pindah-list]');
       if (box) box.replaceWith(baru); else if (ref) ref.before(baru); else host.append(baru);
     };
-    taruh(document.querySelector(SHEET + ' > div.rounded-t-3xl'), 'terang', true);
+    const laci = document.querySelector(SHEET + ' > div.rounded-t-3xl');
+    taruh(laci, 'terang', !ubinUjian(laci));
     taruh(document.querySelector('aside.kufi-pattern > nav'), 'gelap', false);
+  }
+  /** Ubin "Ujian" di laci Lainnya, salinan bentuk ubin lain (mis. Akun) supaya kotaknya sama. Mengembalikan true bila terpasang. */
+  function ubinUjian(host) {
+    if (!host) return false;
+    if (host.querySelector('[data-nmf-ubin]')) return true;
+    const ubin = [...host.querySelectorAll('button, a')].filter((b) => !b.closest('[data-nmf-laci], [data-nsh-menu], [data-nuris-pindah-list]') && b.querySelector('svg') && (b.textContent || '').trim().length < 30);
+    const biasa = ubin.filter((b) => b.getAttribute('aria-current') !== 'page' && !/Keluar/.test(b.textContent || ''));
+    const contoh = biasa.find((b) => /^\s*Akun\s*$/.test(b.textContent || '')) || biasa[0];
+    if (!contoh) return false;
+    const t = contoh.cloneNode(true);
+    t.removeAttribute('href'); t.removeAttribute('aria-current'); t.dataset.nmfUjian = ''; t.dataset.nmfUbin = '';
+    const svg = t.querySelector('svg'); if (svg) { const w = document.createElement('span'); w.innerHTML = NMF_UJ; const n = w.firstElementChild; n.setAttribute('class', svg.getAttribute('class') || ''); svg.replaceWith(n); }
+    const lbl = [...t.querySelectorAll('*')].reverse().find((e) => !e.children.length && (e.textContent || '').trim()) ;
+    if (lbl) lbl.textContent = 'Ujian'; else t.append('Ujian');
+    t.setAttribute('aria-label', 'Ujian semester tahfidz');
+    const keluar = ubin.find((b) => /Keluar/.test(b.textContent || '') && b.parentElement === contoh.parentElement);
+    if (keluar) keluar.before(t); else contoh.after(t);
+    return true;
   }
   document.addEventListener('click', (e) => {
     if (APP !== 'mutabaah') return;
