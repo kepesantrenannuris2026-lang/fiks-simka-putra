@@ -33,7 +33,7 @@
   const CSS = `
 @font-face{font-family:"Nuris Mushaf";font-display:swap;src:url("https://static.qurancdn.com/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2") format("woff2"),url("https://cdn.jsdelivr.net/gh/mustafa0x/qpc-fonts/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2"),url("https://raw.githubusercontent.com/mustafa0x/qpc-fonts/f93bf5f3/various-woff2/UthmanicHafs1%20Ver09.woff2") format("woff2")}
 @font-face{font-family:"Nuris Mushaf Cadangan";font-display:swap;src:url(https://cdnjs.cloudflare.com/ajax/libs/fontsource-amiri-quran/5.3.0/files/amiri-quran-arabic-400-normal.woff2) format("woff2"),url(/fonts/nuris-amiri-400.woff2) format("woff2")}
-.nmf,.nmf-luar{--nmf-bg:#f4f1e8;--nmf-page:#fffdf7;--nmf-ink:#14261c;--nmf-muted:#6b7a71;--nmf-line:#e6dfcc;--nmf-card:#fff;--nmf-pine:#0d4a28;--nmf-leaf:#158743;--nmf-gold:#b8860b;--nmf-kini:#f8dcae;--nmf-baca:#e3f2e8;--nmf-blue:#2b7bd6;font:15px/1.45 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.nmf,.nmf-luar{--nmf-bg:#f4f1e8;--nmf-page:#ffffff;--nmf-ink:#14261c;--nmf-muted:#6b7a71;--nmf-line:#e6dfcc;--nmf-card:#fff;--nmf-pine:#0d4a28;--nmf-leaf:#158743;--nmf-gold:#b8860b;--nmf-kini:#f8dcae;--nmf-baca:#e3f2e8;--nmf-blue:#2b7bd6;font:15px/1.45 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .nmf{position:fixed;top:0;bottom:0;left:var(--nmf-left,0);right:0;z-index:25;background:var(--nmf-bg);color:var(--nmf-ink);display:flex;flex-direction:column}
 html.dark :is(.nmf,.nmf-luar),html[data-nuris-theme=dark] :is(.nmf,.nmf-luar){--nmf-bg:#0c1611;--nmf-page:#13201a;--nmf-ink:#ebf1ec;--nmf-muted:#9fb3a7;--nmf-line:#26362d;--nmf-card:#16241c;--nmf-kini:#6b4f17;--nmf-baca:#173a26}
 .nmf *,.nmf-luar,.nmf-luar *{box-sizing:border-box}
@@ -50,7 +50,7 @@ html.dark .nmf-info b,html[data-nuris-theme=dark] .nmf-info b{color:#bfe6cc}
 .nmf-status{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--nmf-pine);color:#fff;font-size:13px}.nmf-status b{font-weight:800}.nmf-status .nmf-lv{flex:0 0 70px;height:6px;border-radius:9px;background:#ffffff33;overflow:hidden}.nmf-status .nmf-lv i{display:block;height:100%;background:#7be3a0;width:0}
 .nmf-status.tandai{background:#7a5a10}
 .nmf-rec{width:9px;height:9px;border-radius:50%;background:#ff6b5b;animation:nmfkedip 1.1s infinite}@keyframes nmfkedip{50%{opacity:.25}}
-.nmf-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:0 0 calc(170px + env(safe-area-inset-bottom))}
+.nmf-scroll{flex:1;overflow:auto;background:var(--nmf-page);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:0 0 calc(170px + env(safe-area-inset-bottom))}
 .nmf-lembar{max-width:780px;margin:0 auto;background:var(--nmf-page);border-left:1px solid var(--nmf-line);border-right:1px solid var(--nmf-line);min-height:100%}
 .nmf-hal{padding:14px 20px 6px}
 .nmf-pisah{display:flex;align-items:center;gap:12px;padding:6px 20px 14px;color:var(--nmf-muted);font-size:13px;font-variant-numeric:tabular-nums}
@@ -245,11 +245,10 @@ html.dark .nmf-no.nmf-no-qcf,html[data-nuris-theme=dark] .nmf-no.nmf-no-qcf{colo
     if (!S.fit || Math.abs(fit - S.fit) > 0.3) { const z = S.fit ? S.fs / S.fit : Math.max(1, +ls.get('nmf-zoom', 1) || 1); S.fit = fit; S.fs = Math.max(fit, Math.min(fit * ZOOM_MAKS, fit * z)); aturFs(); }
     tandaiTengah();
   }
+  /** Seperti cetakan Madinah: semua baris rata kanan-kiri; hanya basmalah dan halaman 1–2 yang rata tengah. */
   function tandaiTengah() {
     const lb = root?.querySelector('.nmf-lembar'); if (!lb || lb.classList.contains('alir')) return;
-    lb.classList.add('ukur');
-    for (const art of lb.querySelectorAll('.nmf-hal.nmf-qcf')) { const L = art.clientWidth - 40; for (const b of art.querySelectorAll('.nmf-baris')) b.classList.toggle('tengah', b.classList.contains('nmf-bsm') || b.scrollWidth < L * 0.86); }
-    lb.classList.remove('ukur');
+    for (const art of lb.querySelectorAll('.nmf-hal.nmf-qcf')) { const awal = +art.dataset.hal <= 2; for (const b of art.querySelectorAll('.nmf-baris')) b.classList.toggle('tengah', b.classList.contains('nmf-bsm') || awal); }
   }
   function htmlTanzil(p) {
     const list = S.pages[p] || [];
