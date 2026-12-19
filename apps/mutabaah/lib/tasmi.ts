@@ -37,9 +37,11 @@ const labelBawaan = () => {
   const B = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
   const t = U.todayWib(); return `Tasmi' Musyrif/ah ${B[Number(t.slice(5, 7)) - 1]} ${t.slice(0, 4)}`;
 };
+/** Akun ber-peran musyrif yang bukan peserta tasmi' (pengajar musyrif; 19 Des 2026). Tetap boleh menyimak. */
+const BUKAN_PESERTA = new Set(["rifqi"]);
 async function musyrifAktif() {
   const a = await q("SELECT username, nama FROM akun WHERE role='musyrif' AND aktif='Y' ORDER BY nama");
-  return a.map((x: any) => ({ username: x.username, nama: x.nama, kelompok: kelompokDari(x.nama) }));
+  return a.filter((x: any) => !BUKAN_PESERTA.has(x.username)).map((x: any) => ({ username: x.username, nama: x.nama, kelompok: kelompokDari(x.nama) }));
 }
 
 /** Data halaman. Musyrif/ah: daftar rekan sekelompok + status (tanpa nilai). Pimpinan: semua musyrif/ah beserta nilai. */
@@ -66,7 +68,7 @@ export async function getTasmi(u: User) {
     });
   const sr: any = by.get(u.username);
   return { pimpinan: pim, bagian: BAGIAN, poin_awal: POIN_AWAL, potongan: POT, putaran: p || { id: null, label: labelBawaan() }, kelompok: sayaK, peserta,
-    saya: pim ? null : { status: sr?.status === "terkirim" ? "terkirim" : sr?.status === "draf" ? "draf" : "belum", penyimak_nama: sr?.penyimak_nama || "", dikirim_pada: sr?.dikirim_pada || null } };
+    saya: pim || BUKAN_PESERTA.has(u.username) ? null : { status: sr?.status === "terkirim" ? "terkirim" : sr?.status === "draf" ? "draf" : "belum", penyimak_nama: sr?.penyimak_nama || "", dikirim_pada: sr?.dikirim_pada || null } };
 }
 
 /** Pimpinan: mulai putaran baru (mis. ujian berikutnya). Nilai putaran lama tetap tersimpan, status semua kembali "belum". */
@@ -88,6 +90,7 @@ export async function kirimTasmi(u: User, peserta: any, d: any) {
   const un = U.clip(String(peserta ?? ""), 100);
   const a = (await q("SELECT username, nama FROM akun WHERE username=$1 AND role='musyrif' AND aktif='Y'", [un]))[0];
   if (!a) throw new Error("Musyrif/ah yang disimak tidak ditemukan.");
+  if (BUKAN_PESERTA.has(a.username)) throw new Error("Akun ini bukan peserta tasmi' musyrif/ah.");
   if (a.username === u.username) throw new Error("Tidak dapat menilai diri sendiri.");
   const kel = kelompokDari(a.nama);
   if (!isPimpinan(u) && kel !== kelompokDari(u.nama || "")) throw new Error("Musyrif menyimak musyrif, musyrifah menyimak musyrifah.");

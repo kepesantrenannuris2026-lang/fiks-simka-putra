@@ -1,13 +1,15 @@
 // Antrean simpan offline Mutabaah (IndexedDB).
-// - Hanya "Simpan setoran pekanan" (saveSetoranBatch) yang diantrekan: penyimpanannya idempoten (upsert per santri/pekan),
-//   sehingga aman dikirim ulang.
+// - Yang diantrekan: "Simpan setoran pekanan" (saveSetoranBatch) dan, sejak 19 Des 2026, setoran HARIAN (saveSetoranHarian:
+//   presensi, tahsin, ziyadah, murajaah, nilai — termasuk dari Mushaf). Keduanya idempoten (upsert per santri/pekan atau
+//   per santri/tanggal), sehingga aman dikirim ulang. Bila server meminta konfirmasi (catatan pekanan ditulis manual),
+//   isian ditahan dan musyrif memilih lewat tombol Kirim sekarang.
 // - Diantrekan hanya bila permintaan GAGAL KARENA JARINGAN (tidak ada sinyal). Kesalahan dari server tidak diantrekan.
 // - Isian dikirim otomatis saat sinyal kembali, berurutan, hanya atas nama akun yang mengisinya. Isian lebih dari 3 hari
 //   tidak dikirim otomatis (agar tidak menimpa perbaikan yang dibuat dari perangkat lain); musyrif memilih Kirim atau Buang.
 // - Tidak ada data santri lain yang disimpan permanen. Antrean dihapus saat keluar akun dari Mutabaah atau saat akun lain masuk di perangkat ini.
 (function () {
   if (window.__nurisOffline || !window.indexedDB) return;
-  var URL_RE = /\/functions\/v1\/(api|kepesantrenan\/mutabaah)(\?|$)/, FN = { saveSetoranBatch: 1 };
+  var URL_RE = /\/functions\/v1\/(api|kepesantrenan\/mutabaah)(\?|$)/, FN = { saveSetoranBatch: 1, saveSetoranHarian: 1 };
   var BASI = 3 * 24 * 3600 * 1000, DBN = 'nuris-offline', ST = 'antrean';
   var orig = window.fetch.bind(window), sending = false, lastUrl = '';
   function user() { try { return String(JSON.parse(localStorage.getItem('mut_user') || '{}').username || ''); } catch (e) { return ''; } }
@@ -30,7 +32,8 @@
       if (!list.length) { if (el) { el.remove(); el = null; } return; }
       if (!el) { el = document.createElement('div'); el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483000;max-width:min(560px,calc(100vw - 24px));background:#172c23;color:#fff;border-radius:14px;padding:10px 14px;font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 8px 28px #0003;display:flex;gap:10px;align-items:center;flex-wrap:wrap'; document.body.appendChild(el); }
       var n = list.reduce(function (a, e) { return a + e.n; }, 0), basi = list.filter(function (e) { return Date.now() - e.waktu > BASI || e.gagal; });
-      var txt = n + ' isian setoran tersimpan di perangkat ini dan belum terkirim. ' + (basi.length ? 'Sebagian sudah lebih dari 3 hari atau gagal dikirim.' : (navigator.onLine ? 'Sedang mengirim…' : 'Akan dikirim otomatis saat ada sinyal. Jangan keluar akun dulu.'));
+      var konf = list.filter(function (e) { return e.konfirmasi; });
+      var txt = n + ' isian setoran/presensi tersimpan di HP ini dan belum terkirim. ' + (konf.length ? 'Sebagian perlu persetujuan menimpa catatan pekanan — ketuk Kirim sekarang.' : basi.length ? 'Sebagian sudah lebih dari 3 hari atau gagal dikirim.' : (navigator.onLine ? 'Sedang mengirim…' : 'Akan dikirim otomatis saat ada sinyal. Jangan keluar akun dulu.'));
       el.innerHTML = ''; var s = document.createElement('span'); s.textContent = txt; s.style.flex = '1 1 220px'; el.appendChild(s);
       var b1 = document.createElement('button'); b1.textContent = 'Kirim sekarang'; b1.style.cssText = 'font:inherit;font-weight:700;border:0;border-radius:9px;padding:6px 10px;background:#fff;color:#0d4a28;cursor:pointer';
       b1.onclick = function () { flush(true); }; el.appendChild(b1);
@@ -50,10 +53,16 @@
       list.forEach(function (e) {
         chain = chain.then(function (lanjut) {
           if (!lanjut) return false;
-          return orig(e.url || lastUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t, 'x-region': 'ap-southeast-1' }, body: e.body })
+          var body = e.body;
+          if (e.konfirmasi) { // catatan pekanan ditulis manual: kirim hanya bila musyrif setuju menimpa
+            if (!paksa || !confirm('Setoran harian ' + (e.periode || '') + ' untuk ' + e.konfirmasi.slice(0, 5).join(', ') + (e.konfirmasi.length > 5 ? ' dan lainnya' : '') + ' akan menggantikan catatan pekanan yang ditulis manual. Lanjutkan?')) return true;
+            try { var b = JSON.parse(body); b.args = b.args || []; b.args[2] = Object.assign({}, b.args[2] || {}, { timpa: true }); body = JSON.stringify(b); } catch (x) { return true; }
+          }
+          return orig(e.url || lastUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t, 'x-region': 'ap-southeast-1' }, body: body })
             .then(function (r) { return r.json().catch(function () { return {}; }); })
             .then(function (j) {
-              if (j.ok) { try { window.__nurisCache && window.__nurisCache.clear(); } catch (x) {} return del(e.id).then(function () { return true; }); }
+              if (j.ok && j.data && j.data.perlu_konfirmasi) { e.konfirmasi = j.data.perlu_konfirmasi; e.gagal = true; e.error = 'perlu konfirmasi'; return upd(e).then(function () { return true; }); }
+              if (j.ok) { try { window.__nurisCache && window.__nurisCache.clear(); } catch (x) {} try { window.dispatchEvent(new CustomEvent('nuris-offline-terkirim', { detail: { fn: e.fn, periode: e.periode } })); } catch (x) {} return del(e.id).then(function () { return true; }); }
               if (/Sesi berakhir/i.test(j.error || '')) return false; // tunggu masuk kembali
               e.coba = (e.coba || 0) + 1; e.error = String(j.error || 'gagal'); if (e.coba >= 5) e.gagal = true;
               return upd(e).then(function () { return true; });
@@ -74,9 +83,9 @@
       var u = user();
       if (!u || (navigator.onLine && !(err instanceof TypeError))) throw err; // bukan masalah jaringan
       var args = req.args || [], items = Array.isArray(args[1]) ? args[1] : [];
-      return add({ user: u, url: url, body: init.body, waktu: Date.now(), n: items.length, periode: args[0] || null }).then(function () {
+      return add({ user: u, url: url, fn: req.fn, body: init.body, waktu: Date.now(), n: items.length, periode: args[0] || null }).then(function () {
         banner();
-        return new Response(JSON.stringify({ ok: true, data: { ok: true, offline: true, count: items.length, periode: args[0] || {} } }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Nuris-Offline': 'antre' } });
+        return new Response(JSON.stringify({ ok: true, data: { ok: true, offline: true, count: items.length, periode: req.fn === 'saveSetoranHarian' ? {} : (args[0] || {}), tanggal: req.fn === 'saveSetoranHarian' ? args[0] : undefined } }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Nuris-Offline': 'antre' } });
       }, function () { throw err; });
     });
   };

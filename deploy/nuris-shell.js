@@ -430,7 +430,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); tajwidPindah(); pekanSenin(); nshMenu(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); tajwidPindah(); pekanSenin(); nshMenu(); nmfNav(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -1486,6 +1486,11 @@
       const h = await mutApi('saveSetoranHarian', [tgl, items, timpa ? { timpa: true } : {}]);
       if (!nsh || nsh.tanggal !== tgl) return;
       nsh.simpan = false;
+      if (h && h.offline) { // tidak ada sinyal: tersimpan di antrean HP (nuris-offline.js), dikirim otomatis saat online
+        for (const it of items) { const x = nsh.rows.get(it.santri_id); if (x) x.ada = !it.kosong; }
+        nsh.dirty = new Set(); nsh.pesan = ''; nshRender();
+        nshToast(`Tidak ada sinyal · setoran ${nshLabel(tgl)} disimpan di HP ini dan terkirim otomatis saat ada sinyal`); return;
+      }
       if (h && h.perlu_konfirmasi) {
         const nm = h.perlu_konfirmasi;
         if (confirm(`Catatan pekan ini untuk ${nm.slice(0, 5).join(', ')}${nm.length > 5 ? ` dan ${nm.length - 5} santri lain` : ''} sudah ditulis lewat mode pekanan.\n\nJika dilanjutkan, catatan pekanan mereka diganti dengan rekap dari setoran harian. Lanjutkan?`)) return nshSimpan(true);
@@ -1496,6 +1501,8 @@
       nsh.pesan = ''; nshToast(`Setoran ${nshLabel(tgl)} tersimpan · rekap Pekan ${h.periode.pekan} (${h.rentang}) diperbarui`);
     } catch (err) { if (nsh) { nsh.simpan = false; nsh.pesan = err.message; nshRender(); } }
   }
+  // Antrean offline terkirim (nuris-offline.js): segarkan formulir harian bila tidak sedang diedit.
+  addEventListener('nuris-offline-terkirim', () => { if (nsh && nsh.data && !nsh.dirty.size && !nsh.simpan) { window.__nspSetorUlang?.(); nshMuat(nsh.tanggal); } });
   function nshToast(t) {
     document.querySelector('.nsh-toast')?.remove();
     const el = document.createElement('div'); el.className = 'nsh-toast'; el.setAttribute('role', 'status'); el.textContent = t; document.body.append(el);
@@ -1805,6 +1812,119 @@
     }
     (window.__nhNilai[sid] ||= {})[n] = h; jadwal();
   });
+  /* ---------- Mutabaah › Mushaf (19 Des 2026) ----------
+     Tab bawah "Ujian" diganti "Mushaf" (modul /mutabaah/nuris-mushaf.js, dimuat saat pertama dibuka); "Ujian" pindah ke
+     laci Lainnya (memanggil tombol Ujian asli yang disembunyikan, jadi rute & hitungannya tetap). Di komputer, Mushaf
+     ditambahkan di menu samping. Pengaturan Analisis tajwid (HisnLabs) pindah ke laci Lainnya; bawaannya MATI sehingga
+     Ikuti Bacaan hanya mengikuti bacaan (tilawah). */
+  const NMF_V = '20261219a';
+  const NMF_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-[22px]"><path d="M12 6.5C10.3 5 7.9 4.4 4 4.5v13c3.9-.1 6.3.5 8 2 1.7-1.5 4.1-2.1 8-2v-13c-3.9-.1-6.3.5-8 2Z"/><path d="M12 6.5v13"/></svg>';
+  const NMF_UJ = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 12l2 2 4-4"/></svg>';
+  if (APP === 'mutabaah') {
+    try { if (!localStorage.getItem('nik-tajwid-v2')) { localStorage.removeItem('nik-tajwid'); localStorage.setItem('nik-tajwid-v2', '1'); } } catch {}
+    const g = document.createElement('style'); g.id = 'nmf-shell';
+    g.textContent = `.nik .nik-baris:has(>[data-nik="tj-on"]),.nik .nik-baris:has(>[data-nik="tj-on"])+.nik-ket,.nik [data-nik="tj-off"]{display:none!important}
+[data-nmf-laci]{margin:0 0 12px;display:grid;gap:8px}[data-nmf-laci] .nmf-l-b{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:14px;border:1px solid #e3e9e5;background:#fff;color:#14261c;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+[data-nmf-laci] .nmf-l-b small{display:block;font-weight:500;color:#5d6f64;font-size:12px}[data-nmf-laci] .nmf-l-b .t{flex:1}
+[data-nmf-laci] .nmf-sw{width:42px;height:24px;border-radius:999px;background:#c9d3cd;position:relative;flex:none;transition:background .2s}[data-nmf-laci] .nmf-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+[data-nmf-laci] [aria-checked=true] .nmf-sw{background:#158743}[data-nmf-laci] [aria-checked=true] .nmf-sw::after{transform:translateX(18px)}
+[data-nmf-laci].gelap .nmf-l-b{background:#ffffff10;border-color:#ffffff22;color:#e6efe9}[data-nmf-laci].gelap .nmf-l-b small{color:#a9cbb4}
+html.dark [data-nmf-laci] .nmf-l-b,html[data-nuris-theme=dark] [data-nmf-laci] .nmf-l-b{background:#16241c;border-color:#2b3a31;color:#e6efe9}`;
+    document.head.append(g);
+  }
+  let nmfJanji = null, nmfTerbuka = false, nmfCurrent = null;
+  function nmfMuat() {
+    return nmfJanji ??= new Promise((ok, no) => {
+      if (window.NurisMushaf) return ok(window.NurisMushaf);
+      const s = document.createElement('script'); s.src = '/mutabaah/nuris-mushaf.js?v=' + NMF_V;
+      s.onload = () => (window.NurisMushaf ? ok(window.NurisMushaf) : no(new Error('Mushaf gagal dimuat')));
+      s.onerror = () => { nmfJanji = null; no(new Error('Mushaf gagal dimuat. Periksa koneksi lalu coba lagi.')); };
+      document.head.append(s);
+    });
+  }
+  const nmfApi = () => ({ SURAT, AWAL_JUZ, NILAI_H, idxAyat, juzAyat, parseSeg, teksSeg, barisDari, rentangSeg, teksHB, lanjutAyat, tglHariIni, mutApi,
+    mushaf: () => MUSHAF, muatMushaf, ikutiSiapkan, ikutiAmbil });
+  function nmfTandaiTab(on) {
+    const tabs = [...document.querySelectorAll('[data-nmf-tab]')];
+    if (on) {
+      const asli = [...document.querySelectorAll('nav button[aria-current="page"], aside button[aria-current="page"]')].filter((b) => !b.hasAttribute('data-nmf-tab'));
+      if (asli.length) nmfCurrent = asli;
+      for (const b of asli) b.removeAttribute('aria-current');
+      tabs.forEach((b) => b.setAttribute('aria-current', 'page'));
+    } else {
+      tabs.forEach((b) => b.removeAttribute('aria-current'));
+      (nmfCurrent || []).forEach((b) => { if (b.isConnected && !document.querySelector('nav button[aria-current="page"]:not([data-nmf-tab])')) b.setAttribute('aria-current', 'page'); });
+      nmfCurrent = null;
+    }
+  }
+  async function nmfBuka() {
+    tutupLaci();
+    try { const M = await nmfMuat(); await M.buka(nmfApi()); nmfTerbuka = true; document.documentElement.dataset.nmfBuka = ''; nmfTandaiTab(true); }
+    catch (e) { nshToast(e.message || 'Mushaf gagal dimuat.'); }
+  }
+  function nmfTutup() { if (!nmfTerbuka) return; window.NurisMushaf?.tutup(); nmfTerbuka = false; delete document.documentElement.dataset.nmfBuka; nmfTandaiTab(false); }
+  const nmfTombolUjian = () => [...document.querySelectorAll('nav button')].find((b) => !b.hasAttribute('data-nmf-tab') && (b.dataset.nmfAsli === 'ujian' || /(^|\d)\s*Ujian\s*$/.test(b.textContent || '')) && b.closest('nav')?.matches('.fixed.bottom-0, [data-nuris-glass="mobile"]'));
+  function nmfNav() {
+    if (APP !== 'mutabaah') return;
+    // Tab bawah (HP)
+    const uj = nmfTombolUjian();
+    if (uj) {
+      if (uj.dataset.nmfAsli !== 'ujian') { uj.dataset.nmfAsli = 'ujian'; uj.style.display = 'none'; uj.setAttribute('aria-hidden', 'true'); uj.tabIndex = -1; }
+      if (uj.style.display !== 'none') uj.style.display = 'none';
+      let t = uj.parentElement.querySelector(':scope > [data-nmf-tab]');
+      if (!t) {
+        t = document.createElement('button'); t.type = 'button'; t.dataset.nmfTab = 'bawah';
+        t.innerHTML = `<span class="relative">${NMF_IC}</span>Mushaf`; uj.before(t);
+      }
+      const kls = String(uj.className).replace(/\btext-leaf-deep\b/, 'text-muted');
+      if (t.className !== kls) t.className = kls;
+      if (nmfTerbuka && t.getAttribute('aria-current') !== 'page') nmfTandaiTab(true);
+    }
+    // Menu samping (komputer): Mushaf di atas Ujian
+    const ujS = [...document.querySelectorAll('aside.kufi-pattern nav button')].find((b) => !b.hasAttribute('data-nmf-tab') && /Ujian/.test(b.textContent || '') && !b.closest('[data-nuris-pindah-list], [data-nsh-menu], [data-nmf-laci]'));
+    if (ujS && !ujS.parentElement.querySelector(':scope > [data-nmf-tab="samping"]')) {
+      const t = document.createElement('button'); t.type = 'button'; t.dataset.nmfTab = 'samping'; t.className = String(ujS.className).replace(/\bbg-white\b|\btext-pine\b/g, '');
+      t.innerHTML = `${NMF_IC}<span>Mushaf</span>`; ujS.before(t);
+    }
+    // Laci "Lainnya" (HP): Ujian + saklar Analisis tajwid. Menu samping: saklar saja.
+    const isi = (tema, denganUjian) => {
+      let aktif = false; try { aktif = localStorage.getItem('nik-tajwid') === '1'; } catch {}
+      return `<div data-nmf-laci class="${tema}">${denganUjian ? `<button type="button" class="nmf-l-b" data-nmf-ujian>${NMF_UJ}<span class="t">Ujian<small>Ujian semester tahfidz</small></span></button>` : ''}
+        <button type="button" class="nmf-l-b" role="switch" aria-checked="${aktif}" data-nmf-tajwid><span class="t">Analisis tajwid (HisnLabs)<small>${aktif ? 'Nyala: perkiraan kesalahan tajwid + saran nilai saat Ikuti Bacaan (unduhan ± 60 MB).' : 'Mati: Ikuti Bacaan hanya mengikuti bacaan (tilawah).'}</small></span><span class="nmf-sw" aria-hidden="true"></span></button></div>`;
+    };
+    const taruh = (host, tema, uj) => {
+      if (!host) return;
+      const h = isi(tema, uj); let box = host.querySelector(':scope > [data-nmf-laci]');
+      if (box && box.dataset.sig === h) return;
+      const tmp = document.createElement('div'); tmp.innerHTML = h; const baru = tmp.firstElementChild; baru.dataset.sig = h;
+      const ref = host.querySelector(':scope > [data-nsh-menu]') || host.querySelector(':scope > [data-nuris-pindah-list]');
+      if (box) box.replaceWith(baru); else if (ref) ref.before(baru); else host.append(baru);
+    };
+    taruh(document.querySelector(SHEET + ' > div.rounded-t-3xl'), 'terang', true);
+    taruh(document.querySelector('aside.kufi-pattern > nav'), 'gelap', false);
+  }
+  document.addEventListener('click', (e) => {
+    if (APP !== 'mutabaah') return;
+    const t = e.target.closest?.('[data-nmf-tab], [data-nmf-ujian], [data-nmf-tajwid]');
+    if (t) {
+      e.preventDefault(); e.stopPropagation();
+      if (t.hasAttribute('data-nmf-tab')) { if (!nmfTerbuka) nmfBuka(); return; }
+      if (t.hasAttribute('data-nmf-ujian')) { nmfTutup(); tutupLaci(); const uj = nmfTombolUjian(); if (uj) setTimeout(() => uj.click(), 60); return; }
+      if (t.hasAttribute('data-nmf-tajwid')) {
+        let on = false; try { on = localStorage.getItem('nik-tajwid') === '1'; } catch {}
+        if (!on && !confirm('Aktifkan analisis tajwid (HisnLabs)?\n\nSaat Ikuti Bacaan dipakai di Setor, HP akan mengunduh model ± 60 MB (sebaiknya Wi-Fi) dan menampilkan perkiraan kesalahan tajwid + saran nilai. Bila mati, Ikuti Bacaan hanya mengikuti bacaan (tilawah).')) return;
+        try { if (on) localStorage.removeItem('nik-tajwid'); else localStorage.setItem('nik-tajwid', '1'); } catch {}
+        nshToast(on ? 'Analisis tajwid dimatikan · Ikuti Bacaan hanya mengikuti bacaan' : 'Analisis tajwid dinyalakan');
+        jadwal(); return;
+      }
+    }
+    // Tab/menu lain diketuk saat Mushaf terbuka → Mushaf ditutup (halaman tujuan tampil).
+    if (nmfTerbuka && e.target.closest?.('nav button, aside button, aside a') && !e.target.closest('[data-nuris-pindah-list], [data-nsh-menu], [data-nmf-laci]')) {
+      if (window.NurisMushaf?.sibuk() && !confirm('Simakan di Mushaf belum disimpan. Tinggalkan Mushaf?')) { e.preventDefault(); e.stopPropagation(); return; }
+      const lainnya = /Lainnya\s*$/.test(e.target.closest('button')?.textContent || '');
+      if (!lainnya) nmfTutup();
+    }
+  }, true);
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   // Isi kartu Setor berganti tanpa mutasi DOM (mis. pindah pekan/halaqah hanya mengubah value input): segarkan berkala.

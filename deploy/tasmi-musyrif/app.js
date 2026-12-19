@@ -35,7 +35,7 @@
     const d = st.data, p = d.putaran;
     let html = `<header class="tm-head"><p>${esc(p.label)} · Bacaan 1,5 juz: Juz 30 dan setengah awal Juz 29 (Al-Mulk – Nuh). Musyrif menyimak musyrif, musyrifah menyimak musyrifah.</p></header>`;
     if (d.pimpinan) html += kartuPimpinan();
-    if (!d.pimpinan) html += `<section class="tm-card"><h2>Status Anda</h2><div class="tm-person"><div class="tm-grow"><span class="tm-muted tm-small">Tasmi' Anda</span><b>${d.saya.status === 'terkirim' ? 'Sudah disimak' + (d.saya.penyimak_nama ? ' oleh ' + esc(tanpaSebutan(d.saya.penyimak_nama)) : '') : d.saya.status === 'draf' ? 'Sedang disimak' + (d.saya.penyimak_nama ? ' oleh ' + esc(tanpaSebutan(d.saya.penyimak_nama)) : '') : 'Belum disimak'}</b></div>${chip(d.saya)}</div></section>`;
+    if (!d.pimpinan && d.saya) html += `<section class="tm-card"><h2>Status Anda</h2><div class="tm-person"><div class="tm-grow"><span class="tm-muted tm-small">Tasmi' Anda</span><b>${d.saya.status === 'terkirim' ? 'Sudah disimak' + (d.saya.penyimak_nama ? ' oleh ' + esc(tanpaSebutan(d.saya.penyimak_nama)) : '') : d.saya.status === 'draf' ? 'Sedang disimak' + (d.saya.penyimak_nama ? ' oleh ' + esc(tanpaSebutan(d.saya.penyimak_nama)) : '') : 'Belum disimak'}</b></div>${chip(d.saya)}</div></section>`;
     html += kartuDaftar();
     app.innerHTML = html;
     const cari = document.getElementById('tm-cari');
