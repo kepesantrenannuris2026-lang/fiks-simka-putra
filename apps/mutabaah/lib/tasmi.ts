@@ -54,14 +54,19 @@ export async function getTasmi(u: User) {
     .filter((m: any) => m.username !== u.username && (pim || m.kelompok === sayaK))
     .map((m: any) => {
       const r: any = by.get(m.username);
-      const o: any = { peserta: m.username, peserta_nama: m.nama, kelompok: m.kelompok, status: r?.status === "terkirim" ? "terkirim" : "belum",
-        dikirim_pada: r?.dikirim_pada || null, penyimak_nama: r?.penyimak_nama || "", oleh_saya: r?.penyimak_username === u.username, jumlah_kirim: Number(r?.jumlah_kirim) || 0 };
+      const st = r?.status === "terkirim" ? "terkirim" : r?.status === "draf" ? "draf" : "belum";
+      const olehSaya = !!r && r.penyimak_username === u.username;
+      const o: any = { peserta: m.username, peserta_nama: m.nama, kelompok: m.kelompok, status: st,
+        dikirim_pada: r?.dikirim_pada || null, disimpan_pada: r?.disimpan_pada || null, penyimak_nama: r?.penyimak_nama || "", oleh_saya: olehSaya, jumlah_kirim: Number(r?.jumlah_kirim) || 0 };
+      // Edit: penyimak terakhir (dan pimpinan) mendapat isian potongannya sendiri untuk dilanjutkan/diperbaiki — tanpa skor/nilai.
+      if (r && (olehSaya || pim) && Array.isArray(r.rincian) && r.rincian.length === BAGIAN.length)
+        Object.assign(o, { isian: r.rincian.map((b: any) => ({ khafi: Number(b.khafi) || 0, jali: Number(b.jali) || 0, lupa: Number(b.lupa) || 0 })), isian_catatan: r.catatan || "" });
       if (pim && r) Object.assign(o, { skor: r.skor == null ? null : Number(r.skor), nilai: r.nilai == null ? null : Number(r.nilai), rincian: r.rincian, catatan: r.catatan, dikirim_oleh: r.dikirim_oleh });
       return o;
     });
   const sr: any = by.get(u.username);
   return { pimpinan: pim, bagian: BAGIAN, poin_awal: POIN_AWAL, potongan: POT, putaran: p || { id: null, label: labelBawaan() }, kelompok: sayaK, peserta,
-    saya: pim ? null : { status: sr?.status === "terkirim" ? "terkirim" : "belum", penyimak_nama: sr?.penyimak_nama || "", dikirim_pada: sr?.dikirim_pada || null } };
+    saya: pim ? null : { status: sr?.status === "terkirim" ? "terkirim" : sr?.status === "draf" ? "draf" : "belum", penyimak_nama: sr?.penyimak_nama || "", dikirim_pada: sr?.dikirim_pada || null } };
 }
 
 /** Pimpinan: mulai putaran baru (mis. ujian berikutnya). Nilai putaran lama tetap tersimpan, status semua kembali "belum". */
@@ -77,7 +82,8 @@ export async function buatPutaranTasmi(u: User, label: any) {
   return getTasmi(u);
 }
 
-/** Kirim nilai tasmi' untuk peserta (username) yang dipilih penyimak. Kirim ulang (oleh siapa pun) = mengganti nilai sebelumnya. */
+/** Kirim nilai tasmi' untuk peserta (username) yang dipilih penyimak. Kirim ulang / edit (oleh siapa pun) = mengganti nilai sebelumnya.
+ *  d.draf = true → "Simpan sementara": isian disimpan (status draf, belum dihitung terkirim) agar penilaian bisa dilanjutkan nanti. */
 export async function kirimTasmi(u: User, peserta: any, d: any) {
   const un = U.clip(String(peserta ?? ""), 100);
   const a = (await q("SELECT username, nama FROM akun WHERE username=$1 AND role='musyrif' AND aktif='Y'", [un]))[0];
@@ -96,20 +102,31 @@ export async function kirimTasmi(u: User, peserta: any, d: any) {
   const skor = Math.max(0, Math.round((POIN_AWAL - pot) * 100) / 100);
   const nilai = Math.max(1, Math.round((skor / POIN_AWAL) * 1000) / 10);
   const catatan = U.safeText(d?.catatan, 600);
+  const draf = d?.draf === true;
   let ulang = false;
   await tx(async (run) => {
     let p = (await run("SELECT id FROM tasmi_putaran WHERE aktif ORDER BY dibuat_pada DESC LIMIT 1"))[0];
     if (!p) { p = { id: U.uid() }; await run("INSERT INTO tasmi_putaran (id, label, dibuat_oleh) VALUES ($1,$2,$3)", [p.id, labelBawaan(), u.username]); }
     const lama = (await run("SELECT * FROM tasmi_musyrif WHERE putaran=$1 AND peserta_username=$2 FOR UPDATE", [p.id, a.username]))[0];
     ulang = lama?.status === "terkirim";
+    if (draf) {
+      if (ulang) throw new Error("Nilai sudah terkirim. Gunakan \"Simpan perubahan\" untuk mengganti nilainya.");
+      await run(`INSERT INTO tasmi_musyrif (id, putaran, peserta_username, peserta_nama, kelompok, penyimak_username, penyimak_nama, status, rincian, skor, nilai, catatan, disimpan_pada, jumlah_kirim)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'draf',$8,$9,$10,$11,now(),0)
+        ON CONFLICT (putaran, peserta_username) DO UPDATE SET peserta_nama=EXCLUDED.peserta_nama, penyimak_username=EXCLUDED.penyimak_username, penyimak_nama=EXCLUDED.penyimak_nama,
+          status='draf', rincian=EXCLUDED.rincian, skor=EXCLUDED.skor, nilai=EXCLUDED.nilai, catatan=EXCLUDED.catatan, disimpan_pada=now()`,
+        [U.uid(), p.id, a.username, a.nama, kel, u.username, u.nama || u.username, JSON.stringify(rincian), skor, nilai, catatan]);
+      await audit(run, u, "DRAF_TASMI", a.username, null, { putaran: p.id, peserta: a.username, skor, nilai, rincian });
+      return;
+    }
     await run(`INSERT INTO tasmi_musyrif (id, putaran, peserta_username, peserta_nama, kelompok, penyimak_username, penyimak_nama, status, rincian, skor, nilai, catatan, dikirim_oleh, dikirim_pada, jumlah_kirim)
       VALUES ($1,$2,$3,$4,$5,$6,$7,'terkirim',$8,$9,$10,$11,$6,now(),1)
       ON CONFLICT (putaran, peserta_username) DO UPDATE SET peserta_nama=EXCLUDED.peserta_nama, penyimak_username=EXCLUDED.penyimak_username, penyimak_nama=EXCLUDED.penyimak_nama,
-        status='terkirim', rincian=EXCLUDED.rincian, skor=EXCLUDED.skor, nilai=EXCLUDED.nilai, catatan=EXCLUDED.catatan, dikirim_oleh=EXCLUDED.dikirim_oleh, dikirim_pada=now(),
+        status='terkirim', rincian=EXCLUDED.rincian, skor=EXCLUDED.skor, nilai=EXCLUDED.nilai, catatan=EXCLUDED.catatan, dikirim_oleh=EXCLUDED.dikirim_oleh, dikirim_pada=now(), disimpan_pada=now(),
         jumlah_kirim=tasmi_musyrif.jumlah_kirim+1`,
       [U.uid(), p.id, a.username, a.nama, kel, u.username, u.nama || u.username, JSON.stringify(rincian), skor, nilai, catatan]);
     await audit(run, u, ulang ? "KIRIM_ULANG_TASMI" : "KIRIM_TASMI", a.username,
       ulang ? { skor: lama.skor, nilai: lama.nilai, rincian: lama.rincian, dikirim_oleh: lama.dikirim_oleh } : null, { putaran: p.id, peserta: a.username, skor, nilai, rincian });
   });
-  return { ok: true, status: "terkirim", ulang, ...(isPimpinan(u) ? { skor, nilai } : {}) };
+  return { ok: true, status: draf ? "draf" : "terkirim", ulang, ...(isPimpinan(u) ? { skor, nilai } : {}) };
 }
