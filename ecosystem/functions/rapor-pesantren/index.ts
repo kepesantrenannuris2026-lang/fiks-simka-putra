@@ -2,7 +2,7 @@
 // Wali kamar: akses PENUH untuk kamar ampuannya, dan dapat membuka seluruh kamar di unit yang sama (mis. MA Putra)
 // khusus untuk mengisi nilai Kajian Kitab & Pidato (penguji sering musyrif lain). Koordinator unit & pimpinan: penuh.
 import pg from 'npm:pg@8.13.1';
-import { semesterMonths, semesterReport, validateMonth, validMonth } from './yaumiyyahModel.ts';
+import { semesterMonths, semesterReport, validateMonth, validMonth, setLibur } from './yaumiyyahModel.ts';
 import { endpointSah, kirimPush, vapid } from './webpush.ts';
 
 const origins = ['https://kepesantrenan-nuris.kepesantrenannuris.workers.dev', 'https://kepesantrenannuris.netlify.app', 'http://localhost:4173', 'http://localhost:3400'];
@@ -113,7 +113,16 @@ function cleanData(input: any) {
   return out;
 }
 
+/** Libur pesantren disimpan di public.meta 'libur_pesantren' {daftar:[{dari,sampai,ket}]}; dipakai juga oleh notifikasi Mutabaah. */
+let liburAt = 0, liburDaftar: any[] = [];
+async function muatLibur(paksa = false) {
+  if (!paksa && Date.now() - liburAt < 60000) return liburDaftar;
+  const v = (await q(`SELECT value FROM public.meta WHERE key='libur_pesantren'`)).rows[0]?.value;
+  liburDaftar = Array.isArray(v?.daftar) ? v.daftar : []; liburAt = Date.now(); setLibur(liburDaftar);
+  return liburDaftar;
+}
 async function autoSources(ids: string[], ta: string, sem: number) {
+  await muatLibur();
   const out: Record<string, any> = Object.fromEntries(ids.map((id) => [id, {}]));
   if (!ids.length) return out;
   // Mutabaah Yaumiyyah (isian bulanan, 8 ibadah = aspek Ibadah rapor) → saran predikat: rata-rata nilai bulan yang terisi.
@@ -292,6 +301,7 @@ async function waliRute(path: string, req: Request, body: any) {
     const kunci = `${ta}-${sem}`;
     // Ibadah yaumiyyah: per ibadah, predikat tiap bulan & semester (tanpa catatan musyrif).
     const months = semesterMonths(Number(ta.slice(0, 4)), sem);
+    await muatLibur();
     const bulanan = (await q(`SELECT bulan AS month,aktivitas AS values,izin,haid FROM yaumiyyah.bulanan WHERE santri_id=$1 AND bulan=ANY($2::text[])`, [s.id, months])).rows;
     const rep = semesterReport(months, bulanan);
     const ibadah = { bulan: months, skor: rep.score, predikat: rep.predikat, bulan_terisi: rep.bulanTerisi,
@@ -686,7 +696,22 @@ async function yaumiyyah(path: string, a: Actor, body: any) {
       LEFT JOIN rapor_pesantren.anggota g ON g.santri_id=s.id LEFT JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id
       LEFT JOIN public.akun gw ON gw.username=g.wali_username LEFT JOIN public.akun kw ON kw.username=k.wali_username
       WHERE s.aktif AND ${scope} ORDER BY array_position(ARRAY['SMP Ikhwan','SMA Ikhwan','MA Ikhwan','SMP Akhwat','SMA Akhwat','MA Akhwat'],s.unit),s.tingkat,k.urut,k.nama,s.nama LIMIT 5000`, args)).rows;
-    return { user: { username: a.username, nama: a.nama, admin: a.admin, koordinator: a.koordinator }, students };
+    return { user: { username: a.username, nama: a.nama, admin: a.admin, koordinator: a.koordinator }, students, libur: await muatLibur(true) };
+  }
+  if (path === 'yaum-libur-simpan') {
+    if (!a.admin) throw fail('Libur pesantren diatur oleh pimpinan.', 403);
+    const d = body.daftar, tgl = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+    if (!Array.isArray(d) || d.length > 30) throw fail('Daftar libur tidak valid.');
+    const daftar = d.map((x: any) => ({ dari: String(x?.dari || ''), sampai: String(x?.sampai || ''), ket: String(x?.ket || '').trim().slice(0, 60) }));
+    for (const x of daftar) {
+      if (!tgl.test(x.dari) || !tgl.test(x.sampai) || x.dari > x.sampai) throw fail('Tanggal libur tidak valid.');
+      if (x.dari < '2026-12-28') throw fail('Libur hanya diatur mulai semester genap; nilai semester ganjil sudah tuntas.');
+      if (Date.parse(x.sampai) - Date.parse(x.dari) > 70 * 864e5) throw fail('Satu masa libur maksimal 70 hari.');
+    }
+    daftar.sort((x: any, y: any) => x.dari.localeCompare(y.dari));
+    await q(`INSERT INTO public.meta(key,value,updated_at) VALUES('libur_pesantren',$1::jsonb,now()) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()`, [JSON.stringify({ daftar, oleh: a.username })]);
+    await q('INSERT INTO rapor_pesantren.audit(username,aksi,ref,data) VALUES($1,$2,$3,$4::jsonb)', [a.username, 'libur', 'libur_pesantren', JSON.stringify(daftar)]);
+    return { libur: await muatLibur(true) };
   }
   if (path === 'yaum-rekap-kamar') {
     // Rekap ibadah satu kamar (seluruh santri kamar yang boleh diakses) untuk 1–6 bulan.
@@ -710,6 +735,7 @@ async function yaumiyyah(path: string, a: Actor, body: any) {
     return { student, entries };
   }
   if (path === 'yaum-save') {
+    await muatLibur();
     let entry;
     try { entry = validateMonth(body.entry || {}); } catch (e: any) { throw fail(e.message); }
     const version = body.entry?.version ?? null;

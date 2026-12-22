@@ -22,6 +22,8 @@ const SCHEMAS = ['public', 'rapor_pesantren', 'simka', 'simka_putri', 'tahfidz_e
 const SKIP = new Set(['public.sync_queue', 'public.cache_hasil']); // sementara/turunan, tidak perlu dicadangkan
 const AUDIT: [string, string][] = [['public.audit', 'waktu'], ['rapor_pesantren.audit', 'waktu'], ['ujian_praktik.audit', 'waktu'], ['yaumiyyah.audit', 'waktu'],
   ['simka.audit', 'waktu'], ['simka_putri.audit', 'waktu'], ['tahfidz_exam.audit', 'created_at']];
+// Riwayat hafalan & rapor masih dibaca Mutabaah (hitungan rapor, batal ujian juz, riwayat rapor): tidak pernah dipindah ke arsip.
+const TETAP: Record<string, string> = { 'public.audit': `entitas NOT IN ('Hafalan','RaporSemester')` };
 // Data per tahun ajaran. $1 = awal (YYYY-07-01), $2 = akhir (YYYY+1-07-01), $3 = 'YYYY/YYYY+1'.
 const TA: [string, string][] = [
   ['public.setoran', `make_date(tahun, bulan, 1) >= $1::text::date AND make_date(tahun, bulan, 1) < $2::text::date`],
@@ -151,7 +153,7 @@ async function arsip(body: any, t0: number) {
   while (antre.length && Date.now() - t0 < BUDGET_MS) {
     const it = antre[0];
     const r = (await q(`SELECT count(*)::int AS n, coalesce(string_agg(row_to_json(x)::text, E'\\n'),'') AS s, array_agg(x.ctid::text) AS id
-      FROM (SELECT ctid, * FROM ${ident(it.t)} WHERE ${ident(it.col!)} < now() - make_interval(days => $1) ORDER BY ${ident(it.col!)} LIMIT ${ROWS}) x`, [hari])).rows[0];
+      FROM (SELECT ctid, * FROM ${ident(it.t)} WHERE ${ident(it.col!)} < now() - make_interval(days => $1)${TETAP[it.t] ? ` AND ${TETAP[it.t]}` : ''} ORDER BY ${ident(it.col!)} LIMIT ${ROWS}) x`, [hari])).rows[0];
     if (!r.n) { antre.shift(); continue; }
     // Hapus hanya setelah salinan Storage DAN D1 berhasil.
     await put(`arsip/${it.t}/${tgl}-${hari}h.${nomor(it.part)}.ndjson.gz`, await gzip(r.s), 'application/gzip', true);

@@ -7,7 +7,7 @@ import { q } from "./db";
 
 export type Job = "drain" | "import";
 const CACHE_FN = new Set(["getDashboard", "getNotifikasi", "getMonitoringPekan", "getPekanRiwayat"]);
-const READ_FN = new Set(["getHM", "getHMForm", "getHMRiwayat", "hmAkun", "getKelola", "me", "getHalaqahList", "getSetoranFormData", "getRekap", "getRaport", "getSertifikasi", "getArbain", "getUjian", "getUjianDaftar", "getUjianSantri", "getRaporSemester", "getRaporHalaqah", "getPenilaianTajwid", "getAkunList", "getMusyrifNames", "getSyncStatus", "getUjianJuz", "getSetoranHarian"]);
+const READ_FN = new Set(["getHM", "getHMForm", "getHMRiwayat", "hmAkun", "getKelola", "me", "getHalaqahList", "getSetoranFormData", "getRekap", "getRaport", "getSertifikasi", "getArbain", "getUjian", "getUjianDaftar", "getUjianSantri", "getRaporSemester", "getRaporHalaqah", "getPenilaianTajwid", "getAkunList", "getMusyrifNames", "getSyncStatus", "getUjianJuz", "getSetoranHarian", "getVerifikasiHafalan"]);
 export type Runner = (job: Job) => void; // menjalankan pekerjaan latar (EdgeRuntime.waitUntil / promise biasa)
 
 export function makeCtx(run: Runner): C.Ctx {
@@ -20,6 +20,12 @@ export async function runJob(job: Job) {
     if (!(await getMeta("rekap_juz_ziyadah_v1")) && (await q("INSERT INTO meta (key, value, updated_at) VALUES ('rekap_juz_ziyadah_v1', '{\"status\":\"berjalan\"}', now()) ON CONFLICT (key) DO NOTHING RETURNING key")).length) {
       const n = await C.rekapJuzZiyadahSemua({ kick: async () => {} });
       await q("UPDATE meta SET value=$1, updated_at=now() WHERE key='rekap_juz_ziyadah_v1'", [JSON.stringify({ status: "selesai", santri: n })]);
+    }
+    // Penutupan semester bertahap (22 Des 2026): meta 'tutup_semester' = {tahun_ajaran, semester, status:'antre'}.
+    const ts: any = await getMeta("tutup_semester");
+    if (ts?.status === "antre") {
+      const n = await C.tutupSemester(String(ts.tahun_ajaran), Number(ts.semester));
+      if (!n) await q("UPDATE meta SET value = value || jsonb_build_object('status','selesai','selesai_pada',now()), updated_at=now() WHERE key='tutup_semester'");
     }
     await drainQueue(job === "import" ? 120000 : 50000);
   }
@@ -89,6 +95,8 @@ export async function handleRpc(body: any, authHeader: string, run: Runner): Pro
       savePenilaianTajwid: () => C.savePenilaianTajwid(u, a[0], a[1], ctx),
       saveHafalanAwal: () => C.saveHafalanAwal(u, a[0], a[1], a[2], a[3], a[4], a[5], ctx),
       saveHafalanTerverifikasi: () => C.saveHafalanTerverifikasi(u, a[0], a[1], a[2], a[3], a[4], a[5], ctx),
+      getVerifikasiHafalan: () => C.getVerifikasiHafalan(u, a[0]),
+      verifikasiHafalanBanyak: () => C.verifikasiHafalanBanyak(u, a[0], ctx),
       saveJuzHafalan: () => C.saveJuzHafalan(u, a[0], a[1], a[2], ctx),
       getUjianJuz: () => C.getUjianJuz(u, a[0]),
       saveUjianJuz: () => C.saveUjianJuz(u, a[0], a[1], ctx),

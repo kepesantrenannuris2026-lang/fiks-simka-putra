@@ -402,10 +402,10 @@ function finalizeAgg(a: any) {
 async function hafalanAwalMap(ids: string[]) {
   const m: Record<string, any> = {};
   if (!ids.length) return m;
-  (await q("SELECT santri_id, baris_awal, keterangan, baris_terverifikasi, terverifikasi_sampai_ym, target_juz, juz_selesai, juz_diuji FROM hafalan WHERE santri_id = ANY($1)", [ids])).forEach((r: any) => {
+  (await q("SELECT santri_id, baris_awal, keterangan, baris_terverifikasi, terverifikasi_sampai_ym, terverifikasi_sampai_pekan, target_juz, juz_selesai, juz_diuji FROM hafalan WHERE santri_id = ANY($1)", [ids])).forEach((r: any) => {
     m[r.santri_id] = {
       baris_awal: num(r.baris_awal), keterangan: r.keterangan || "", baris_terverifikasi: r.baris_terverifikasi == null ? null : num(r.baris_terverifikasi),
-      terverifikasi_sampai_ym: r.terverifikasi_sampai_ym || "", target_juz: num(r.target_juz) || 0, juz_selesai: U.parseJuzList(r.juz_selesai), juz_diuji: U.parseJuzList(r.juz_diuji),
+      terverifikasi_sampai_ym: r.terverifikasi_sampai_ym || "", terverifikasi_sampai_pekan: r.terverifikasi_sampai_pekan == null ? null : Number(r.terverifikasi_sampai_pekan), target_juz: num(r.target_juz) || 0, juz_selesai: U.parseJuzList(r.juz_selesai), juz_diuji: U.parseJuzList(r.juz_diuji),
     };
   });
   return m;
@@ -430,7 +430,8 @@ async function totalHafalanMap(list: any[]) {
   if (ids.length) (await q(`WITH r AS (
       SELECT s.santri_id, s.ziyadah_baris, ${NS("s.ziyadah_surat")} AS loc FROM setoran s LEFT JOIN hafalan h ON h.santri_id = s.santri_id
       WHERE s.ziyadah_baris > 0 AND s.santri_id = ANY($1)
-        AND NOT (h.baris_terverifikasi IS NOT NULL AND coalesce(h.terverifikasi_sampai_ym, '') <> '' AND s.ym <= h.terverifikasi_sampai_ym))
+        AND NOT (h.baris_terverifikasi IS NOT NULL AND coalesce(h.terverifikasi_sampai_ym, '') <> '' AND (s.ym < h.terverifikasi_sampai_ym
+          OR (s.ym = h.terverifikasi_sampai_ym AND (h.terverifikasi_sampai_pekan IS NULL OR s.pekan <= h.terverifikasi_sampai_pekan)))))
     SELECT santri_id, sum(z)::int AS baris FROM (
       SELECT santri_id, sum(ziyadah_baris) AS z FROM r WHERE loc = '' GROUP BY santri_id
       UNION ALL SELECT santri_id, max(ziyadah_baris) FROM r WHERE loc <> '' GROUP BY santri_id, loc) t GROUP BY santri_id`, [ids]))
@@ -441,7 +442,10 @@ async function totalHafalanMap(list: any[]) {
     for (const id of ids) {
       const h = awal[id] || {}, c = (cat[id] || []).filter((x) => x.baris > 0);
       const ver = h.baris_terverifikasi != null && h.terverifikasi_sampai_ym ? h.terverifikasi_sampai_ym + "~" : "";
-      const v = c.length ? MS.hitungZiyadah(c, ver, "") : null;
+      // Verifikasi berlaku sampai pekan tertentu (22 Des 2026): setoran pekan sesudahnya di bulan yang sama tetap ditambahkan.
+      const vp = ver ? h.terverifikasi_sampai_pekan : null;
+      const cc = vp == null ? c : c.map((x) => (x.ym === h.terverifikasi_sampai_ym && x.pekan > vp ? { ...x, ym: x.ym + "~1" } : x));
+      const v = c.length ? MS.hitungZiyadah(cc, ver, "") : null;
       if (v != null) zy[id] = v;
     }
   }
@@ -493,14 +497,42 @@ export async function saveHafalanAwal(u: User, santri_id: any, juz: any, hal: an
   await upsertHafalan(u, s, { baris_awal: total, keterangan: U.safeText(keterangan, 1000), target_juz: tj, diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "UPDATE", ctx);
   return { ok: true, total: barisToJuz(total) };
 }
+/** Batas verifikasi "sampai hari ini": bulan & pekan setoran yang sedang berjalan (tidak perlu memilih bulan). */
+function batasVerifikasi(sampaiYm: any) {
+  const pn = U.periodeNow();
+  if (sampaiYm) U.ymIndex(sampaiYm);
+  if (sampaiYm && sampaiYm > U.nowWib().ym) throw new Error("Bulan verifikasi tidak boleh melebihi bulan berjalan.");
+  return !sampaiYm || sampaiYm >= pn.ym ? { ym: pn.ym, pekan: pn.pekan as number | null } : { ym: String(sampaiYm), pekan: null as number | null };
+}
 export async function saveHafalanTerverifikasi(u: User, santri_id: any, juz: any, hal: any, baris: any, sampaiYm: any, keterangan: any, ctx: Ctx) {
-  const s = await findSantri(u, santri_id);
-  U.ymIndex(sampaiYm);
-  if (sampaiYm > U.nowWib().ym) throw new Error("Bulan verifikasi tidak boleh melebihi bulan berjalan.");
+  const s = await findSantri(u, santri_id), bt = batasVerifikasi(sampaiYm);
   const total = U.juzToBaris(U.requiredInt(juz, "Juz", 0, 30), U.requiredInt(hal, "Halaman", 0, U.HAL_PER_JUZ - 1), U.requiredInt(baris, "Baris", 0, U.BARIS_PER_HAL - 1));
   if (total > U.MAX_HAFALAN_BARIS) throw new Error("Hafalan tidak boleh melebihi 30 juz.");
-  await upsertHafalan(u, s, { baris_terverifikasi: total, terverifikasi_sampai_ym: sampaiYm, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: new Date().toISOString(), keterangan: U.safeText(keterangan, 1000) }, "VERIFY", ctx);
-  return { ok: true, total: barisToJuz(total), sampai: sampaiYm };
+  await upsertHafalan(u, s, { baris_terverifikasi: total, terverifikasi_sampai_ym: bt.ym, terverifikasi_sampai_pekan: bt.pekan, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: new Date().toISOString(), keterangan: U.safeText(keterangan, 1000) }, "VERIFY", ctx);
+  return { ok: true, total: barisToJuz(total), sampai: bt.ym };
+}
+/** Verifikasi hafalan ringkas (22 Des 2026): cukup sekali per semester, satu halaqah sekaligus. */
+export async function getVerifikasiHafalan(u: User, hk?: string) {
+  const sem = T.semesterOf(U.periodeNow().ym), list = await scopedSantri(u, hk), haf = await totalHafalanMap(list);
+  return { semester: { tahun_ajaran: sem.tahun_ajaran, semester: sem.semester, nama: sem.nama },
+    santri: list.map((s: any) => { const h = haf[s.id]; return { id: s.id, nama: s.nama, unit: s.unit, tingkat: s.tingkat, halaqah: s.halaqah, halaqah_key: s.halaqah_key, musyrif: s.musyrif,
+      total: h.total, ziyadah: h.ziyadah, sudah: h.terverifikasi && h.terverifikasi_sampai_ym >= sem.dari, sampai: h.terverifikasi_sampai_ym }; }) };
+}
+export async function verifikasiHafalanBanyak(u: User, items: any, ctx: Ctx) {
+  if (!Array.isArray(items) || !items.length || items.length > 60) throw new Error("Pilih 1–60 santri.");
+  const milik = new Map((await santriForUser(u)).map((s: any) => [String(s.id), s]));
+  const list = items.map((x: any) => milik.get(String(x?.id)));
+  if (list.some((s: any) => !s) || new Set(items.map((x: any) => String(x.id))).size !== items.length) throw new Error("Sebagian santri bukan binaan Anda.");
+  const haf = await totalHafalanMap(list), bt = batasVerifikasi(""), pada = new Date().toISOString();
+  const nilai = items.map((x: any, i: number) => {
+    const n = x.juz === undefined ? haf[list[i].id].total.baris_total : U.juzToBaris(U.requiredInt(x.juz, "Juz", 0, 30), U.requiredInt(x.hal ?? 0, "Halaman", 0, U.HAL_PER_JUZ - 1), U.requiredInt(x.baris ?? 0, "Baris", 0, U.BARIS_PER_HAL - 1));
+    if (n > U.MAX_HAFALAN_BARIS) throw new Error(`${list[i].nama}: hafalan tidak boleh melebihi 30 juz.`);
+    return n;
+  });
+  const diam = { kick: async () => {} } as any;
+  for (let i = 0; i < list.length; i++) await upsertHafalan(u, list[i], { baris_terverifikasi: nilai[i], terverifikasi_sampai_ym: bt.ym, terverifikasi_sampai_pekan: bt.pekan, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: pada }, "VERIFY", diam);
+  await ctx.kick();
+  return { ok: true, count: list.length };
 }
 /** Peta juz: hijau = hafalan juz selesai, oranye = juz itu sudah diujikan (selalu bagian dari juz selesai). */
 export async function saveJuzHafalan(u: User, santri_id: any, juzList: any, diujiList: any, ctx: Ctx) {
@@ -1328,20 +1360,32 @@ async function ringkasPengisian(u: User, hk: string | undefined, months: string[
   return out;
 }
 
-/** Notifikasi hanya menghitung pekan mulai Pekan 3 Juli 2026 (keputusan pimpinan). */
-const NOTIF_MULAI = { ym: "2026-07", pekan: 3 };
+/** Semester ganjil 2026/2027 dianggap tuntas (keputusan 22 Des 2026): notifikasi dihitung mulai semester genap. */
+const NOTIF_MULAI = { ym: "2027-01", pekan: 1 };
+/** Rentang libur pesantren (diatur pimpinan di Mutabaah Yaumiyyah): pekan yang seluruh harinya libur tidak ditagih. */
+async function liburPesantren(): Promise<{ dari: string; sampai: string }[]> {
+  const v = (await memoQ("SELECT value FROM meta WHERE key='libur_pesantren'", []))[0]?.value;
+  return Array.isArray(v?.daftar) ? v.daftar : [];
+}
+const pekanLibur = (libur: { dari: string; sampai: string }[], t: number, b: number, p: number) => {
+  const r = U.rentangPekan(t, b, p), a = Date.parse(r.dari);
+  for (let i = 0; i < r.hari; i++) { const d = new Date(a + i * 864e5).toISOString().slice(0, 10); if (!libur.some((l) => d >= l.dari && d <= l.sampai)) return false; }
+  return true;
+};
 export async function getNotifikasi(u: User, hk?: string) {
   const n = U.nowWib(), pn = U.periodeNow(), sem = T.semesterOf(pn.ym), pk = pn.pekan;
   const months = U.ymRange(sem.dari, pn.ym);
   // Hemat egress: jumlah anggota & yang sudah disetor per (bulan, halaqah, pekan) dihitung di database.
   const ring = await ringkasPengisian(u, hk, months);
   const abaikan = new Set((await q("SELECT kunci FROM notif_abaikan WHERE username=$1", [u.username])).map((r: any) => r.kunci));
+  const libur = await liburPesantren();
   let diabaikan = 0;
   const per: any[] = [], hq: Record<string, any> = {};
   months.forEach((ym) => {
     const grp = ring[ym] || [], weeks = ym < pn.ym ? U.jumlahPekan(Number(ym.slice(0, 4)), Number(ym.slice(5, 7))) : pk;
     for (let w = 1; w <= weeks; w++) {
       if (ym < NOTIF_MULAI.ym || (ym === NOTIF_MULAI.ym && w < NOTIF_MULAI.pekan)) continue; // pekan sebelum hitungan dimulai
+      if (pekanLibur(libur, Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), w)) continue;
       grp.forEach((g: any) => {
         const k = g.halaqah_key, belum = g.total - (Number(g["f" + w]) || 0);
         if (belum <= 0) return;
@@ -2163,7 +2207,32 @@ const angkaJuz = (n: number) => { const r = Math.round(n * 100) / 100; return Nu
 const akhirBulan = (ym: string) => { const [y, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; };
 const LABEL_ASPEK: Record<string, string> = { makhraj: "Makhraj Huruf", tajwid: "Hukum Tajwid", tahfidz: "Tahfidz / Hafalan", murajaah: "Murajaah", kehadiran: "Kehadiran & Kedisiplinan", perkembangan: "Perkembangan" };
 
+/** Rapor semester yang sudah ditutup dibekukan di rapor_beku (22 Des 2026): angka rapor yang sudah diterima dianggap sah dan tidak
+ *  berubah oleh setoran susulan, verifikasi hafalan, atau hitungan baru. Bila isian rapornya diubah lagi setelah ditutup, isian baru
+ *  dipakai di atas angka dasar yang dibekukan (`dasar`). */
 async function susunRapor(list: any[], periode: any) {
+  const ids = list.map((s) => String(s.id)), beku: Record<string, any> = {};
+  if (ids.length) (await q(`SELECT b.santri_id, b.data, b.dasar, (coalesce(r.diperbarui_pada > b.dibuat_pada, false) OR coalesce(x.diperbarui_pada > b.dibuat_pada, false)) AS berubah
+      FROM rapor_beku b LEFT JOIN rapor_semester r ON r.santri_id=b.santri_id AND r.tahun_ajaran=b.tahun_ajaran AND r.semester=b.semester
+      LEFT JOIN ujian_semester x ON x.santri_id=b.santri_id AND x.tahun_ajaran=b.tahun_ajaran AND x.semester=b.semester
+      WHERE b.tahun_ajaran=$1 AND b.semester=$2 AND b.santri_id = ANY($3)`, [periode.tahun_ajaran, periode.semester, ids])).forEach((r: any) => (beku[r.santri_id] = r));
+  const hidup = await susunRaporInti(list.filter((s) => !beku[s.id] || beku[s.id].berubah), periode, beku);
+  const m = new Map(hidup.map((r: any) => { const { dasar, ...x } = r; return [String(r.santri.id), beku[r.santri.id] ? { ...x, ditutup: true } : x]; }));
+  return list.map((s) => m.get(String(s.id)) || { ...beku[s.id].data, santri: { ...beku[s.id].data.santri, nama: s.nama }, ditutup: true });
+}
+/** Menutup satu semester bertahap (dipanggil cron): bekukan rapor semua santri aktif. */
+export async function tutupSemester(ta: string, sem: number, batas = 60) {
+  const periode = T.parseTa(ta, sem);
+  const list = (await q(`SELECT s.* FROM santri s WHERE s.aktif AND NOT EXISTS (SELECT 1 FROM rapor_beku b WHERE b.santri_id=s.id AND b.tahun_ajaran=$1 AND b.semester=$2) ORDER BY s.id LIMIT $3`, [periode.tahun_ajaran, periode.semester, batas]));
+  if (!list.length) return 0;
+  const pada = new Date().toISOString();
+  for (const r of await susunRaporInti(list.map((s: any) => ({ ...s, halaqah_key: s.halaqah_key || U.halaqahKey(s.unit, s.tingkat, s.halaqah) })), { ...periode }, {})) {
+    const { dasar, ...data } = r;
+    await q("INSERT INTO rapor_beku (santri_id, tahun_ajaran, semester, data, dasar, dibuat_pada) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING", [r.santri.id, periode.tahun_ajaran, periode.semester, JSON.stringify(data), JSON.stringify(dasar), pada]);
+  }
+  return list.length;
+}
+async function susunRaporInti(list: any[], periode: any, beku: Record<string, any>): Promise<any[]> {
   const ids = list.map((s) => String(s.id));
   if (!ids.length) return [];
   const akhir = akhirBulan(periode.sampai), kini = U.nowWib().ym;
@@ -2225,7 +2294,8 @@ async function susunRapor(list: any[], periode: any) {
   const catSem = (await MS.siapMushaf()) ? await catatanZiyadah(ids) : {};
   const namaRapor = await namaRaporMap();
   return list.map((s) => {
-    const r = uj[s.id] || {}, h = haf[s.id], d = sup[s.id] || {};
+    const r = uj[s.id] || {}, d = sup[s.id] || {}, bk = beku[s.id]?.dasar || null;
+    let h = haf[s.id];
     let p = prog[s.id] || { ziyadah: 0, hadir: 0, pertemuan: 0, setoran: 0 };
     // 17 Des 2026: rapor yang sudah diperiksa musyrif/ah sebelum perubahan hitungan pagi ini (dan belum diubah lagi) memakai
     // hitungan 16 Des (tanpa penyerapan setoran tanpa nama surat; total tidak dihitung ulang dari ziyadah manual).
@@ -2254,9 +2324,10 @@ async function susunRapor(list: any[], periode: any) {
       if (hv[s.id].ditinjau_ulang === true) { if (zVer >= 0 && zVer !== p.ziyadah) p = { ...p, ziyadah: zVer, ziyadah_setoran: p.ziyadah }; }
       else if (zVer > p.ziyadah && zVer - p.ziyadah <= 10 * U.BARIS_PER_HAL) p = { ...p, ziyadah: zVer, ziyadah_setoran: p.ziyadah };
     }
+    if (bk) { p = { ...p, ...bk.p }; h = { ...h, total: { ...h.total, baris_total: bk.total + (zSesudah[s.id] || 0) }, juz_selesai: bk.js, juz_diuji: bk.ju }; }
     const semKe = T.semesterKe(s, periode.semester), tgt = T.targetRapor(s, semKe), gender = T.genderOf(s.unit);
     const hadirPct = p.pertemuan ? Math.round((p.hadir / p.pertemuan) * 100) : null;
-    const m = mur[s.id] || { baris: 0, rata: null, n: 0 };
+    const m = bk?.m || mur[s.id] || { baris: 0, rata: null, n: 0 };
     const ss = sertSem[s.id] || { bagian: 0, hal: 0 };
     const murajaahHal = T.halamanBulat(m.baris) + ss.hal; // murajaah setoran + sertifikasi semester ini
     // Jalur santri (Draf Revisi Panduan Rapor Al-Qur'an 2026/2027): reguler · fokus tahsin/talaqqi · fokus sertifikasi/murajaah.
@@ -2368,7 +2439,7 @@ async function susunRapor(list: any[], periode: any) {
     const nr = namaRapor[String(s.musyrif || "").trim().replace(/\s+/g, " ").toLowerCase()];
     const muhaffizAuto = String(nr?.nama_rapor || "").trim() || tanpaSebutan(s.musyrif); // tanpa sebutan Ust./Usth.; nama di rapor dari akun (16 Des 2026)
     const catatanAuto = T.narasiCatatan(pred, gender, { ziyadah_hal: zHal, target_juz: tgtR.semester, murajaah_rata: m.rata, murajaah_n: m.n, ujian: nilaiUjian });
-    const ab = abs[s.id] || { s: 0, i: 0, a: 0 }, abM = d.absen || {}, pilih = (x: any, y: any) => (x == null || x === "" ? y : x);
+    const ab = bk?.ab || abs[s.id] || { s: 0, i: 0, a: 0 }, abM = d.absen || {}, pilih = (x: any, y: any) => (x == null || x === "" ? y : x);
 
     return {
       santri: { id: s.id, nama: s.nama, unit: s.unit, tingkat: s.tingkat, halaqah: s.halaqah, halaqah_key: s.halaqah_key, musyrif: s.musyrif, program: s.program, gender },
@@ -2388,6 +2459,7 @@ async function susunRapor(list: any[], periode: any) {
       catatan: r.catatan ? (zHal > 0 ? String(r.catatan).replace(/Hafalan bertambah [0-9]+(?:[.,][0-9]+)? halaman/, `Hafalan bertambah ${String(zHal).replace(".", ",")} halaman`) : r.catatan) : catatanAuto, catatan_otomatis: !r.catatan, catatan_auto: catatanAuto,
       ttd: { tempat: "Tengaran", tanggal: d.tanggal || TANGGAL_BAGI[`${periode.tahun_ajaran}-${periode.semester}`]?.[T.jenjangOf(s.unit) === "SMP" ? "smp" : "sma"] || hariIni, kepala: T.KEPALA_KEPESANTRENAN, muhaffiz: String(d.muhaffiz || "").trim() || muhaffizAuto, muhaffiz_auto: muhaffizAuto, muhaffiz_username: nr?.username || "", muhaffiz_diubah: !!String(d.muhaffiz || "").trim(), label_muhaffiz: gender === "Putri" ? "Muhaffizhah" : "Muhaffiz" },
       ujian_manual: d.ujian_manual ?? "", diperbarui: d.diperbarui || null,
+      dasar: { p, total: totalAkhir, js: juzSel, ju: juzUji, m, ab: { s: ab.s || 0, i: ab.i || 0, a: ab.a || 0 } },
     };
   });
 }
@@ -2473,7 +2545,9 @@ export async function verifikasiRapor(u: User, ids: any, ta: any, sem: any, bata
         [s.id, periode.tahun_ajaran, periode.semester, JSON.stringify({ ...lama, verifikasi: ver }), U.clip(u.username, 100)]);
       await audit(run, u, batal ? "BATAL_VERIFIKASI" : "VERIFIKASI", "RaporSemester", id, { verifikasi: lama.verifikasi || null }, { verifikasi: ver });
     });
-    if (ver) await upsertHafalan(u, s, { baris_terverifikasi: ver.total_baris, terverifikasi_sampai_ym: ym, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: pada,
+    // Verifikasi rapor semester lama tidak menimpa verifikasi hafalan yang lebih baru (semester berikutnya).
+    const vLama = ver ? (await q("SELECT terverifikasi_sampai_ym y FROM hafalan WHERE santri_id=$1 AND baris_terverifikasi IS NOT NULL", [s.id]))[0]?.y || "" : "";
+    if (ver && vLama <= ym) await upsertHafalan(u, s, { baris_terverifikasi: ver.total_baris, terverifikasi_sampai_ym: ym, terverifikasi_sampai_pekan: null, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: pada,
       keterangan: U.safeText(`Verifikasi rapor ${periode.tahun_ajaran} smt ${periode.semester}`, 1000) }, "VERIFY_RAPOR", ctx);
     hasil.push({ id: s.id, verifikasi: ver });
   }

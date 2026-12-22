@@ -308,10 +308,45 @@ function bersihLaporan(d: any) {
 // Dipanggil pg_cron setiap pukul 07.30 WIB dengan kunci pemanggil privat. Web Push ke perangkat musyrif/ah yang mengaktifkan notifikasi:
 // belum mengisi → ajakan mengisi; sudah mencicil → ajakan melengkapi sebelum hari tugas berakhir (14.30).
 // Pukul 14.00 WIB (tahap 'akhir'): peringatan kedua yang lebih tegas untuk yang belum mengisi.
+/** Pengingat rekap setoran (22 Des 2026): tiap Ahad malam & Rabu malam, untuk musyrif/ah yang masih punya pekan tanpa catatan.
+ *  Satu catatan (kehadiran saja) sudah dianggap terisi; pekan yang seluruhnya libur dilewati; pekan lama tetap boleh diisi. */
+const SETORAN_MULAI = '2027-01-04';
+async function pengingatSetoran(uji = false, kini = hariIni()) {
+  const lib = (await q(`SELECT value FROM public.meta WHERE key='libur_pesantren'`)).rows[0]?.value?.daftar || [];
+  const awalSem = Number(kini.slice(5, 7)) >= 7 ? kini.slice(0, 4) + '-07-01' : kini.slice(0, 4) + '-01-01';
+  let d = awalSem > SETORAN_MULAI ? awalSem : SETORAN_MULAI;
+  while (new Date(d + 'T00:00:00Z').getUTCDay() !== 1) d = geserTgl(d, 1);
+  const pekan: { ym: string; p: number; dari: string; sampai: string }[] = [];
+  for (; geserTgl(d, 6) <= kini; d = geserTgl(d, 7)) {
+    const hari = Array.from({ length: 7 }, (_, i) => geserTgl(d, i));
+    if (hari.every((h) => lib.some((l: any) => h >= l.dari && h <= l.sampai))) continue;
+    pekan.push({ ym: d.slice(0, 7), p: Math.ceil(Number(d.slice(8, 10)) / 7), dari: d, sampai: hari[6] });
+  }
+  if (!pekan.length) return { pekan: 0, musyrif: 0 };
+  const rows = (await q(`WITH w AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(ym text, p int, dari text, sampai text)),
+      k AS (SELECT a.username, w.dari, w.sampai, count(*)::int n FROM public.akun a JOIN public.santri s ON s.aktif AND lower(trim(s.musyrif))=lower(trim(a.musyrif_master)) CROSS JOIN w
+        WHERE upper(a.aktif)<>'N' AND lower(a.role) NOT IN ('pimpinan','admin') AND coalesce(a.musyrif_master,'')<>''
+          AND NOT EXISTS (SELECT 1 FROM public.setoran t WHERE t.santri_id=s.id AND t.ym=w.ym AND t.pekan=w.p)
+          AND NOT EXISTS (SELECT 1 FROM public.notif_abaikan b WHERE b.username=a.username AND b.kunci=w.ym||'|'||w.p||'|'||s.halaqah_key) GROUP BY 1,2,3)
+    SELECT username, count(*)::int pekan, sum(n)::int isian, max(dari) dari, (array_agg(sampai ORDER BY dari DESC))[1] sampai, (array_agg(n ORDER BY dari DESC))[1] n FROM k GROUP BY 1`, [JSON.stringify(pekan)])).rows;
+  if (uji) return { pekan: pekan.length, daftar: pekan, musyrif: rows.length, contoh: rows.slice(0, 5) };
+  let terkirim = 0, gagal = 0;
+  for (const r of rows) {
+    const subs = (await q(`SELECT endpoint,p256dh,auth,username FROM portal.push_langganan WHERE username=$1`, [r.username])).rows;
+    if (!subs.length) continue;
+    const tg = (t: string) => `${Number(t.slice(8, 10))}/${Number(t.slice(5, 7))}`;
+    const isi = r.pekan === 1 ? `Pekan ${tg(r.dari)}–${tg(r.sampai)}: ${r.n} santri belum ada catatan.` : `${r.pekan} pekan belum lengkap; terbaru ${tg(r.dari)}–${tg(r.sampai)} (${r.n} santri).`;
+    const h: any = await kirimPush(q, subs, { title: 'Rekap setoran belum selesai', body: `${isi} Masih bisa diisi; cukup kehadiran bila tidak ada setoran.`, url: '/#setor', tag: 'setoran-' + kini });
+    terkirim += h?.terkirim || 0; gagal += h?.gagal || 0;
+  }
+  await q(`INSERT INTO kinerja.audit(username,aksi,sasaran,sesudah) VALUES('sistem','pengingat-setoran',$1,$2)`, [kini, JSON.stringify({ musyrif: rows.length, terkirim, gagal })]);
+  return { pekan: pekan.length, musyrif: rows.length, terkirim, gagal };
+}
 async function pengingat(req: Request, body: any) {
   const k = req.headers.get('x-cadangan-key') || '';
   const sah = k && (await q(`SELECT 1 FROM cadangan_sistem.pengaturan WHERE kunci='kunci_pemanggil' AND nilai=$1`, [k])).rows.length > 0;
   if (!sah) throw fail('Tidak diizinkan.', 403);
+  if (body?.tahap === 'setoran') return await pengingatSetoran(body.uji === true, body.uji === true && TGL_RE.test(body.tanggal || '') ? body.tanggal : hariIni());
   await pengaturan(); setCache = null; await pengaturan();
   const t = tugasKini();
   const subs = (await q(`SELECT p.endpoint,p.p256dh,p.auth,p.username,(e.username IS NOT NULL) sudah FROM portal.push_langganan p

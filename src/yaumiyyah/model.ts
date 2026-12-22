@@ -29,8 +29,15 @@ export function daysOfMonth(month: string) { const n = daysInMonth(month); retur
 export function grade(score: number | null) { return score == null ? '--' : score >= 90 ? 'A' : score >= 80 ? 'B+' : score >= 70 ? 'B' : 'C'; }
 export const SKALA = [{ p: 'A', min: 90, makna: 'Sangat baik' }, { p: 'B+', min: 80, makna: 'Baik' }, { p: 'B', min: 70, makna: 'Cukup' }, { p: 'C', min: 0, makna: 'Perlu pembinaan' }] as const;
 
-/** Hari di pondok = jumlah hari bulan itu dikurangi hari izin/pulang. */
-export function hadir(month: string, izin = 0) { return Math.max(0, daysInMonth(month) - Math.max(0, Math.round(izin || 0))); }
+/** Libur pesantren (22 Des 2026, diatur pimpinan): harinya tidak dihitung dalam target, jadi nilai tidak turun karena liburan. */
+export type Libur = { dari: string; sampai: string; ket?: string };
+let LIBUR: Libur[] = [];
+export function setLibur(x: any) { LIBUR = Array.isArray(x) ? x.filter((l: any) => /^\d{4}-\d{2}-\d{2}$/.test(l?.dari || '') && /^\d{4}-\d{2}-\d{2}$/.test(l?.sampai || '') && l.dari <= l.sampai) : []; }
+export function hariLibur(month: string) { return LIBUR.length ? daysOfMonth(month).filter((d) => LIBUR.some((l) => d >= l.dari && d <= l.sampai)).length : 0; }
+/** Isian semester dianggap cukup bila minimal 3 bulan terisi (bulan yang penuh libur tidak ditagih). Semester ganjil 2026/2027 sudah tuntas. */
+export const MIN_BULAN = 3, TUNTAS_SAMPAI = '2026-12';
+/** Hari di pondok = jumlah hari bulan itu dikurangi libur pesantren dan hari izin/pulang santri. */
+export function hadir(month: string, izin = 0) { return Math.max(0, daysInMonth(month) - hariLibur(month) - Math.max(0, Math.round(izin || 0))); }
 /** Target satu bulan. Contoh 30 hari: berjamaah 5 × 30 = 150; qiyamul lail 2 × 4 pekan = 8; puasa 2. */
 export function monthTarget(a: Activity, month: string, izin = 0, haid = 0) {
   const days = daysInMonth(month), h = Math.max(0, hadir(month, izin) - (gugurHaid(a) ? Math.max(0, Math.round(haid || 0)) : 0));
@@ -81,7 +88,7 @@ export function validateMonth(input: any, asOf = todayWIB()) {
   const month = String(input?.month || '');
   if (!validMonth(month) || month > asOf.slice(0, 7)) throw new Error('Bulan harus valid dan tidak melewati bulan ini.');
   const izin = Number(input.izin ?? 0);
-  if (!Number.isInteger(izin) || izin < 0 || izin > daysInMonth(month)) throw new Error('Jumlah hari izin tidak valid.');
+  if (!Number.isInteger(izin) || izin < 0 || izin > daysInMonth(month) - hariLibur(month)) throw new Error('Jumlah hari izin tidak valid.');
   const haid = Number(input.haid ?? 0);
   if (!Number.isInteger(haid) || haid < 0 || haid > hadir(month, izin)) throw new Error('Jumlah hari haid tidak valid.');
   if (!input.values || typeof input.values !== 'object' || Array.isArray(input.values)) throw new Error('Isian ibadah tidak valid.');
@@ -118,6 +125,7 @@ export function semesterReport(months: string[], entries: MonthEntry[]) {
   });
   const score = avg(rows.filter((r) => r.score != null).map((r) => r.score!));
   const bulanTerisi = reports.filter((r) => r.filled > 0).length;
-  return { reports, rows, score, predikat: grade(score), bulanTerisi, provisional: bulanTerisi < months.length };
+  const wajib = Math.min(MIN_BULAN, months.filter((m) => hadir(m) > 0).length);
+  return { reports, rows, score, predikat: grade(score), bulanTerisi, wajib, provisional: bulanTerisi < wajib && months[months.length - 1] > TUNTAS_SAMPAI };
 }
 export function semesterMonths(year: number, semester: number) { if (!Number.isInteger(year) || year < 2000 || year > 2100 || ![1, 2].includes(semester)) throw new Error('Semester tidak valid.'); return Array.from({ length: 6 }, (_, i) => (semester === 1 ? year : year + 1) + '-' + String((semester === 1 ? 7 : 1) + i).padStart(2, '0')); }

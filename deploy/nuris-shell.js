@@ -430,7 +430,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); tajwidPindah(); pekanSenin(); nshMenu(); nmfNav(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); tajwidPindah(); pekanSenin(); nshMenu(); nmfNav(); verifHafalan(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -1831,7 +1831,13 @@
 [data-nmf-laci].gelap .nmf-l-b{background:#ffffff10;border-color:#ffffff22;color:#e6efe9}[data-nmf-laci].gelap .nmf-l-b small{color:#a9cbb4}
 html.dark [data-nmf-laci] .nmf-l-b,html[data-nuris-theme=dark] [data-nmf-laci] .nmf-l-b{background:#16241c;border-color:#2b3a31;color:#e6efe9}
 div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 10px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
-[data-nmf-ubin] svg{width:28px;height:28px}`;
+[data-nmf-ubin] svg{width:28px;height:28px}
+.vh-list{list-style:none;margin:10px 0 0;padding:0}.vh-list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eef2ef;flex-wrap:wrap}
+.vh-list li>label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer}.vh-list input[type=checkbox]{width:22px;height:22px;accent-color:#1d5fa8;flex:none}
+.vh-list b{display:block;font-size:14px;line-height:1.3}.vh-list small{color:#5d6b63;font-size:12.5px}
+.vh-list li>button{min-height:40px;padding:0 14px;border:1px solid #dfe7e2;border-radius:12px;background:#fff;color:#1d5fa8;font:inherit;font-weight:700}
+.vh-isi{display:flex;gap:8px;width:100%;padding-left:32px}.vh-isi label{flex:1;font-size:12px;color:#5d6b63}.vh-isi input{width:100%;min-height:42px;border:1px solid #cfdad3;border-radius:10px;padding:0 10px;font-size:16px;color:#14261c;background:#fff}
+.vh-root .kn-f select{width:100%;min-height:44px;border:1px solid #cfdad3;border-radius:12px;padding:0 10px;font-size:16px;background:#fff;color:#14261c}`;
     document.head.append(g);
   }
   let nmfJanji = null, nmfTerbuka = false, nmfCurrent = null;
@@ -1946,6 +1952,76 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
       if (!lainnya) nmfTutup();
     }
   }, true);
+  /* ---------- Verifikasi hafalan ringkas (22 Des 2026) ----------
+     Cukup sekali per semester: tombol di halaman Santri → daftar satu halaqah → "Sesuai" untuk semua sekaligus, atau ubah angkanya. */
+  let vh = null;
+  const VH_IC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
+  function verifHafalan() {
+    if (APP !== 'mutabaah') return;
+    const tb = [...document.querySelectorAll('main button, button')].find((b) => (b.textContent || '').trim() === 'Tambah santri' && !b.closest('[role="dialog"]'));
+    if (tb && !tb.parentElement.querySelector(':scope > [data-vh-buka]')) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = tb.className; b.dataset.vhBuka = ''; b.innerHTML = VH_IC + 'Verifikasi hafalan'; tb.before(b);
+    }
+    // Dialog verifikasi per santri: tidak perlu memilih bulan (berlaku sampai hari ini).
+    for (const l of document.querySelectorAll('[role="dialog"] label, [role="dialog"] span, [role="dialog"] p')) {
+      if (l.children.length || (l.textContent || '').trim() !== 'Terverifikasi sampai akhir bulan') continue;
+      let k = l; while (k && !k.querySelector('select')) k = k.parentElement;
+      const sel = k?.querySelector('select'); if (!sel || k.dataset.vhBulan) continue;
+      k.dataset.vhBulan = '1'; const kini = sel.options[0]?.value; if (kini && sel.value !== kini) kmSetel(sel, kini);
+      k.style.display = 'none';
+      const ket = document.createElement('p'); ket.className = 'kn-ket'; ket.textContent = 'Berlaku sampai hari ini. Cukup sekali dalam satu semester; ziyadah sesudahnya ditambahkan otomatis.'; k.after(ket);
+    }
+  }
+  function vhTutup() { document.querySelector('.vh-root')?.remove(); document.documentElement.classList.remove('nsp-kunci'); vh = null; }
+  const vhList = () => (vh?.data?.santri || []).filter((s) => s.halaqah_key === vh.hk);
+  async function vhMuat() {
+    try { const d = await mutApi('getVerifikasiHafalan', []); if (!vh) return; vh.data = d;
+      const h = new Map(); for (const s of d.santri) { const x = h.get(s.halaqah_key) || { k: s.halaqah_key, n: `${s.unit} ${s.tingkat} · ${hqRingkas(s.halaqah)}`, m: s.musyrif, j: 0, v: 0 }; x.j++; if (s.sudah) x.v++; h.set(s.halaqah_key, x); }
+      vh.hal = [...h.values()]; if (!h.has(vh.hk)) vh.hk = (vh.hal.find((x) => x.v < x.j) || vh.hal[0])?.k || '';
+      vhPilihBelum();
+    } catch (e) { if (vh) vh.pesan = e.message; }
+    if (vh) { vh.muat = false; vhRender(); }
+  }
+  function vhPilihBelum() { vh.pilih = new Set(vhList().filter((s) => !s.sudah).map((s) => s.id)); vh.ubah = {}; }
+  function vhRender() {
+    const root = document.querySelector('.vh-root'); if (!root || !vh) return;
+    const body = root.querySelector('.nsp-body'), foot = root.querySelector('.nsp-foot'), y = body.scrollTop, L = vhList(), n = L.filter((s) => vh.pilih?.has(s.id)).length;
+    body.innerHTML = vh.muat ? '<p class="kn-ket">Memuat data hafalan…</p>' : `${vh.hal?.length > 1 ? `<label class="kn-f"><span>Halaqah</span><select data-vh="hk">${vh.hal.map((h) => `<option value="${esc(h.k)}"${h.k === vh.hk ? ' selected' : ''}>${esc(h.n)} · ${esc(h.m || '')} (${h.v}/${h.j})</option>`).join('')}</select></label>` : ''}
+      <p class="kn-ket">Centang santri yang total hafalannya sudah benar, lalu simpan. Bila berbeda, ketuk <b>Ubah</b>.</p>${vh.pesan ? `<p class="nsp-warn" role="alert">${esc(vh.pesan)}</p>` : ''}
+      <ul class="vh-list">${L.map((s) => { const u = vh.ubah?.[s.id], t = s.total || {}; return `<li><label><input type="checkbox" data-vh="pilih" data-id="${esc(s.id)}"${vh.pilih.has(s.id) ? ' checked' : ''}><span><b>${esc(s.nama)}</b><small>${esc(t.teks || '0')}${s.sudah ? ' · sudah diverifikasi' : ''}</small></span></label>
+        ${u ? `<div class="vh-isi">${[['juz', 'Juz', 30], ['hal', 'Hlm', 19], ['baris', 'Baris', 14]].map(([k, l, m]) => `<label>${l}<input type="number" inputmode="numeric" min="0" max="${m}" data-vh="angka" data-k="${k}" data-id="${esc(s.id)}" value="${esc(String(u[k]))}"></label>`).join('')}</div>` : `<button type="button" data-vh="ubah" data-id="${esc(s.id)}">Ubah</button>`}</li>`; }).join('')}</ul>`;
+    foot.innerHTML = `<div class="nsp-btns"><button type="button" data-vh="tutup">Tutup</button><button type="button" class="pri" data-vh="simpan"${vh.simpan || vh.muat || !n ? ' disabled' : ''}>${vh.simpan ? 'Menyimpan…' : n ? `Simpan ${n} santri` : 'Semua sudah'}</button></div>`;
+    body.scrollTop = y;
+  }
+  async function vhSimpan() {
+    const L = vhList().filter((s) => vh.pilih.has(s.id));
+    const items = L.map((s) => (vh.ubah[s.id] ? { id: s.id, juz: Number(vh.ubah[s.id].juz) || 0, hal: Number(vh.ubah[s.id].hal) || 0, baris: Number(vh.ubah[s.id].baris) || 0 } : { id: s.id }));
+    vh.simpan = true; vh.pesan = ''; vhRender();
+    try {
+      for (let i = 0; i < items.length; i += 60) await mutApi('verifikasiHafalanBanyak', [items.slice(i, i + 60)]);
+      nshToast(`Hafalan ${items.length} santri terverifikasi`);
+      if (vh) { vh.simpan = false; vh.muat = true; vhRender(); await vhMuat(); }
+    } catch (e) { if (vh) { vh.simpan = false; vh.pesan = e.message; vhRender(); } }
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest?.('[data-vh-buka]')) {
+      e.preventDefault(); vh = { muat: true, hk: '', pilih: new Set(), ubah: {}, pesan: '', simpan: false };
+      const root = document.createElement('div'); root.className = 'vh-root nsp-root';
+      root.innerHTML = '<div class="nsp-scrim" data-vh="tutup"></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="Verifikasi hafalan"><header class="nsp-head"><div class="nsp-grip"></div><h2>Verifikasi hafalan</h2><p>Cukup sekali dalam satu semester</p></header><div class="nsp-body"></div><footer class="nsp-foot"></footer></section>';
+      document.body.append(root); document.documentElement.classList.add('nsp-kunci'); vhRender(); vhMuat(); return;
+    }
+    const b = e.target.closest?.('.vh-root [data-vh]'); if (!b || !vh) return;
+    if (b.dataset.vh === 'tutup') { if (!vh.simpan) vhTutup(); }
+    else if (b.dataset.vh === 'ubah') { const t = vhList().find((s) => s.id === b.dataset.id)?.total || {}; vh.ubah[b.dataset.id] = { juz: t.juz || 0, hal: t.hal || 0, baris: t.baris || 0 }; vh.pilih.add(b.dataset.id); vhRender(); }
+    else if (b.dataset.vh === 'simpan' && !vh.simpan) vhSimpan();
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target; if (!vh || !t.closest?.('.vh-root')) return;
+    if (t.dataset.vh === 'hk') { vh.hk = t.value; vh.pesan = ''; vhPilihBelum(); vhRender(); }
+    else if (t.dataset.vh === 'pilih') { if (t.checked) vh.pilih.add(t.dataset.id); else vh.pilih.delete(t.dataset.id); vhRender(); }
+  });
+  document.addEventListener('input', (e) => { const t = e.target; if (vh && t.dataset?.vh === 'angka' && vh.ubah[t.dataset.id]) vh.ubah[t.dataset.id][t.dataset.k] = t.value; });
+  document.addEventListener('keydown', (e) => { if (vh && !vh.simpan && e.key === 'Escape') vhTutup(); });
   function pekanSenin() { if (APP !== 'mutabaah') return; setorPekan(); carouselPekan(); monitorPekan(); }
   const jadwal = () => { if (!antre) antre = requestAnimationFrame(sapu); };
   // Isi kartu Setor berganti tanpa mutasi DOM (mis. pindah pekan/halaqah hanya mengubah value input): segarkan berkala.
