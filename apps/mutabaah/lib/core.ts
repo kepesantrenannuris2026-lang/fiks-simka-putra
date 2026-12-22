@@ -516,7 +516,7 @@ export async function getVerifikasiHafalan(u: User, hk?: string) {
   const sem = T.semesterOf(U.periodeNow().ym), list = await scopedSantri(u, hk), haf = await totalHafalanMap(list);
   return { semester: { tahun_ajaran: sem.tahun_ajaran, semester: sem.semester, nama: sem.nama },
     santri: list.map((s: any) => { const h = haf[s.id]; return { id: s.id, nama: s.nama, unit: s.unit, tingkat: s.tingkat, halaqah: s.halaqah, halaqah_key: s.halaqah_key, musyrif: s.musyrif,
-      total: h.total, ziyadah: h.ziyadah, sudah: h.terverifikasi && h.terverifikasi_sampai_ym >= sem.dari, sampai: h.terverifikasi_sampai_ym }; }) };
+      total: h.total, ziyadah: h.ziyadah, juz_selesai: h.juz_selesai, juz_diuji: h.juz_diuji, sudah: h.terverifikasi && h.terverifikasi_sampai_ym >= sem.dari, sampai: h.terverifikasi_sampai_ym }; }) };
 }
 export async function verifikasiHafalanBanyak(u: User, items: any, ctx: Ctx) {
   if (!Array.isArray(items) || !items.length || items.length > 60) throw new Error("Pilih 1–60 santri.");
@@ -557,26 +557,32 @@ export const USER_SISTEM: User = { username: "sistem", nama: "Sistem (rekap ziya
 export async function rekapJuzZiyadah(ids: string[], u: User, ctx: Ctx) {
   ids = [...new Set(ids.filter(Boolean))];
   if (!ids.length) return 0;
-  const per: Record<string, string[]> = {};
-  (await q("SELECT santri_id, ziyadah_surat FROM setoran WHERE santri_id = ANY($1) AND coalesce(ziyadah_surat,'') <> ''", [ids])).forEach((r: any) => (per[r.santri_id] ??= []).push(r.ziyadah_surat));
-  const haf: Record<string, any> = {};
-  (await q("SELECT santri_id, juz_selesai FROM hafalan WHERE santri_id = ANY($1)", [Object.keys(per)])).forEach((r: any) => (haf[r.santri_id] = r));
+  const per: Record<string, any[]> = {};
+  (await q("SELECT santri_id, ym, pekan, ziyadah_surat, ziyadah_baris FROM setoran WHERE santri_id = ANY($1) AND (coalesce(ziyadah_surat,'') <> '' OR ziyadah_baris > 0) ORDER BY ym, pekan", [ids]))
+    .forEach((r: any) => (per[r.santri_id] ??= []).push({ ym: r.ym, pekan: Number(r.pekan), teks: r.ziyadah_surat || "", baris: Number(r.ziyadah_baris) || 0 }));
   const san: Record<string, any> = {};
-  (await q("SELECT id, nama FROM santri WHERE id = ANY($1)", [Object.keys(per)])).forEach((r: any) => (san[r.id] = r));
+  (await q("SELECT * FROM santri WHERE id = ANY($1)", [Object.keys(per)])).forEach((r: any) => (san[r.id] = r));
+  await MS.siapMushaf();
+  const haf = await totalHafalanMap(Object.values(san));
   let n = 0;
   for (const id of Object.keys(per)) {
-    const jz = JZ.juzSelesaiDariZiyadah(per[id]); if (!jz.length || !san[id]) continue;
-    const lama = U.parseJuzList(haf[id]?.juz_selesai), baru = U.parseJuzList([...lama, ...jz]);
+    if (!san[id]) continue;
+    const h = haf[id], lama = U.parseJuzList(h?.juz_selesai || []);
+    let baru = U.parseJuzList([...lama, ...JZ.juzSelesaiDariZiyadah(per[id].map((x) => x.teks).filter(Boolean))]);
+    // Pembacaan longgar (23 Des 2026) hanya dipakai selama jumlah tanda tidak melebihi total hafalan santri.
+    const muat = Math.floor(((h?.total?.baris_total || 0) + 15) / U.juzToBaris(1, 0, 0));
+    for (const j of MS.juzTuntas(per[id], (h?.awal?.baris_total || 0) % U.juzToBaris(1, 0, 0))) if (!baru.includes(j) && baru.length < muat) baru = U.parseJuzList([...baru, j]);
     if (baru.join() === lama.join()) continue;
     await upsertHafalan(u, san[id], { juz_selesai: baru.join(","), diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "ZIYADAH_JUZ", ctx);
     n++;
   }
   return n;
 }
-/** Rekap sekali untuk seluruh santri aktif (dijalankan otomatis oleh pekerjaan latar). */
-export async function rekapJuzZiyadahSemua(ctx: Ctx) {
-  const ids = (await q("SELECT DISTINCT s.id FROM santri s JOIN setoran t ON t.santri_id=s.id WHERE s.aktif AND coalesce(t.ziyadah_surat,'') <> ''")).map((r: any) => r.id);
-  return rekapJuzZiyadah(ids, USER_SISTEM, ctx);
+/** Rekap bertahap untuk seluruh santri aktif (pekerjaan latar): `dari` = id terakhir; mengembalikan id terakhir berikutnya ("" = selesai). */
+export async function rekapJuzZiyadahSemua(ctx: Ctx, dari = "", batas = 120) {
+  const ids = (await q("SELECT id FROM santri WHERE aktif AND id > $1 ORDER BY id LIMIT $2", [dari, batas])).map((r: any) => r.id);
+  const jumlah = await rekapJuzZiyadah(ids, USER_SISTEM, ctx);
+  return { lanjut: ids.length === batas ? String(ids[ids.length - 1]) : "", jumlah };
 }
 const POT_UJ = ["khafi", "jali", "lupa", "tidak"] as const;
 export async function getUjianJuz(u: User, santriId: any) {

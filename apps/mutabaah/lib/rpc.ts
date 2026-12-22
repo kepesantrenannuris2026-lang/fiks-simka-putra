@@ -16,10 +16,11 @@ export function makeCtx(run: Runner): C.Ctx {
 export async function runJob(job: Job) {
   try {
     if (job === "import") await importAll();
-    // Sekali saja: tandai juz yang sudah tuntas lewat ziyadah untuk seluruh santri (7 Des 2026).
-    if (!(await getMeta("rekap_juz_ziyadah_v1")) && (await q("INSERT INTO meta (key, value, updated_at) VALUES ('rekap_juz_ziyadah_v1', '{\"status\":\"berjalan\"}', now()) ON CONFLICT (key) DO NOTHING RETURNING key")).length) {
-      const n = await C.rekapJuzZiyadahSemua({ kick: async () => {} });
-      await q("UPDATE meta SET value=$1, updated_at=now() WHERE key='rekap_juz_ziyadah_v1'", [JSON.stringify({ status: "selesai", santri: n })]);
+    // Bertahap: tandai juz yang sudah tuntas lewat ziyadah untuk seluruh santri. Meta 'rekap_juz_ziyadah_v2' = {status:'antre', dari}.
+    const rj: any = await getMeta("rekap_juz_ziyadah_v2");
+    if (rj?.status === "antre") {
+      const h = await C.rekapJuzZiyadahSemua({ kick: async () => {} }, String(rj.dari || ""));
+      await q("UPDATE meta SET value=$1, updated_at=now() WHERE key='rekap_juz_ziyadah_v2'", [JSON.stringify({ status: h.lanjut ? "antre" : "selesai", dari: h.lanjut, santri: (Number(rj.santri) || 0) + h.jumlah })]);
     }
     // Penutupan semester bertahap (22 Des 2026): meta 'tutup_semester' = {tahun_ajaran, semester, status:'antre'}.
     const ts: any = await getMeta("tutup_semester");

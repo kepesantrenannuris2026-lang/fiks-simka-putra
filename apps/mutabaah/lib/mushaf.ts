@@ -149,3 +149,25 @@ export function barisAwalPosisi(catat: Catat[], dari: string, sampai: string, ju
   if (pertama >= 0) { const j = juzDari(pertama); if (j !== 30) for (let i = JUZ_IDX[j - 1]; i < pertama; i++) pilih[i] = 1; }
   return barisDariPilih(pilih);
 }
+
+/** Juz yang tuntas menurut catatan ziyadah (23 Des 2026), memakai pembacaan yang sama dengan hitungan capaian (posisi hafalan & celah kecil).
+ *  Bila hafalan awal berakhir di tengah juz (`sisaAwal` baris), awal juz pertama yang disetorkan dianggap berasal dari hafalan awal itu. */
+export function juzTuntas(catat: Catat[], sisaAwal = 0): number[] {
+  if (!M) return [];
+  const c = cakupanZiyadah(catat, "", "");
+  if (!c) return [];
+  const hasil: number[] = [], sebagian: number[] = [];
+  let pertama = 0;
+  for (const x of catat) { const g = x.teks ? bacaCatatan(x.teks) : []; if (g.length) { pertama = juzDari(g[0][0]); break; } }
+  for (let j = 1; j <= 30; j++) {
+    const [a, b] = rentangJuz(j); let n = 0;
+    for (let i = a; i <= b; i++) n += c.semua[i] ? 1 : 0;
+    if (n === b - a + 1) hasil.push(j); else if (n) sebagian.push(j);
+  }
+  if (sisaAwal > 0 && pertama && sebagian.includes(pertama)) {
+    const [a, b] = rentangJuz(pertama); let k = a; while (k <= b && !c.semua[k]) k++;
+    let utuh = true; for (let i = k; i <= b; i++) if (!c.semua[i]) { utuh = false; break; }
+    if (utuh) { const p = new Uint8Array(6236); for (let i = a; i < k; i++) p[i] = 1; if ((barisDariPilih(p) || 0) <= sisaAwal + 15) hasil.push(pertama); }
+  }
+  return hasil.sort((x, y) => x - y);
+}

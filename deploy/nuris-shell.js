@@ -1125,7 +1125,7 @@
     const baris = nuj.items.map((it, x) => `<div class="nuj-item"><b>${esc(it.label)}</b><div class="nuj-pots">${POT_UJ.map(([k, l, p]) => `<div class="nuj-pot"><small>${l} <i>−${String(p).replace('.', ',')}</i></small><span><button type="button" data-nuj="kurang" data-i="${x}" data-k="${k}" aria-label="Kurangi ${l} ${esc(it.label)}">−</button><output>${it[k]}</output><button type="button" data-nuj="tambah" data-i="${x}" data-k="${k}" aria-label="Tambah ${l} ${esc(it.label)}">+</button></span></div>`).join('')}</div></div>`).join('');
     const riwayat = (i.riwayat || []).slice(0, 8).map((r) => `<li><div class="nuj-riw-isi"><b>Juz ${r.juz}</b> · ${r.metode === 'soal' ? '5 pertanyaan' : 'per 5 halaman'} · ${String(r.nilai).replace('.', ',')} <span class="${r.lulus ? 'ok' : 'ulang'}">${r.lulus ? 'Lulus' : 'Mengulang'}</span><small>${esc(r.tanggal)} · ${esc(r.penguji)}</small></div><button type="button" class="nuj-hapus" data-nuj="hapus" data-id="${esc(r.id)}" data-juz="${r.juz}" data-tgl="${esc(r.tanggal)}" data-nilai="${esc(String(r.nilai).replace('.', ','))}" ${nuj.hapus ? 'disabled' : ''} aria-label="Hapus ujian Juz ${r.juz} tanggal ${esc(r.tanggal)}">${nuj.hapus === r.id ? 'Menghapus…' : 'Hapus'}</button></li>`).join('');
     body.innerHTML = `${nuj.dihapus ? `<p class="nuj-hasil ok" role="status">${esc(nuj.dihapus)}</p>` : ''}${nuj.hasil ? `<p class="nuj-hasil ${nuj.hasil.lulus ? 'ok' : 'ulang'}" role="status">Tersimpan: Juz ${nuj.hasil.juz} · nilai ${String(nuj.hasil.nilai).replace('.', ',')} · ${nuj.hasil.lulus ? 'Lulus — ditandai sudah diuji' : 'Mengulang — juz ditandai selesai, belum lulus ujian'}.</p>` : ''}
-      <p class="nuj-lbl">Pilih juz <small>hijau = selesai dihafal · oranye = sudah diuji</small></p><div class="nuj-peta">${peta}</div>
+      <p class="nuj-lbl">Pilih juz <small>hijau = selesai dihafal · biru = lulus ujian</small></p><div class="nuj-peta">${peta}</div>
       <div class="nsp-tabs" role="tablist" aria-label="Metode ujian"><button type="button" role="tab" data-nuj="metode" data-m="soal" aria-selected="${nuj.metode === 'soal'}">5 pertanyaan</button><button type="button" role="tab" data-nuj="metode" data-m="halaman" aria-selected="${nuj.metode === 'halaman'}">Baca per 5 halaman</button></div>
       <p class="nsp-ket">Juz ${nuj.juz} · ${nuj.metode === 'soal' ? 'penguji memberi 5 pertanyaan sambung ayat' : `halaman ${halJuz(nuj.juz).join('–')} dibaca per 5 halaman`}. Catat kesalahan tiap bagian.</p>
       <div class="nuj-items">${baris}</div>
@@ -1824,19 +1824,22 @@
     try { if (!localStorage.getItem('nik-tajwid-v2')) { localStorage.removeItem('nik-tajwid'); localStorage.setItem('nik-tajwid-v2', '1'); } } catch {}
     const g = document.createElement('style'); g.id = 'nmf-shell';
     g.textContent = `.nik .nik-baris:has(>[data-nik="tj-on"]),.nik .nik-baris:has(>[data-nik="tj-on"])+.nik-ket,.nik [data-nik="tj-off"]{display:none!important}
-[data-nmf-laci]{margin:0 0 12px;display:grid;gap:8px}[data-nmf-laci] .nmf-l-b{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:14px;border:1px solid #e3e9e5;background:#fff;color:#14261c;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+div.rounded-t-3xl > [data-nmf-laci]{margin-top:12px}[data-nmf-laci]{margin:0 0 12px;display:grid;gap:8px}[data-nmf-laci] .nmf-l-b{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:14px;border:1px solid #e3e9e5;background:#fff;color:#14261c;font:inherit;font-weight:700;text-align:left;cursor:pointer}
 [data-nmf-laci] .nmf-l-b small{display:block;font-weight:500;color:#5d6f64;font-size:12px}[data-nmf-laci] .nmf-l-b .t{flex:1}
 [data-nmf-laci] .nmf-sw{width:42px;height:24px;border-radius:999px;background:#c9d3cd;position:relative;flex:none;transition:background .2s}[data-nmf-laci] .nmf-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
 [data-nmf-laci] [aria-checked=true] .nmf-sw{background:#158743}[data-nmf-laci] [aria-checked=true] .nmf-sw::after{transform:translateX(18px)}
 [data-nmf-laci].gelap .nmf-l-b{background:#ffffff10;border-color:#ffffff22;color:#e6efe9}[data-nmf-laci].gelap .nmf-l-b small{color:#a9cbb4}
 html.dark [data-nmf-laci] .nmf-l-b,html[data-nuris-theme=dark] [data-nmf-laci] .nmf-l-b{background:#16241c;border-color:#2b3a31;color:#e6efe9}
 div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 10px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
-[data-nmf-ubin] svg{width:28px;height:28px}
 .vh-list{list-style:none;margin:10px 0 0;padding:0}.vh-list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eef2ef;flex-wrap:wrap}
 .vh-list li>label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer}.vh-list input[type=checkbox]{width:22px;height:22px;accent-color:#1d5fa8;flex:none}
 .vh-list b{display:block;font-size:14px;line-height:1.3}.vh-list small{color:#5d6b63;font-size:12.5px}
 .vh-list li>button{min-height:40px;padding:0 14px;border:1px solid #dfe7e2;border-radius:12px;background:#fff;color:#1d5fa8;font:inherit;font-weight:700}
-.vh-isi{display:flex;gap:8px;width:100%;padding-left:32px}.vh-isi{box-sizing:border-box}.vh-isi label{flex:1;min-width:0;font-size:12px;color:#5d6b63}.vh-isi input{box-sizing:border-box;width:100%;min-height:42px;border:1px solid #cfdad3;border-radius:10px;padding:0 10px;font-size:16px;color:#14261c;background:#fff}
+.vh-list small{display:block}.vh-list small.vh-kurang{color:#b45309;font-weight:600}
+.vh-juz{order:3;width:100%;padding:4px 0 6px}.vh-juz p{margin:0 0 8px;font-size:12.5px;color:#5d6b63}.vh-juz p .s{display:inline;font-size:inherit;color:#158743}.vh-juz p .u{display:inline;font-size:inherit;color:#1d5fa8}.vh-juz>div{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.vh-juz>div button{min-height:40px;border:1px solid #dfe7e2;border-radius:10px;background:#fff;color:#14261c;font:inherit;font-weight:700}.vh-juz>div button.s{background:#158743;border-color:#158743;color:#fff}.vh-juz>div button.u{background:#1d5fa8;border-color:#1d5fa8;color:#fff}
+.vh-juz-simpan{width:100%;min-height:44px;margin-top:10px;border:0;border-radius:12px;background:#1d5fa8;color:#fff;font:inherit;font-weight:700}
+.vh-isi{order:2;display:flex;gap:8px;width:100%;padding-left:32px}.vh-isi{box-sizing:border-box}.vh-isi label{flex:1;min-width:0;font-size:12px;color:#5d6b63}.vh-isi input{box-sizing:border-box;width:100%;min-height:42px;border:1px solid #cfdad3;border-radius:10px;padding:0 10px;font-size:16px;color:#14261c;background:#fff}
 .vh-root .kn-f select{width:100%;min-height:44px;border:1px solid #cfdad3;border-radius:12px;padding:0 10px;font-size:16px;background:#fff;color:#14261c}`;
     document.head.append(g);
   }
@@ -1922,9 +1925,10 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     if (!contoh) return false;
     const t = contoh.cloneNode(true);
     t.removeAttribute('href'); t.removeAttribute('aria-current'); t.dataset.nmfUjian = ''; t.dataset.nmfUbin = '';
-    const svg = t.querySelector('svg'); if (svg) { const w = document.createElement('span'); w.innerHTML = NMF_UJ; const n = w.firstElementChild; n.setAttribute('class', svg.getAttribute('class') || ''); svg.replaceWith(n); }
-    const lbl = [...t.querySelectorAll('*')].reverse().find((e) => !e.children.length && (e.textContent || '').trim()) ;
-    if (lbl) lbl.textContent = 'Ujian'; else t.append('Ujian');
+    const svg = t.querySelector('svg'); if (svg) { const w = document.createElement('span'); w.innerHTML = NMF_UJ; const n = w.firstElementChild; n.setAttribute('class', svg.getAttribute('class') || ''); n.setAttribute('width', '24'); n.setAttribute('height', '24'); svg.replaceWith(n); }
+    // Label ubin bisa berupa teks langsung di dalam tombol (bukan elemen): ganti teks pertama, kosongkan sisanya.
+    const teks = []; const w2 = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); while (w2.nextNode()) if (w2.currentNode.nodeValue.trim()) teks.push(w2.currentNode);
+    teks.forEach((n, i) => { n.nodeValue = i ? '' : 'Ujian'; }); if (!teks.length) t.append('Ujian');
     t.setAttribute('aria-label', 'Ujian semester tahfidz');
     const keluar = ubin.find((b) => /Keluar/.test(b.textContent || '') && b.parentElement === contoh.parentElement);
     if (keluar) keluar.before(t); else contoh.after(t);
@@ -1962,6 +1966,7 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     if (tb && !tb.parentElement.querySelector(':scope > [data-vh-buka]')) {
       const b = document.createElement('button'); b.type = 'button'; b.className = tb.className; b.dataset.vhBuka = ''; b.innerHTML = VH_IC + 'Verifikasi hafalan'; tb.before(b);
     }
+    for (const p of document.querySelectorAll('[role="dialog"] p')) if (!p.children.length && (p.textContent || '').includes('sudah diujikan (oranye)')) p.textContent = p.textContent.replace('sudah diujikan (oranye)', 'sudah lulus ujian (biru)');
     // Dialog verifikasi per santri: tidak perlu memilih bulan (berlaku sampai hari ini).
     for (const l of document.querySelectorAll('[role="dialog"] label, [role="dialog"] span, [role="dialog"] p')) {
       if (l.children.length || (l.textContent || '').trim() !== 'Terverifikasi sampai akhir bulan') continue;
@@ -1982,16 +1987,32 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     } catch (e) { if (vh) vh.pesan = e.message; }
     if (vh) { vh.muat = false; vhRender(); }
   }
-  function vhPilihBelum() { vh.pilih = new Set(vhList().filter((s) => !s.sudah).map((s) => s.id)); vh.ubah = {}; }
+  function vhPilihBelum() { vh.juz = null; vh.pilih = new Set(vhList().filter((s) => !s.sudah).map((s) => s.id)); vh.ubah = {}; }
   function vhRender() {
     const root = document.querySelector('.vh-root'); if (!root || !vh) return;
     const body = root.querySelector('.nsp-body'), foot = root.querySelector('.nsp-foot'), y = body.scrollTop, L = vhList(), n = L.filter((s) => vh.pilih?.has(s.id)).length;
     body.innerHTML = vh.muat ? '<p class="kn-ket">Memuat data hafalan…</p>' : `${vh.hal?.length > 1 ? `<label class="kn-f"><span>Halaqah</span><select data-vh="hk">${vh.hal.map((h) => `<option value="${esc(h.k)}"${h.k === vh.hk ? ' selected' : ''}>${esc(h.n)} · ${esc(h.m || '')} (${h.v}/${h.j})</option>`).join('')}</select></label>` : ''}
       <p class="kn-ket">Centang santri yang total hafalannya sudah benar, lalu simpan. Bila berbeda, ketuk <b>Ubah</b>.</p>${vh.pesan ? `<p class="nsp-warn" role="alert">${esc(vh.pesan)}</p>` : ''}
-      <ul class="vh-list">${L.map((s) => { const u = vh.ubah?.[s.id], t = s.total || {}; return `<li><label><input type="checkbox" data-vh="pilih" data-id="${esc(s.id)}"${vh.pilih.has(s.id) ? ' checked' : ''}><span><b>${esc(s.nama)}</b><small>${esc(t.teks || '0')}${s.sudah ? ' · sudah diverifikasi' : ''}</small></span></label>
-        ${u ? `<div class="vh-isi">${[['juz', 'Juz', 30], ['hal', 'Hlm', 19], ['baris', 'Baris', 14]].map(([k, l, m]) => `<label>${l}<input type="number" inputmode="numeric" min="0" max="${m}" data-vh="angka" data-k="${k}" data-id="${esc(s.id)}" value="${esc(String(u[k]))}"></label>`).join('')}</div>` : `<button type="button" data-vh="ubah" data-id="${esc(s.id)}">Ubah</button>`}</li>`; }).join('')}</ul>`;
+      <ul class="vh-list">${L.map((s) => { const u = vh.ubah?.[s.id], t = s.total || {}; return `<li><label><input type="checkbox" data-vh="pilih" data-id="${esc(s.id)}"${vh.pilih.has(s.id) ? ' checked' : ''}><span><b>${esc(s.nama)}</b><small>${esc(t.teks || '0')}${s.sudah ? ' · sudah diverifikasi' : ''}</small><small${vhKurang(s) ? ' class="vh-kurang"' : ''}>${(s.juz_selesai || []).length} juz ditandai${vhKurang(s) ? `, seharusnya ${Math.floor((t.baris_total || 0) / 300)}` : ''}</small></span></label>
+        ${u ? `<div class="vh-isi">${[['juz', 'Juz', 30], ['hal', 'Hlm', 19], ['baris', 'Baris', 14]].map(([k, l, m]) => `<label>${l}<input type="number" inputmode="numeric" min="0" max="${m}" data-vh="angka" data-k="${k}" data-id="${esc(s.id)}" value="${esc(String(u[k]))}"></label>`).join('')}</div>` : `<button type="button" data-vh="ubah" data-id="${esc(s.id)}">Ubah</button>`}<button type="button" data-vh="juz" data-id="${esc(s.id)}" aria-expanded="${vh.juz?.id === s.id}">Juz</button>${vh.juz?.id === s.id ? vhJuzPeta() : ''}</li>`; }).join('')}</ul>`;
     foot.innerHTML = `<div class="nsp-btns"><button type="button" data-vh="tutup">Tutup</button><button type="button" class="pri" data-vh="simpan"${vh.simpan || vh.muat || !n ? ' disabled' : ''}>${vh.simpan ? 'Menyimpan…' : n ? `Simpan ${n} santri` : 'Semua sudah'}</button></div>`;
     body.scrollTop = y;
+  }
+  /** Tanda juz kurang dari total hafalan (juz penuh) → diingatkan untuk ditandai. */
+  const vhKurang = (s) => Math.floor((s.total?.baris_total || 0) / 300) > (s.juz_selesai || []).length;
+  function vhJuzPeta() {
+    const J = vh.juz;
+    return `<div class="vh-juz"><p>Ketuk: <b class="s">hijau</b> selesai dihafal, ketuk lagi: <b class="u">biru</b> sudah lulus ujian, ketuk lagi: kosong.</p><div>${Array.from({ length: 30 }, (_, i) => i + 1).map((j) => { const k = J.uji.has(j) ? 'u' : J.sel.has(j) ? 's' : ''; return `<button type="button" class="${k}" data-vh="j" data-j="${j}" aria-label="Juz ${j}, ${k === 'u' ? 'sudah diuji' : k === 's' ? 'selesai' : 'belum'}">${j}</button>`; }).join('')}</div>
+      <button type="button" class="vh-juz-simpan" data-vh="juz-simpan"${J.simpan ? ' disabled' : ''}>${J.simpan ? 'Menyimpan…' : `Simpan tanda juz (${J.sel.size})`}</button></div>`;
+  }
+  async function vhJuzSimpan() {
+    const J = vh.juz, urut = (x) => [...x].sort((a, b) => a - b); J.simpan = true; vh.pesan = ''; vhRender();
+    try {
+      const h = await mutApi('saveJuzHafalan', [J.id, urut(J.sel), urut(J.uji)]);
+      if (!vh) return; const s = vh.data.santri.find((x) => x.id === J.id); if (s) { s.juz_selesai = h.juz_selesai; s.juz_diuji = h.juz_diuji || urut(J.uji); }
+      vh.juz = null; nshToast('Tanda juz tersimpan');
+    } catch (e) { if (vh) { J.simpan = false; vh.pesan = e.message; } }
+    vhRender();
   }
   async function vhSimpan() {
     const L = vhList().filter((s) => vh.pilih.has(s.id));
@@ -2013,6 +2034,9 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     const b = e.target.closest?.('.vh-root [data-vh]'); if (!b || !vh) return;
     if (b.dataset.vh === 'tutup') { if (!vh.simpan) vhTutup(); }
     else if (b.dataset.vh === 'ubah') { const t = vhList().find((s) => s.id === b.dataset.id)?.total || {}; vh.ubah[b.dataset.id] = { juz: t.juz || 0, hal: t.hal || 0, baris: t.baris || 0 }; vh.pilih.add(b.dataset.id); vhRender(); }
+    else if (b.dataset.vh === 'juz') { const s = vhList().find((x) => x.id === b.dataset.id); vh.juz = vh.juz?.id === b.dataset.id ? null : { id: s.id, sel: new Set(s.juz_selesai || []), uji: new Set(s.juz_diuji || []) }; vhRender(); }
+    else if (b.dataset.vh === 'j' && vh.juz && !vh.juz.simpan) { const J = vh.juz, j = Number(b.dataset.j); if (J.uji.has(j)) { J.uji.delete(j); J.sel.delete(j); } else if (J.sel.has(j)) J.uji.add(j); else J.sel.add(j); vhRender(); }
+    else if (b.dataset.vh === 'juz-simpan' && vh.juz && !vh.juz.simpan) vhJuzSimpan();
     else if (b.dataset.vh === 'simpan' && !vh.simpan) vhSimpan();
   });
   document.addEventListener('change', (e) => {
