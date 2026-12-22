@@ -1836,7 +1836,7 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
 .vh-list li>label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;cursor:pointer}.vh-list input[type=checkbox]{width:22px;height:22px;accent-color:#1d5fa8;flex:none}
 .vh-list b{display:block;font-size:14px;line-height:1.3}.vh-list small{color:#5d6b63;font-size:12.5px}
 .vh-list li>button{min-height:40px;padding:0 14px;border:1px solid #dfe7e2;border-radius:12px;background:#fff;color:#1d5fa8;font:inherit;font-weight:700}
-.vh-isi{display:flex;gap:8px;width:100%;padding-left:32px}.vh-isi label{flex:1;font-size:12px;color:#5d6b63}.vh-isi input{width:100%;min-height:42px;border:1px solid #cfdad3;border-radius:10px;padding:0 10px;font-size:16px;color:#14261c;background:#fff}
+.vh-isi{display:flex;gap:8px;width:100%;padding-left:32px}.vh-isi{box-sizing:border-box}.vh-isi label{flex:1;min-width:0;font-size:12px;color:#5d6b63}.vh-isi input{box-sizing:border-box;width:100%;min-height:42px;border:1px solid #cfdad3;border-radius:10px;padding:0 10px;font-size:16px;color:#14261c;background:#fff}
 .vh-root .kn-f select{width:100%;min-height:44px;border:1px solid #cfdad3;border-radius:12px;padding:0 10px;font-size:16px;background:#fff;color:#14261c}`;
     document.head.append(g);
   }
