@@ -2,6 +2,8 @@
  'use strict';
  const API='https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/kepesantrenan';
  const $=id=>document.getElementById(id);
+ // Akun tamu (tamu1–tamu3) hidup di situs demo terpisah berisi santri fiktif; tidak pernah menyentuh data asli.
+ const DEMO='https://nuris-demo.kepesantrenannuris.workers.dev',diDemo=location.origin===DEMO;
  let session=null, desired=location.hash.slice(1)||'beranda', busy=false, toastTimer;
  const icons={server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',award:'<circle cx="12" cy="9" r="6"/><path d="m8.5 14 -1.5 7 5-3 5 3-1.5-7"/>',check:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',book:'<path d="M12 6C9 4 5 3 2 4v15c3-1 7 0 10 2 3-2 7-3 10-2V4c-3-1-7 0-10 2zm0 0v15"/>',shield:'<path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7z"/><path d="m8 12 3 3 5-6"/>'};
  const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
@@ -11,7 +13,7 @@
   if(!res.ok)throw Object.assign(new Error(r.error?.message||'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'),{status:res.status});
   return r;
  }
- function clearData(){for(const key of Object.keys(localStorage))if(key==='mut_token'||key==='mut_user'||key.startsWith('simka_'))localStorage.removeItem(key);sessionStorage.removeItem('simka_session');session=null;$('frames').replaceChildren();}
+ function clearData(){for(const key of Object.keys(localStorage))if(key==='mut_token'||key==='mut_user'||key.startsWith('simka_'))localStorage.removeItem(key);sessionStorage.removeItem('simka_session');session=null;$('frames').replaceChildren();document.getElementById('fab-setor')?.remove();}
  function showLogin(message='') {
   document.body.classList.remove('module-open');$('loading').hidden=true;$('workspace').hidden=true;$('login').hidden=false;
   document.querySelector('.skip-link').href='#main-content';$('login-error').hidden=!message;
@@ -39,6 +41,21 @@
   '@media (prefers-reduced-motion:reduce){#app-grid .app-card[data-app-id]{transition:none!important}#app-grid .app-card[data-app-id][href]:hover,#app-grid .app-card[data-app-id][href]:active{transform:none}}';
   document.head.append(st);})();
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
+ // Pintasan Setor (15 Des 2026): tombol bulat di pojok kanan bawah Beranda → Mutabaah langsung ke halaman Isi setoran.
+ function pasangFabSetor(){
+  let a=document.getElementById('fab-setor');const boleh=(()=>{try{const m=appOfId('mutabaah');return !!(m&&allowedOf(m));}catch{return false;}})();
+  if(!boleh){if(a)a.remove();return;}
+  if(!document.getElementById('fab-setor-css')){const st=document.createElement('style');st.id='fab-setor-css';st.textContent=
+   '#fab-setor{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(var(--fab-bawah,22px) + env(safe-area-inset-bottom));z-index:60;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#1d5fa8;color:#fff;box-shadow:0 10px 24px -8px rgba(29,95,168,.7),0 2px 6px rgba(0,0,0,.18);text-decoration:none;transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}'+
+   '#fab-setor svg{width:28px;height:28px}#fab-setor:hover{transform:translateY(-2px);box-shadow:0 14px 28px -8px rgba(29,95,168,.75),0 3px 8px rgba(0,0,0,.2)}#fab-setor:active{transform:scale(.94)}'+
+   '#fab-setor:focus-visible{outline:3px solid #f2b705;outline-offset:3px}body.module-open #fab-setor,#workspace[hidden]~#fab-setor{display:none}'+
+   '@media (prefers-reduced-motion:reduce){#fab-setor{transition:none}}';document.head.append(st);}
+  if(!a){a=document.createElement('a');a.id='fab-setor';a.href='#setor';a.title='Isi setoran';a.setAttribute('aria-label','Isi setoran hafalan (Mutabaah)');
+   a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';document.body.append(a);}
+  // Bila tab bar bawah (ponsel) tampil, tombol diletakkan di atasnya.
+  const atur=()=>{const n=document.getElementById('mobile-nav');const h=n&&n.offsetParent!==null&&getComputedStyle(n).position==='fixed'?n.getBoundingClientRect().height:0;a.style.setProperty('--fab-bawah',(h?h+14:22)+'px');};
+  atur();if(!pasangFabSetor.r){pasangFabSetor.r=1;addEventListener('resize',atur);}
+ }
  function mount() {
   session.apps.infrastruktur=['pimpinan','admin'].includes(String(session.mutabaahUser.role||'').toLowerCase());$('login').hidden=true;$('loading').hidden=true;$('workspace').hidden=false;document.querySelector('.skip-link').href='#home';
   $('user-name').textContent=session.mutabaahUser.nama;
@@ -55,11 +72,12 @@
    card.querySelector('.card-action').textContent=allowed?'Buka '+app.short:'Belum ada penugasan. Hubungi pimpinan.';
    $('app-grid').append(card);
   }
+  pasangFabSetor();
   route();
  }
  function route() {
   if(!session)return;
-  const rawId=location.hash.slice(1)||desired,sub=window.NURIS_APPS.find(a=>a.id===rawId&&a.path.startsWith('/mutabaah/?tool=')),legacyExam=rawId==='ujian-tahfidz'||!!sub,subPath=sub?sub.path:'/mutabaah/?tool=ujian',subTool=new URL(subPath,location.origin).searchParams.get('tool'),id=legacyExam?'mutabaah':rawId;if(legacyExam)history.replaceState(null,'','#mutabaah');desired='beranda';const app=appOfId(id);
+  const rawId=location.hash.slice(1)||desired,sub=rawId==='setor'?{path:'/mutabaah/?tool=setor'}:window.NURIS_APPS.find(a=>a.id===rawId&&a.path.startsWith('/mutabaah/?tool=')),legacyExam=rawId==='ujian-tahfidz'||!!sub,subPath=sub?sub.path:'/mutabaah/?tool=ujian',subTool=new URL(subPath,location.origin).searchParams.get('tool'),id=legacyExam?'mutabaah':rawId;if(legacyExam)history.replaceState(null,'','#mutabaah');desired='beranda';const app=appOfId(id);
   if(app&&app.id!==id){const v=app.varian.find(x=>x.id===id);try{localStorage.setItem(VARIAN_KEY+app.id,id);}catch{}history.replaceState(null,'','#'+app.id);const ex=document.querySelector('iframe[data-id="'+app.id+'"]');if(ex&&v&&!ex.src.includes(v.path))ex.src=v.path;}
   if(app&&!allowedOf(app)){toast('Akses '+app.name+' belum ditugaskan. Hubungi pimpinan untuk memeriksa akses Anda.');location.hash='beranda';return;}
   const active=app?app.id:'beranda';
@@ -76,7 +94,10 @@
  }
  async function signOut(){if(busy)return;busy=true;$('logout').disabled=true;try{await request('mutabaah',{fn:'logout',args:[]});}catch{}finally{clearData();showLogin();busy=false;$('logout').disabled=false;$('username').focus();}}
  $('login-form').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;busy=true;$('submit').disabled=true;$('submit').textContent='Memeriksa akun…';$('login-form').setAttribute('aria-busy','true');$('login-error').hidden=true;
+  e.preventDefault();if(busy)return;
+  const tamu=$('username').value.trim().toLowerCase();
+  if(!diDemo&&/^tamu[1-3]$/.test(tamu)){$('submit').textContent='Membuka mode tamu…';location.assign(DEMO+'/#'+new URLSearchParams({tamu,kunci:$('password').value}));setTimeout(()=>{$('submit').textContent='Masuk ke Kepesantrenan';},4000);return;}
+  busy=true;$('submit').disabled=true;$('submit').textContent='Memeriksa akun…';$('login-form').setAttribute('aria-busy','true');$('login-error').hidden=true;
   try {
    const r=await request('mutabaah',{fn:'login',args:[$('username').value.trim(),$('password').value]},'');
    if(!r.ok||!r.data?.ok)throw new Error(r.data?.msg||r.error?.message||'Username atau password salah. Periksa kembali akun Anda.');
@@ -101,6 +122,10 @@
   if(code){
    const target=appOfId(params.get('app'))?params.get('app'):'beranda';history.replaceState(null,'','#'+target);desired=target;
    try{const r=await request('redeem',{code},'');clearData();localStorage.setItem('mut_token',r.token);localStorage.setItem('mut_user',JSON.stringify(r.user));await verify();}catch(e){showLogin(e.message);}return;
+  }
+  if(diDemo&&params.has('tamu')){
+   history.replaceState(null,'','#beranda');desired='beranda';clearData();showLogin();$('username').value=params.get('tamu');$('password').value=params.get('kunci')||'';
+   if($('password').value)$('login-form').requestSubmit();return;
   }
   if(localStorage.getItem('mut_token'))await verify();else showLogin();
  }

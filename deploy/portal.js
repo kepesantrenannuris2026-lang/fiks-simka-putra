@@ -2,6 +2,8 @@
  'use strict';
  const API='https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/kepesantrenan';
  const $=id=>document.getElementById(id);
+ // Akun tamu (tamu1–tamu3) hidup di situs demo terpisah berisi santri fiktif; tidak pernah menyentuh data asli.
+ const DEMO='https://nuris-demo.kepesantrenannuris.workers.dev',diDemo=location.origin===DEMO;
  let session=null, desired=location.hash.slice(1)||'beranda', busy=false, toastTimer;
  const icons={server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',award:'<circle cx="12" cy="9" r="6"/><path d="m8.5 14 -1.5 7 5-3 5 3-1.5-7"/>',check:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',book:'<path d="M12 6C9 4 5 3 2 4v15c3-1 7 0 10 2 3-2 7-3 10-2V4c-3-1-7 0-10 2zm0 0v15"/>',shield:'<path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7z"/><path d="m8 12 3 3 5-6"/>'};
  const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg>';
@@ -92,7 +94,10 @@
  }
  async function signOut(){if(busy)return;busy=true;$('logout').disabled=true;try{await request('mutabaah',{fn:'logout',args:[]});}catch{}finally{clearData();showLogin();busy=false;$('logout').disabled=false;$('username').focus();}}
  $('login-form').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;busy=true;$('submit').disabled=true;$('submit').textContent='Memeriksa akun…';$('login-form').setAttribute('aria-busy','true');$('login-error').hidden=true;
+  e.preventDefault();if(busy)return;
+  const tamu=$('username').value.trim().toLowerCase();
+  if(!diDemo&&/^tamu[1-3]$/.test(tamu)){$('submit').textContent='Membuka mode tamu…';location.assign(DEMO+'/#'+new URLSearchParams({tamu,kunci:$('password').value}));setTimeout(()=>{$('submit').textContent='Masuk ke Kepesantrenan';},4000);return;}
+  busy=true;$('submit').disabled=true;$('submit').textContent='Memeriksa akun…';$('login-form').setAttribute('aria-busy','true');$('login-error').hidden=true;
   try {
    const r=await request('mutabaah',{fn:'login',args:[$('username').value.trim(),$('password').value]},'');
    if(!r.ok||!r.data?.ok)throw new Error(r.data?.msg||r.error?.message||'Username atau password salah. Periksa kembali akun Anda.');
@@ -117,6 +122,10 @@
   if(code){
    const target=appOfId(params.get('app'))?params.get('app'):'beranda';history.replaceState(null,'','#'+target);desired=target;
    try{const r=await request('redeem',{code},'');clearData();localStorage.setItem('mut_token',r.token);localStorage.setItem('mut_user',JSON.stringify(r.user));await verify();}catch(e){showLogin(e.message);}return;
+  }
+  if(diDemo&&params.has('tamu')){
+   history.replaceState(null,'','#beranda');desired='beranda';clearData();showLogin();$('username').value=params.get('tamu');$('password').value=params.get('kunci')||'';
+   if($('password').value)$('login-form').requestSubmit();return;
   }
   if(localStorage.getItem('mut_token'))await verify();else showLogin();
  }
