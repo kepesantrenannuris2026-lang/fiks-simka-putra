@@ -455,52 +455,72 @@ function cekData() {
   if (!r.catatan) out.push({ lv: 'info', t: 'Catatan pembinaan masih kosong.' });
   modal(`Cek data · ${r.santri.nama}`, out.length ? `<ul class="mrp-cek">${out.map((x) => `<li class="${x.lv}">${esc(x.t)}</li>`).join('')}</ul><p class="mrp-muted mrp-small">Pemeriksaan otomatis di perangkat ini; tidak mengubah data.</p>` : `<p>${IC.check} Tidak ditemukan kejanggalan.</p>`);
 }
-/* AI bawaan perangkat: Chrome (Gemini Nano, Prompt API). Data yang dikirim ke AI hanya rapor santri yang sedang dibuka —
-   sudah dibatasi server ke santri binaan/kewenangan akun ini — dan diproses di perangkat; tidak ada yang dikirim ke server lain. */
+/* AI catatan (26 Des 2026): utama = AI bawaan Cloudflare (Workers AI) di server aplikasi ini (POST /ai/bantu), sehingga
+   bisa dipakai di semua HP & komputer. Data yang dikirim hanya rapor santri yang sedang dibuka, TANPA nama santri;
+   tidak ada layanan AI pihak ketiga. Cadangan = AI bawaan perangkat (Chrome, Gemini Nano) bila server AI tidak dapat dipakai. */
 let aiSesi: any = null, aiHasil: Record<string, string> = {};
 async function aiSiapkan(m: HTMLElement): Promise<any> {
   const LM = (globalThis as any).LanguageModel;
   const isi = $('.mrp-modal-isi', m) as HTMLElement;
-  if (!LM) { isi.innerHTML = '<p><b>AI bawaan perangkat belum tersedia di sini.</b></p><p class="mrp-muted">Fitur ini memakai AI yang terpasang di perangkat (Gemini Nano di Google Chrome versi baru untuk komputer). Di iPhone/Android, gunakan alat tulis AI dari keyboard/sistem (mis. Writing Tools) langsung di kotak catatan.</p>'; return null; }
+  if (!LM) return null;
   if (aiSesi) return aiSesi;
   try {
     const ada = await LM.availability();
-    if (ada === 'unavailable') { isi.innerHTML = '<p><b>Perangkat ini tidak mendukung AI bawaan.</b></p>'; return null; }
+    if (ada === 'unavailable') return null;
     isi.innerHTML = `<p>${ada === 'available' ? 'Menyiapkan AI di perangkat…' : 'Mengunduh model AI ke perangkat (sekali saja)… <b id="mrp-ai-pr">0%</b>'}</p>`;
     aiSesi = await LM.create({
       initialPrompts: [{ role: 'system', content: 'Anda membantu musyrif/ah pesantren mengisi rapor Al-Qur\'an. Tulis dalam bahasa Indonesia yang santun dan ringkas. Gunakan HANYA data yang diberikan; jangan menambah fakta, nama, atau angka.' }],
       monitor(mon: any) { mon.addEventListener('downloadprogress', (e: any) => { const b = document.getElementById('mrp-ai-pr'); if (b) b.textContent = Math.round((e.loaded || 0) * 100) + '%'; }); },
     });
     return aiSesi;
-  } catch (e: any) { isi.innerHTML = `<p>AI bawaan gagal disiapkan: ${esc(e.message || String(e))}</p>`; return null; }
+  } catch { return null; }
 }
 function dataRingkas(r: any) {
   return { jalur: r.jalur, rekap: r.rekap, nilai: (r.aspek || []).map((a: any) => ({ aspek: a.label, predikat: a.predikat, catatan: a.keterangan })), ujian: r.ujian?.nilai ?? null, kkm_lulus: r.ujian?.lulus ?? null,
     tahsin: r.tahsin?.rata_teks || r.tahsin?.predikat || null, murajaah_rata: r.murajaah?.rata ?? null, ketidakhadiran: { sakit: r.absen?.sakit, izin: r.absen?.izin, alpa: r.absen?.alpa }, riwayat: r.riwayat };
 }
-async function aiJalankan(judul: string, kunci: string, prompt: string) {
-  const r = byId(st.current); if (!r) return;
-  const m = modal(`${judul} · ${r.santri.nama}`, '<div class="mrp-loading"><span></span>Menyiapkan…</div>');
-  const ses = await aiSiapkan(m); if (!ses) return;
-  const isi = $('.mrp-modal-isi', m) as HTMLElement;
-  isi.innerHTML = '<div class="mrp-loading"><span></span>AI sedang menulis di perangkat ini…</div>';
+async function aiServer(jenis: string, teks: string, konteks: any): Promise<{ ok: boolean; saran?: string; pesan?: string; sementara?: boolean }> {
   try {
-    const sesi = await ses.clone();
-    const out = String(await sesi.prompt(prompt)).trim(); sesi.destroy?.();
-    aiHasil[kunci] = out;
-    isi.innerHTML = `<p class="mrp-muted mrp-small">Usulan AI — periksa dan ubah bila perlu sebelum dipakai.</p><textarea id="mrp-ai-out" rows="7" maxlength="${kunci === 'catatan' ? 1000 : 220}">${esc(out)}</textarea>
-      <div class="mrp-pop-act"><span class="mrp-grow"></span><button class="mrp-btn" data-a="modaltutup">Batal</button><button class="mrp-btn accent" data-a="aipakai" data-k="${kunci}">Pakai</button></div>`;
-  } catch (e: any) { isi.innerHTML = `<p>AI gagal: ${esc(e.message || String(e))}</p>`; }
+    const res = await fetch('/ai/bantu', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (localStorage.getItem('mut_token') || '') }, body: JSON.stringify({ jenis, teks, konteks }) });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok && j.ok && j.saran) return { ok: true, saran: String(j.saran) };
+    return { ok: false, pesan: j.error?.message || 'Bantuan AI belum dapat dipakai.', sementara: res.status >= 500 || res.status === 429 || res.status === 404 || res.status === 405 };
+  } catch { return { ok: false, pesan: 'Tidak tersambung ke server. Periksa internet, lalu coba lagi.', sementara: true }; }
+}
+async function aiJalankan(judul: string, kunci: string, jenis: string, teks: string, konteks: any, promptPerangkat: string) {
+  const r = byId(st.current); if (!r) return;
+  const m = modal(`${judul} · ${r.santri.nama}`, '<div class="mrp-loading"><span></span>AI sedang menulis…</div>');
+  const isi = $('.mrp-modal-isi', m) as HTMLElement;
+  let out = '', catatan = '';
+  const hasil = await aiServer(jenis, teks, konteks);
+  if (!m.isConnected) return;
+  if (hasil.ok) out = hasil.saran!;
+  else {
+    // Cadangan: AI bawaan perangkat (bila ada) saat server AI sibuk/habis jatah atau tidak tersambung.
+    const ses = hasil.sementara ? await aiSiapkan(m) : null;
+    if (ses) {
+      isi.innerHTML = '<div class="mrp-loading"><span></span>AI sedang menulis di perangkat ini…</div>';
+      try { const sesi = await ses.clone(); out = String(await sesi.prompt(promptPerangkat)).trim(); sesi.destroy?.(); catatan = ' (ditulis oleh AI di perangkat ini)'; }
+      catch (e: any) { isi.innerHTML = `<p>${esc(hasil.pesan || '')}</p><p class="mrp-muted">AI di perangkat juga gagal: ${esc(e.message || String(e))}</p>`; return; }
+    } else { isi.innerHTML = `<p>${esc(hasil.pesan || 'Bantuan AI belum dapat dipakai.')}</p><div class="mrp-pop-act"><span class="mrp-grow"></span><button class="mrp-btn" data-a="modaltutup">Tutup</button><button class="mrp-btn" data-a="${kunci === 'catatan' ? 'aicat' : 'airiw'}">Coba lagi</button></div>`; return; }
+  }
+  if (!m.isConnected) return;
+  aiHasil[kunci] = out;
+  isi.innerHTML = `<p class="mrp-muted mrp-small">Usulan AI${catatan} — periksa dan ubah bila perlu sebelum dipakai.</p><textarea id="mrp-ai-out" rows="7" maxlength="${kunci === 'catatan' ? 1000 : 220}">${esc(out)}</textarea>
+    <div class="mrp-pop-act"><button class="mrp-btn" data-a="${kunci === 'catatan' ? 'aicat' : 'airiw'}">Coba lagi</button><span class="mrp-grow"></span><button class="mrp-btn" data-a="modaltutup">Batal</button><button class="mrp-btn accent" data-a="aipakai" data-k="${kunci}">Pakai</button></div>`;
 }
 function aiCatatan() {
   const r = byId(st.current); if (!r) return;
-  aiJalankan('AI: catatan pembinaan', 'catatan', `Susun catatan pembinaan rapor Al-Qur'an (2–4 kalimat, maksimal 600 karakter) untuk santri dengan data berikut. Sebut capaian ziyadah (halaman) dan target, kekuatan, hal yang perlu ditingkatkan, dan motivasi singkat. Tanpa salam, tanpa nama santri.\nDATA: ${JSON.stringify(dataRingkas(r))}`);
+  const data = dataRingkas(r);
+  aiJalankan('AI: catatan pembinaan', 'catatan', 'catatan-tahfidz', String(r.catatan || '').slice(0, 1000), data,
+    `Susun catatan pembinaan rapor Al-Qur'an (2–4 kalimat, maksimal 600 karakter) untuk santri dengan data berikut. Sebut capaian ziyadah (halaman) dan target, kekuatan, hal yang perlu ditingkatkan, dan motivasi singkat. Tanpa salam, tanpa nama santri.\nDATA: ${JSON.stringify(data)}`);
 }
 function aiRiwayat() {
   const r = byId(st.current); if (!r) return;
   const cat = (r.ziyadah_catatan || []).filter((c: any) => c.teks).map((c: any) => `${c.ym} pekan ${c.pekan}: ${c.teks}`).join('\n');
   if (!cat) { toast('Belum ada catatan surat ziyadah semester ini.', true); return; }
-  aiJalankan('AI: ringkas riwayat hafalan', 'riwayat', `Ringkas catatan setoran ziyadah berikut menjadi satu baris rentang hafalan baku, urut sesuai urutan hafalan, gabungkan rentang yang bersambung, format seperti "An-Naba' – An-Nas; Al-Mulk – Al-Haqqah 8". Jawab hanya baris rentangnya (maks. 160 karakter), tanpa penjelasan.\nCATATAN:\n${cat}`);
+  aiJalankan('AI: ringkas riwayat hafalan', 'riwayat', 'riwayat-tahfidz', cat.slice(0, 1500), {},
+    `Ringkas catatan setoran ziyadah berikut menjadi satu baris rentang hafalan baku, urut sesuai urutan hafalan, gabungkan rentang yang bersambung, format seperti "An-Naba' – An-Nas; Al-Mulk – Al-Haqqah 8". Jawab hanya baris rentangnya (maks. 160 karakter), tanpa penjelasan.\nCATATAN:\n${cat}`);
 }
 function aiPakai(k: string) {
   const r = byId(st.current); const v = ($('#mrp-ai-out') as HTMLTextAreaElement | null)?.value.trim(); if (!r || !v) return;

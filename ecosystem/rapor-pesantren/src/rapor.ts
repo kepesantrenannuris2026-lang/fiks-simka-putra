@@ -90,7 +90,7 @@ export function keterangan(bagian: string, v: any, s: Santri, settings: any, ext
 
 /** Catatan wali kamar otomatis (14 Des 2026), dipakai bila catatan belum diisi (isian wali kamar tidak pernah diganti):
  *  1 kalimat kekuatan (rerata bidang tertinggi) + 1 kalimat yang perlu ditingkatkan (bidang < 80, hafalan hadis < target). */
-const angkaNilai = (v: any) => (typeof v === 'number' ? v : ({ A: 95, 'B+': 85, B: 75, C: 65 } as Record<string, number>)[String(v)] ?? null);
+export const angkaNilai = (v: any) => (typeof v === 'number' ? v : ({ A: 95, 'B+': 85, B: 75, C: 65 } as Record<string, number>)[String(v)] ?? null);
 export function catatanOtomatis(s: Santri, data: any, auto: any, settings: any, sem: number) {
   const kur = settings?.kurikulum || {}, bidang: { judul: string; rata: number }[] = [];
   for (const b of BAGIAN) {
@@ -106,6 +106,19 @@ export function catatanOtomatis(s: Santri, data: any, auto: any, settings: any, 
   const satu = atas.rata >= 80 ? `Alhamdulillah, ananda menunjukkan capaian ${atas.rata >= 90 ? 'sangat baik' : 'baik'}, terutama dalam ${atas.judul.toLowerCase()}.` : 'Ananda sudah berusaha mengikuti program pesantren dengan baik.';
   const dua = kurang.length ? `Perlu ditingkatkan lagi pada ${kurang.length > 1 ? kurang.slice(0, -1).join(', ') + ' dan ' + kurang[kurang.length - 1] : kurang[0]}.` : 'Pertahankan dan terus istiqamah.';
   return `${satu} ${dua}`;
+}
+
+/** Ringkasan tanpa nama & tanpa angka untuk bantuan AI catatan wali kamar (26 Des 2026). */
+export function ringkasanAI(s: Santri, data: any, auto: any, settings: any, sem: number) {
+  const kur = settings?.kurikulum || {}, bidang: { judul: string; kesan: string }[] = [];
+  for (const b of BAGIAN) {
+    if (b.key === 'hadis') continue;
+    const n = itemsFor(b.key, s, kur).map((it) => angkaNilai(nilaiButir(b.key, it.k, data, auto).v)).filter((x): x is number => x != null);
+    if (!n.length) continue;
+    const r = n.reduce((a, x) => a + x, 0) / n.length;
+    bidang.push({ judul: b.judul, kesan: r >= 90 ? 'sangat baik' : r >= 80 ? 'baik' : r >= 70 ? 'cukup' : 'perlu ditingkatkan' });
+  }
+  return { putri: /akhwat|putri/i.test(s.unit || ''), kelas: String(s.tingkat || ''), bidang, hadis: { hafal: jumlahHadis(data, auto), target: targetHadis(s.tingkat, sem, settings) || 0 } };
 }
 
 export function kelengkapan(s: Santri, data: any, auto: any, kur: any) {

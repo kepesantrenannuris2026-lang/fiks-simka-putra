@@ -10,5 +10,8 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"
   },
+  // 26 Des 2026: bantuan AI pengisian (POST /ai/bantu) — Workers AI bawaan + pembatas 6 permintaan/menit per akun.
+  "ai": { "binding": "AI" },
+  "ratelimits": [{ "name": "AI_BATAS", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } }],
   "observability": { "enabled": false }
 }

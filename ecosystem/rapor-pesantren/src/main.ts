@@ -1,7 +1,7 @@
 import { tanpaSebutan } from '../../shared/pengesahan';
 import { BAGIAN, KITAB, KITAB_KELAS, AKHLAK, INDIKATOR_AKHLAK, itemsFor, Santri, Item } from './kurikulum';
 import { HURUF, normHuruf, hurufAkhlakJumlah, RUBRIK_AKHLAK } from '../../shared/skala';
-import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, catatanOtomatis, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis, JUDUL_AR } from './rapor';
+import { raporHTML, RAPOR_CSS, FONT_CSS, tanggalRapor, catatanOtomatis, ringkasanAI, kelengkapan, nilaiButir, fitPage, jumlahAkhlak, pageSize, Ctx, targetHadis, jumlahHadis, JUDUL_AR } from './rapor';
 import { unduhPdf } from '../../shared/pdf';
 import { shell as nsShell } from '../../shared/ui';
 
@@ -30,6 +30,11 @@ function defaultPeriod() {
   const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1;
   return m >= 7 ? { ta: `${y}/${y + 1}`, sem: 1 } : { ta: `${y - 1}/${y}`, sem: 2 };
 }
+// Bantuan AI catatan wali kamar (26 Des 2026): /nuris-ai.js memanggil ini untuk ringkasan nilai santri (tanpa nama, tanpa angka nilai).
+(window as any).NurisAIKonteks = { ...((window as any).NurisAIKonteks || {}), 'catatan-rapor': (el: HTMLElement) => {
+  const s = el.dataset.s ? studentById(el.dataset.s) : null;
+  return s ? ringkasanAI(s, s.data, st.auto[s.id], st.settings, st.sem) : {};
+} };
 const token = () => { try { return localStorage.getItem('mut_token') || ''; } catch { return ''; } };
 async function api(path: string, body: any = {}) {
   const r = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() }, body: JSON.stringify(body) });
@@ -140,7 +145,7 @@ function inputView() {
   const rows = st.students.map((s: Student, r: number) => {
     const auto = st.auto[s.id] || {};
     const cells = st.tab === 'catatan'
-      ? `<td><textarea data-cell="catatan" data-s="${esc(s.id)}" rows="2" maxlength="800" placeholder="${esc(catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem) || 'Perkembangan, kekuatan, dan saran untuk santri…')}"${roS(s) ? ' readonly title="Diisi oleh wali kamar santri ini"' : ''}>${esc(s.data?.catatan || '')}</textarea></td>`
+      ? `<td><textarea data-cell="catatan" data-s="${esc(s.id)}"${roS(s) ? '' : ' data-ai="catatan-rapor" data-ai-tempat="sebaris"'} rows="2" maxlength="800" placeholder="${esc(catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem) || 'Perkembangan, kekuatan, dan saran untuk santri…')}"${roS(s) ? ' readonly title="Diisi oleh wali kamar santri ini"' : ''}>${esc(s.data?.catatan || '')}</textarea></td>`
       : cols.map((c, ci) => {
         const ok = st.tab === 'hadis' || itemsFor(st.tab, s, kurikulum()).some((x) => x.k === c.k);
         if (!ok) return '<td class="na" title="Tidak diujikan untuk kelas ini">—</td>';
@@ -249,7 +254,7 @@ function editPopover(target: HTMLElement) {
   const pop = document.createElement('div'); pop.className = 'rp-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Ubah nilai');
   if (key === 'wali_nama') { namaWaliDialog(s, target); return; }
   if (key === 'catatan') {
-    pop.innerHTML = `<label>Catatan wali kamar<textarea rows="5" maxlength="800">${esc(s.data?.catatan || catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem))}</textarea></label><small>${s.data?.catatan ? '' : 'Terisi otomatis dari nilai santri. Ubah bila perlu, lalu Simpan.'}</small><div><button class="rp-btn ghost" data-x="batal">Batal</button><button class="rp-btn primary" data-x="ok">Simpan</button></div>`;
+    pop.innerHTML = `<label>Catatan wali kamar<textarea rows="5" maxlength="800" data-ai="catatan-rapor" data-ai-tempat="sebaris" data-s="${esc(s.id)}">${esc(s.data?.catatan || catatanOtomatis(s, s.data, st.auto[s.id], st.settings, st.sem))}</textarea></label><small>${s.data?.catatan ? '' : 'Terisi otomatis dari nilai santri. Ubah bila perlu, lalu Simpan.'}</small><div><button class="rp-btn ghost" data-x="batal">Batal</button><button class="rp-btn primary" data-x="ok">Simpan</button></div>`;
   } else {
     const [b, k] = key.split('.');
     const bag = BAGIAN.find((x) => x.key === b)!;
