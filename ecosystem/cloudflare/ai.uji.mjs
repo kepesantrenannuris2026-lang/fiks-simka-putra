@@ -27,6 +27,12 @@ globalThis.fetch = async () => new Response('{"ok":true}', { status: 200 });
 aiMode = 'habis'; [s, b] = await j(await w.fetch(req({ jenis: 'catatan-rapor' }, 'lain2'), env)); cek(s === 429 && /Jatah AI gratis hari ini sudah habis/.test(b.error.message), 'jatah harian habis → pesan ramah');
 aiMode = 'rusak'; [s, b] = await j(await w.fetch(req({ jenis: 'catatan-rapor' }, 'lain3'), env)); cek(s === 502 && /tulis manual/.test(b.error.message), 'AI gagal → pesan ramah');
 [s] = await j(await w.fetch(req({ jenis: 'catatan-rapor' }, 'lain4'), { ...env, AI: undefined })); cek(s === 503, 'tanpa binding AI → 503 jelas');
+// Ringkasan tugas isian (pengingat musyrif): hanya judul & angka, tanpa nama santri.
+aiMode = 'ok'; aiPanggil = [];
+globalThis.fetch = async () => new Response('{"ok":true}', { status: 200 });
+[s, b] = await j(await w.fetch(req({ jenis: 'ringkas-tugas', konteks: { putri: true, tugas: [{ judul: 'Rekap setoran pekanan', jumlah: 16, satuan: 'isian santri', rincian: 'Pekan 4 Jan–10 Jan: 16 santri belum ada catatan.' }, { judul: 'Tanda juz hafalan', jumlah: 1, satuan: 'santri' }] } }, 'tugas1'), env));
+cek(s === 200 && aiPanggil.length === 1 && /Ustadzah/.test(aiPanggil[0].i.messages[1].content) && /16 isian santri/.test(aiPanggil[0].i.messages[1].content) && aiPanggil[0].i.temperature === 0.3, 'ringkas-tugas: angka tugas & sapaan masuk ke prompt');
+[s] = await j(await w.fetch(req({ jenis: 'ringkas-tugas', konteks: { tugas: [] } }, 'tugas2'), env)); cek(s === 400, 'ringkas-tugas tanpa tugas ditolak (tidak memanggil AI)');
 const g = await w.fetch(new Request('https://x.dev/ai/bantu'), env); cek(g.status === 405, 'GET /ai/bantu ditolak');
 const a = await w.fetch(new Request('https://x.dev/rapor-pesantren/kamar'), env); cek(await a.text() === 'aset', 'rute SPA lama tetap jalan');
 const po = await w.fetch(new Request('https://x.dev/lain', { method: 'POST' }), env); cek(po.status === 405, 'POST ke alamat lain tetap 405');

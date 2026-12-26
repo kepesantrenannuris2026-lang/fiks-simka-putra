@@ -63,6 +63,15 @@ export function pesan(jenis, teks, k) {
       { role: 'user', content: `Ringkas catatan setoran ziyadah berikut menjadi satu baris rentang hafalan baku, urut sesuai urutan hafalan, gabungkan rentang yang bersambung menurut urutan surah dalam mushaf (mis. An-Naba' 78, An-Nazi'at 79, 'Abasa 80, At-Takwir 81, Al-Infithar 82, Al-Muthaffifin 83, dst.; surah yang nomornya berurutan dan dihafal penuh adalah satu rentang), dengan format seperti "An-Naba' – An-Nas; Al-Mulk – Al-Haqqah 8". Jawab hanya baris rentangnya (paling banyak 160 karakter), tanpa penjelasan.\n\nCATATAN:\n${teks}` },
     ];
   }
+  if (jenis === 'ringkas-tugas') {
+    // Hanya angka dan judul tugas (tanpa nama santri); daftar aslinya tetap tampil apa adanya di aplikasi.
+    const L = (Array.isArray(k.tugas) ? k.tugas : []).slice(0, 8).map((t) => `- ${bersih(t.judul, 40)}: ${Math.max(0, Math.round(Number(t.jumlah) || 0))} ${bersih(t.satuan, 20)}${t.rincian ? ' (' + bersih(t.rincian, 140) + ')' : ''}`).join('\n');
+    if (!L) return null;
+    return [
+      { role: 'system', content: PERAN },
+      { role: 'user', content: `Seorang ${k.putri ? 'musyrifah' : 'musyrif'} membuka aplikasi. Berikut tugas isian yang belum selesai, sudah urut dari yang paling mendesak:\n${L}\n\nTulis pesan pengingat singkat untuknya.\nKetentuan:\n- 1 sampai 2 kalimat, paling banyak 45 kata.\n- Sapa dengan "${k.putri ? 'Ustadzah' : 'Ustadz'}", tanpa nama.\n- Sebut tugas pertama sebagai yang didahulukan; tugas lain cukup disinggung singkat.\n- Pakai HANYA angka yang ada di daftar; jangan menambah tugas, tanggal, atau angka lain.\n- Nada hangat dan menyemangati, tidak menegur.` },
+    ];
+  }
   return null;
 }
 export function rapikanKeluaran(s, n) {
@@ -92,9 +101,9 @@ export async function bantuAI(request, env, url) {
   const messages = pesan(jenis, teks, konteks);
   if (!messages) return gagal('Jenis bantuan tidak dikenal.');
   try {
-    const r = await env.AI.run(MODEL, { messages, max_tokens: 320, temperature: jenis === 'riwayat-tahfidz' ? 0.1 : 0.5 });
+    const r = await env.AI.run(MODEL, { messages, max_tokens: 320, temperature: jenis === 'riwayat-tahfidz' ? 0.1 : jenis === 'ringkas-tugas' ? 0.3 : 0.5 });
     const out = r?.response ?? r?.choices?.[0]?.message?.content ?? r?.result?.response ?? '';
-    const saran = rapikanKeluaran(out, { 'catatan-rapor': 800, 'catatan-tahfidz': 1000, 'riwayat-tahfidz': 220 }[jenis] || 2000);
+    const saran = rapikanKeluaran(out, { 'catatan-rapor': 800, 'catatan-tahfidz': 1000, 'riwayat-tahfidz': 220, 'ringkas-tugas': 360 }[jenis] || 2000);
     if (!saran) return gagal('AI belum memberi saran. Coba lagi.', 502);
     return json({ ok: true, saran });
   } catch (e) {

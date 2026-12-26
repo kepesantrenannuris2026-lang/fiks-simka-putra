@@ -13,7 +13,7 @@
   if(!res.ok)throw Object.assign(new Error(r.error?.message||'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'),{status:res.status});
   return r;
  }
- function clearData(){for(const key of Object.keys(localStorage))if(key==='mut_token'||key==='mut_user'||key.startsWith('simka_'))localStorage.removeItem(key);sessionStorage.removeItem('simka_session');session=null;$('frames').replaceChildren();document.getElementById('fab-setor')?.remove();}
+ function clearData(){for(const key of Object.keys(localStorage))if(key==='mut_token'||key==='mut_user'||key.startsWith('simka_'))localStorage.removeItem(key);sessionStorage.removeItem('simka_session');session=null;$('frames').replaceChildren();document.getElementById('fab-setor')?.remove();window.NurisTugas?.hapus();localStorage.removeItem('nuris_tugas_ai');}
  function showLogin(message='') {
   document.body.classList.remove('module-open');$('loading').hidden=true;$('workspace').hidden=true;$('login').hidden=false;
   document.querySelector('.skip-link').href='#main-content';$('login-error').hidden=!message;
@@ -41,6 +41,8 @@
   '@media (prefers-reduced-motion:reduce){#app-grid .app-card[data-app-id]{transition:none!important}#app-grid .app-card[data-app-id][href]:hover,#app-grid .app-card[data-app-id][href]:active{transform:none}}';
   document.head.append(st);})();
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
+ // Tugas isian musyrif/ah (26 Des 2026): kartu di Beranda dari /nuris-tugas.js (daftar dari server, ringkasan AI).
+ function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20261226';sc.defer=true;document.head.append(sc);}
  // Pintasan Setor (15 Des 2026): tombol bulat di pojok kanan bawah Beranda → Mutabaah langsung ke halaman Isi setoran.
  function pasangFabSetor(){
   let a=document.getElementById('fab-setor');const boleh=(()=>{try{const m=appOfId('mutabaah');return !!(m&&allowedOf(m));}catch{return false;}})();
@@ -72,7 +74,7 @@
    card.querySelector('.card-action').textContent=allowed?'Buka '+app.short:'Belum ada penugasan. Hubungi pimpinan.';
    $('app-grid').append(card);
   }
-  pasangFabSetor();
+  pasangFabSetor();pasangTugas();
   route();
  }
  function route() {
