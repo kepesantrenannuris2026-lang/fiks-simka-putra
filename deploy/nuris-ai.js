@@ -1,4 +1,4 @@
-/* Nuris — Bantuan AI pengisian (26 Des 2026).
+/* Nuris — Bantuan AI pengisian (26 Des 2026; 26 Des b: tombol selalu tampil).
    AI bawaan Cloudflare (Workers AI) lewat POST /ai/bantu di worker ini; tidak ada layanan AI pihak ketiga.
    AI hanya MENYARANKAN. Teks baru masuk ke kolom setelah pengguna menekan "Pakai", dan tetap harus disimpan sendiri.
    Kolom yang dibantu:
@@ -13,6 +13,7 @@
   background:var(--nai-s);color:var(--nai-a);font:600 12.5px/1 var(--nai-font);cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px #082e1a14;-webkit-tap-highlight-color:transparent}
 .nai-chip:hover{background:color-mix(in srgb,var(--nai-a) 14%,#fff)}.nai-chip:focus-visible,.nai-btn:focus-visible{outline:2px solid var(--nai-a);outline-offset:2px}
 .nai-chip svg{width:14px;height:14px;flex:none}
+.nai-chip.nai-kecil{height:26px;padding:0 9px;font-size:11.5px;gap:4px}
 .nai-float{position:fixed;z-index:2147483000}
 .nai-inline{display:flex;justify-content:flex-end;margin-top:6px}
 .nai-panel{box-sizing:border-box;border-radius:16px;border:1px solid #082e1a1f;background:#fff;color:#082e1a;padding:12px 12px 10px;
@@ -50,52 +51,81 @@
     return '';
   };
   const label = (jenis, el) => jenis === 'catatan-rapor' && !el.value.trim() ? 'Bantu tulis' : 'Rapikan dengan AI';
-  let chip = null, panel = null, sasaran = null, tempat = null, aktif = null;
   const sebaris = (el) => el.dataset.aiTempat === 'sebaris';
+  const ringkas = (el) => !!el.closest('td'); // di tabel: tombol kecil agar baris tidak melebar
+  // Tombol selalu tampil di bawah/di pojok setiap kolom yang dibantu (26 Des b: sebelumnya hanya muncul saat kolom disentuh).
+  const chips = new Map(); // textarea → { chip, tempat }
+  let panel = null, sasaran = null, aktif = null;
   // Klik/tombol di dalam elemen AI tidak boleh memicu penyimpanan/penutupan milik aplikasi (mis. jendela kecil pratinjau rapor).
   const lindungi = (n) => { for (const ev of ['keydown', 'pointerdown', 'mousedown', 'click']) n.addEventListener(ev, (e) => e.stopPropagation()); };
 
-  function posisikan() {
-    if (!sasaran || !sasaran.isConnected) return tutupSemua();
-    if (sebaris(sasaran)) return;
-    const r = sasaran.getBoundingClientRect();
-    if (chip && chip.classList.contains('nai-float')) {
-      const w = chip.offsetWidth || 120, h = chip.offsetHeight || 30;
-      chip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w - 6)) + 'px';
-      chip.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.bottom - h - 6)) + 'px';
-      chip.style.visibility = r.bottom < 0 || r.top > innerHeight ? 'hidden' : '';
+  function perbaruiLabel(el) {
+    const c = chips.get(el); if (!c) return;
+    const t = ringkas(el) ? 'AI' : label(jenisDari(el) || el.dataset.ai || '', el);
+    if (c.chip.lastChild.textContent !== t) c.chip.lastChild.textContent = t;
+    c.chip.title = (ringkas(el) ? label(jenisDari(el) || '', el) + '. ' : '') + 'Saran tulisan dari AI. Anda tetap memeriksa dan menyimpan sendiri.';
+  }
+  function letakkanChip(el, c) {
+    const r = el.getBoundingClientRect();
+    let tampak = r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden';
+    if (tampak && d.elementFromPoint) { // jangan muncul di atas jendela/lapisan lain yang menutupi kolom
+      const atas = d.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, r.right - 12)), Math.min(innerHeight - 2, Math.max(1, r.bottom - 12)));
+      if (atas && atas !== el && !el.contains(atas) && !atas.closest('[data-nai]')) tampak = false;
     }
-    if (panel && panel.classList.contains('nai-float')) {
-      const w = panel.offsetWidth, h = panel.offsetHeight;
+    c.chip.style.display = tampak ? '' : 'none';
+    if (!tampak) return;
+    const w = c.chip.offsetWidth || 120, h = c.chip.offsetHeight || 30;
+    c.chip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w - 6)) + 'px';
+    c.chip.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.bottom - h - 6)) + 'px';
+  }
+  function posisikan() {
+    for (const [el, c] of chips) if (!sebaris(el)) letakkanChip(el, c);
+    if (!panel || !sasaran) return;
+    if (!sasaran.isConnected) return tutupPanel();
+    if (panel.classList.contains('nai-float')) {
+      const r = sasaran.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;
       panel.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
       const bawah = r.bottom + 8, atas = r.top - h - 8;
       panel.style.top = (bawah + h <= innerHeight - 8 || atas < 8 ? Math.max(8, Math.min(bawah, innerHeight - h - 8)) : atas) + 'px';
     }
   }
-  function tutupPanel() { panel?.remove(); panel = null; aktif?.abort(); aktif = null; }
-  function tutupSemua() { tutupPanel(); chip?.remove(); tempat?.remove(); chip = tempat = null; sasaran = null; }
+  function tutupPanel() { panel?.remove(); panel = null; aktif?.abort(); aktif = null; sasaran = null; }
+  function lepas(el) { const c = chips.get(el); if (!c) return; c.chip.remove(); c.tempat?.remove(); chips.delete(el); }
+  function tutupSemua() { tutupPanel(); }
 
-  function tampilChip(el) {
+  function pasangChip(el) {
     const jenis = jenisDari(el); if (!jenis) return;
-    if (sasaran === el && chip?.isConnected) { chip.lastChild.textContent = label(jenis, el); return; }
-    tutupSemua(); sasaran = el;
-    chip = d.createElement('button'); chip.type = 'button'; chip.className = 'nai-chip'; chip.setAttribute('data-nai', 'chip');
-    chip.innerHTML = IKON + '<span></span>'; chip.lastChild.textContent = label(jenis, el);
-    chip.title = 'Saran tulisan dari AI. Anda tetap memeriksa dan menyimpan sendiri.';
+    const ada = chips.get(el);
+    if (ada) { if (ada.tempat && !ada.tempat.isConnected) lepas(el); else return; }
+    const chip = d.createElement('button'); chip.type = 'button'; chip.className = 'nai-chip' + (ringkas(el) ? ' nai-kecil' : ''); chip.setAttribute('data-nai', 'chip');
+    chip.innerHTML = IKON + '<span></span>';
     lindungi(chip);
     chip.addEventListener('pointerdown', (e) => e.preventDefault()); // fokus tetap di kolom
-    chip.addEventListener('click', () => minta(el, jenis));
-    if (sebaris(el)) { tempat = d.createElement('div'); tempat.className = 'nai-inline'; tempat.append(chip); el.after(tempat); }
-    else { chip.classList.add('nai-float'); d.body.append(chip); posisikan(); }
+    chip.addEventListener('click', () => minta(el, jenisDari(el)));
+    let tempat = null;
+    if (sebaris(el)) { tempat = d.createElement('div'); tempat.className = 'nai-inline'; tempat.setAttribute('data-nai', 'tempat'); tempat.append(chip); el.after(tempat); }
+    else { chip.classList.add('nai-float'); d.body.append(chip); }
+    chips.set(el, { chip, tempat });
+    perbaruiLabel(el);
+    if (!sebaris(el)) letakkanChip(el, chips.get(el));
   }
+  let jadwal = 0;
+  function pindai() {
+    jadwal = 0;
+    for (const el of [...chips.keys()]) if (!el.isConnected || !jenisDari(el)) { if (el === sasaran) tutupPanel(); lepas(el); }
+    for (const el of d.querySelectorAll('textarea')) if (jenisDari(el)) pasangChip(el);
+  }
+  const nanti = () => { if (!jadwal) jadwal = requestAnimationFrame(pindai); };
 
   async function minta(el, jenis) {
-    tutupPanel();
+    if (!jenis) return;
+    tutupPanel(); sasaran = el;
     panel = d.createElement('div'); panel.className = 'nai-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Saran AI'); panel.setAttribute('data-nai', 'panel');
     panel.innerHTML = `<div class="nai-head">${IKON}<span>Saran AI</span><small>periksa dulu sebelum menyimpan</small></div><div class="nai-text nai-muat" aria-live="polite"><span class="nai-dots">Menyusun saran</span></div>
       <div class="nai-row"><button type="button" class="nai-btn" data-nai="tutup">Tutup</button><button type="button" class="nai-btn" data-nai="ulang" disabled>Coba lagi</button><button type="button" class="nai-btn nai-utama" data-nai="pakai" disabled>Pakai</button></div>`;
     lindungi(panel);
-    if (sebaris(el)) { panel.classList.add('nai-inline'); (tempat || el).after(panel); }
+    const tempat = chips.get(el)?.tempat;
+    if (sebaris(el) && !ringkas(el)) { panel.classList.add('nai-inline'); (tempat || el).after(panel); }
     else { panel.classList.add('nai-float'); d.body.append(panel); posisikan(); }
     const kotak = panel.querySelector('.nai-text'), pakai = panel.querySelector('[data-nai=pakai]'), ulang = panel.querySelector('[data-nai=ulang]');
     panel.querySelector('[data-nai=tutup]').addEventListener('click', () => { tutupPanel(); el.focus(); });
@@ -107,7 +137,7 @@
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, saran.slice(0, max)); // ikut terbaca oleh React
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
-      tutupSemua(); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+      tutupPanel(); el.focus(); el.setSelectionRange(el.value.length, el.value.length); perbaruiLabel(el);
     });
     let konteks = {};
     try { konteks = (window.NurisAIKonteks?.[jenis]?.(el)) || {}; } catch { konteks = {}; }
@@ -126,16 +156,18 @@
     } catch (e) { if (e?.name !== 'AbortError' && panel) salah('Tidak tersambung ke server. Periksa internet, lalu coba lagi.'); }
   }
 
-  d.addEventListener('focusin', (e) => { if (jenisDari(e.target)) tampilChip(e.target); });
-  d.addEventListener('input', (e) => { if (e.target === sasaran && chip) chip.lastChild.textContent = label(jenisDari(sasaran), sasaran); });
-  d.addEventListener('focusout', () => setTimeout(() => {
-    const a = d.activeElement;
-    if (panel || !sasaran || a === sasaran || chip?.contains(a)) return;
-    tutupSemua();
-  }, 150));
-  d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel) { e.stopPropagation(); tutupPanel(); sasaran?.focus(); } }, true);
-  d.addEventListener('pointerdown', (e) => { if (sasaran && !panel?.contains(e.target) && e.target !== sasaran && !chip?.contains(e.target)) tutupSemua(); }, true);
+  d.addEventListener('input', (e) => { if (chips.has(e.target)) perbaruiLabel(e.target); });
+  d.addEventListener('focusin', (e) => { if (jenisDari(e.target) && !chips.has(e.target)) pasangChip(e.target); });
+  d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel) { e.stopPropagation(); const s = sasaran; tutupPanel(); s?.focus(); } }, true);
+  d.addEventListener('pointerdown', (e) => {
+    if (!panel || panel.contains(e.target) || e.target === sasaran) return;
+    for (const c of chips.values()) if (c.chip.contains(e.target)) return;
+    tutupPanel();
+  }, true);
   addEventListener('scroll', posisikan, true); addEventListener('resize', posisikan);
-  setInterval(() => { if (sasaran && !sasaran.isConnected) tutupSemua(); }, 1000);
-  window.NurisAI = { versi: '20261226a', tutup: tutupSemua };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of [...m.addedNodes, ...m.removedNodes]) if (n.nodeType === 1 && !n.closest?.('[data-nai]') && !(n.matches?.('[data-nai]'))) return nanti(); })
+    .observe(d.documentElement, { childList: true, subtree: true });
+  setInterval(() => { pindai(); posisikan(); }, 1000);
+  pindai();
+  window.NurisAI = { versi: '20261226b', tutup: tutupSemua };
 })();
