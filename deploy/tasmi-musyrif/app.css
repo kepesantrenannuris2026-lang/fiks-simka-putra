@@ -1,6 +1,6 @@
 /* Tasmi' Musyrif/ah (18 Des 2026) — warna khas: hijau pinus #0d4a28 (28 Des 2026) */
 @font-face{font-family:NurisJakarta;src:url(/fonts/nuris-jakarta.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--pine:#082e1a;--leaf:#0d4a28;--soft:#e3f2e8;--mist:#f2f6f3;--ink:#122219;--muted:#5e6f65;--line:#dce5df;--saffron:#c98a12;--saffron-soft:#fbf1dc;--rose:#b4332f;--card:#fff;--bg:#f6f8f6}
+:root{--pine:#082e1a;--leaf:#0d4a28;--soft:#e3f2e8;--mist:#f4f5f7;--ink:#122219;--muted:#5e6f65;--line:#e1e5e9;--saffron:#c98a12;--saffron-soft:#fbf1dc;--rose:#b4332f;--card:#fff;--bg:#f4f5f7}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 NurisJakarta,"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .tm-wrap{max-width:860px;margin:0 auto;padding:16px 14px 96px;display:flex;flex-direction:column;gap:14px}
@@ -19,7 +19,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 NurisJaka
 .tm-btn:focus-visible,.tm-step button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2f9e62;outline-offset:2px}
 .tm-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--mist);color:var(--muted)}
 .tm-chip.ok{background:var(--soft);border-color:var(--leaf);color:var(--leaf)}
-.tm-chip.wait{background:var(--saffron-soft);border-color:var(--saffron);color:var(--saffron)}
+.tm-chip.wait{background:var(--saffron-soft);border-color:var(--saffron);color:#845a08}
 .tm-person{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px}
 .tm-person b{display:block}
 .tm-tabs{display:flex;gap:6px;background:var(--mist);padding:4px;border-radius:14px;width:max-content;max-width:100%}

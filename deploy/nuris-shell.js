@@ -22,18 +22,10 @@
     monitoring: { logo: '#3b4a8c', strong: '#3b4a8c', soft: '#eceffa', light: '#a9b6ee', ring: '#6676c4' }, // nila
     'tasmi-musyrif': { logo: '#0d4a28' }, // hijau pinus (halamannya sendiri tidak memuat berkas ini)
   };
-  // Palet penuh tiap aplikasi (28 Des 2026): turunan warna khasnya dengan terang & kepekatan yang sama seperti palet hijau semula (OKLCH),
-  // jadi tata letak & keterbacaan tidak berubah (semua teks ≥ 4.5:1). tua = sidebar/bilah, dalam = judul/tombol gelap, kanvas/lapis/garis =
-  // latar & garis, tinta/redup = teks, sisi/sisi2 = teks di atas `tua`. Hijau tetap dipakai untuk status baik (lihat nuris-shell.css).
-  const TURUNAN = {
-    mutabaah: { tua: '#07264a', dalam: '#13447a', kanvas: '#f2f6fa', lapis: '#f7fafd', garis: '#dae1ea', tinta: '#17202b', redup: '#5d6977', sisi: '#d3e1f2', sisi2: '#a6c0e1' },
-    yaumiyyah: { tua: '#022c35', dalam: '#014c5a', kanvas: '#f2f6f7', lapis: '#f7fafb', garis: '#dae2e4', tinta: '#162124', redup: '#5d6a6e', sisi: '#d2e3e7', sisi2: '#a4c4cd' },
-    'rapor-pesantren': { tua: '#2d1c45', dalam: '#4e3372', kanvas: '#f6f4f9', lapis: '#faf9fd', garis: '#e2dfe9', tinta: '#211d29', redup: '#6a6474', sisi: '#e3dcf0', sisi2: '#c4b6dc' },
-    simka: { tua: '#441415', dalam: '#712729', kanvas: '#faf4f3', lapis: '#fdf8f8', garis: '#eadddc', tinta: '#2a1b1a', redup: '#766261', sisi: '#f2d9d7', sisi2: '#dfb0ae' },
-    absensi: { tua: '#3b1e01', dalam: '#633805', kanvas: '#f8f5f2', lapis: '#fcf9f7', garis: '#e7dfd8', tinta: '#271d15', redup: '#71655a', sisi: '#ecddcf', sisi2: '#d5b89e' },
-    monitoring: { tua: '#1b2445', dalam: '#2d396c', kanvas: '#f4f5f9', lapis: '#f9fafd', garis: '#dee0e9', tinta: '#1c1f29', redup: '#636775', sisi: '#dadff0', sisi2: '#b3bddd' },
-    infrastruktur: { tua: '#20272e', dalam: '#3a454f', kanvas: '#f5f5f6', lapis: '#f9fafa', garis: '#dfe1e2', tinta: '#1d2022', redup: '#65686a', sisi: '#dde0e3', sisi2: '#b8bfc5' },
-  };
+  // Dasar netral yang SAMA untuk semua aplikasi (29 Des 2026, permintaan pengguna: palet turunan 28 Des membuat mata lelah).
+  // Warna khas hanya dipakai sebagai pembeda kecil yang kontras: logo, tab/menu aktif, tombol utama, pilihan aktif, tautan, batang progres.
+  // Jangan mewarnai latar, garis, teks, sidebar, atau kartu pembuka dengan turunan warna khas.
+  const DASAR = { tua: '#1d242c', dalam: '#26303a', kanvas: '#f4f5f7', lapis: '#f9fafb', garis: '#e1e5e9', tinta: '#171c22', redup: '#59636e', tipis: '#eef0f3' };
   const WARNA = Object.fromEntries(Object.entries(PALET).map(([k, v]) => [k, v.logo]));
   const p = location.pathname;
   const APP = p.startsWith('/mutabaah') ? 'mutabaah' : p.startsWith('/yaumiyyah') || p.startsWith('/ujian-praktik') ? 'yaumiyyah'
@@ -49,21 +41,20 @@
       '--nn-saffron': W.strong, '--nn-ink': '#ffffff',
       '--saffron': W.strong, '--saffron-ink': '#ffffff', '--saffron-soft': W.soft, '--saffron-light': W.light, '--saffron-text': W.strong, // kerangka bersama
       '--color-saffron': W.strong, '--color-saffron-soft': W.soft }; // Mutabaah (Tailwind)
-    const t = TURUNAN[KUNCI];
-    if (t) {
-      Object.assign(set, {
-        '--nuris-tua': t.tua, '--nuris-dalam': t.dalam, '--nuris-sisi': t.sisi, '--nuris-sisi2': t.sisi2, '--nuris-kanvas': t.kanvas, '--nuris-garis': t.garis,
-        '--nn-bar': t.tua, '--nn-item': t.sisi2, '--nuris-glass-text': t.tua });
-      // Kerangka bersama (Yaumiyyah, Rapor, Absensi, Monitoring, Infrastruktur) dan Mutabaah (Tailwind). `--color-leaf` Mutabaah tetap hijau: warna Ziyadah, lulus, hadir.
-      const dasar = { pine: t.tua, 'leaf-deep': t.dalam, mist: t.kanvas, line: t.garis, ink: t.tinta, muted: t.redup };
-      for (const [k, v] of Object.entries(dasar)) { set['--' + k] = v; set['--color-' + k] = v; }
-      Object.assign(set, { '--leaf': W.strong, '--leaf-soft': W.soft, '--soft': W.soft, '--soft-2': t.lapis, '--canvas': t.kanvas });
-      if (KUNCI === 'simka') { // SIMKA memakai skala emerald/teal/slate Tailwind
-        const skala = { 50: W.soft, 100: '#f7dcdd', 200: '#efc2c4', 300: '#e39a9e', 400: '#d0666b', 500: W.strong, 600: W.strong, 700: t.dalam, 800: t.dalam, 900: t.tua, 950: '#2e0b0c' };
-        for (const [n, v] of Object.entries(skala)) { set['--color-emerald-' + n] = v; set['--color-teal-' + n] = v; }
-        Object.assign(set, { '--color-slate-50': t.kanvas, '--color-slate-100': t.kanvas, '--color-slate-200': t.garis, '--color-slate-500': t.redup, '--color-slate-900': t.tinta, '--color-slate-950': t.tua,
-          '--bg-app': t.kanvas, '--bg-header': t.kanvas, '--bg-sidebar': t.tua, '--border-color': t.garis, '--text-primary': t.tinta, '--text-secondary': t.redup, '--primary-color': W.strong });
-      }
+    const t = DASAR;
+    Object.assign(set, {
+      '--nuris-tua': t.tua, '--nuris-dalam': t.dalam, '--nuris-kanvas': t.kanvas, '--nuris-garis': t.garis, '--nuris-tipis': t.tipis,
+      '--nn-bar': '#ffffff', '--nn-item': t.redup, '--nn-on': W.strong, '--nn-shadow': '#171c2238', '--nuris-glass-text': t.tua });
+    // Kerangka bersama (Yaumiyyah, Rapor, Absensi, Monitoring, Infrastruktur) dan Mutabaah (Tailwind). `--color-leaf` Mutabaah tetap hijau: warna Ziyadah, lulus, hadir.
+    const dasar = { pine: t.tua, 'leaf-deep': t.dalam, mist: t.kanvas, line: t.garis, ink: t.tinta, muted: t.redup };
+    for (const [k, v] of Object.entries(dasar)) { set['--' + k] = v; set['--color-' + k] = v; }
+    Object.assign(set, { '--leaf': W.strong, '--leaf-soft': W.soft, '--soft': t.tipis, '--soft-2': t.lapis, '--canvas': t.kanvas });
+    if (KUNCI === 'mutabaah') Object.assign(set, { '--color-amber': '#935f0e', '--color-rose': '#b83232', '--color-sky': '#2459bd' }); // Sakit/Alfa/Izin: teks kecil ≥ 4.5:1
+    if (KUNCI === 'simka') { // SIMKA memakai skala emerald/teal/slate Tailwind: aksen = marun, sisanya netral
+      const skala = { 50: '#f3f4f6', 100: '#e9ecef', 200: '#d8dde2', 300: '#b7bfc8', 400: W.strong, 500: W.strong, 600: W.strong, 700: t.dalam, 800: t.dalam, 900: t.tua, 950: t.tinta };
+      for (const [n, v] of Object.entries(skala)) { set['--color-emerald-' + n] = v; set['--color-teal-' + n] = v; }
+      Object.assign(set, { '--color-slate-50': t.kanvas, '--color-slate-100': t.kanvas, '--color-slate-200': t.garis, '--color-slate-400': '#646d78', '--color-slate-500': t.redup, '--color-slate-900': t.tinta, '--color-slate-950': t.tua,
+        '--bg-app': t.kanvas, '--bg-header': t.kanvas, '--bg-sidebar': '#082e1a', '--border-color': t.garis, '--text-primary': t.tinta, '--text-secondary': t.redup, '--primary-color': W.strong });
     }
     for (const [k, v] of Object.entries(set)) root.style.setProperty(k, v);
   }
