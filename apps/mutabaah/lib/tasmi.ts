@@ -1,5 +1,6 @@
 /* Tasmi' Musyrif/ah (18 Des 2026)
- * Musyrif/ah saling menyimak bacaan hafalan 1,5 juz: Juz 30 (poin awal 100) + setengah awal Juz 29 (poin awal 50).
+ * Musyrif/ah saling menyimak bacaan hafalan 1,5 juz (poin awal 50 tiap setengah juz). Materi mengikuti semester, lihat MATERI:
+ * ganjil = Juz 30 + ½ awal Juz 29; genap = ½ akhir Juz 29 + Juz 1.
  * Penyimak dipilih sendiri di lapangan: setiap musyrif/ah dapat langsung menyimak & menilai rekan mana pun di kelompoknya
  * (musyrif putra / musyrifah putri, bukan diri sendiri); pimpinan dapat menilai siapa pun. (Revisi 18 Des: tanpa pengacakan.) Potongan: khafi 0,5 · jali 1 · lupa 3.
  * Skor = 150 − potongan (min 0); nilai skala 1–100 = skor ÷ 1,5. Nilai HANYA untuk pimpinan; penyimak & peserta hanya
@@ -10,13 +11,27 @@ import * as U from "./util";
 type User = { username: string; nama: string; role: string; musyrif_master: string };
 const isPimpinan = (u: User) => u.role === "pimpinan" || u.role === "admin";
 const POT = { khafi: 0.5, jali: 1, lupa: 3 } as const;
-/** Bagian bacaan per setengah juz: Juz 30 (dua bagian, batas hizb di Al-A'la) dan setengah awal Juz 29 (Al-Mulk – Nuh).
+/** Materi per semester (28 Des 2026): selalu 1,5 juz = tiga bagian setengah juz, jadi poin awal & rumus nilai sama.
+ *  Batas bagian = batas hizb: Juz 30 di Al-A'la, Juz 29 di Al-Jinn (72:1), Juz 1 di Al-Baqarah 75. Nomor halaman Mushaf Madinah 604 hal.
  *  Tasmi' dibaca bersambung tanpa soal, jadi tidak ada potongan "tidak lanjut" (revisi 18 Des). */
-export const BAGIAN = [
-  { juz: 30, label: "½ Juz 30 (awal) · hal. 582–591 · An-Naba' – Ath-Thariq" },
-  { juz: 30, label: "½ Juz 30 (akhir) · hal. 591–604 · Al-A'la – An-Nas" },
-  { juz: 29, label: "½ Juz 29 (awal) · hal. 562–571 · Al-Mulk – Nuh" },
-];
+export const MATERI = {
+  ganjil: { judul: "Semester ganjil", ringkas: "Juz 30 dan setengah awal Juz 29", bagian: [
+    { juz: 30, label: "½ Juz 30 (awal) · hal. 582–591 · An-Naba' – Ath-Thariq" },
+    { juz: 30, label: "½ Juz 30 (akhir) · hal. 591–604 · Al-A'la – An-Nas" },
+    { juz: 29, label: "½ Juz 29 (awal) · hal. 562–571 · Al-Mulk – Nuh" },
+  ] },
+  genap: { judul: "Semester genap", ringkas: "setengah akhir Juz 29 dan Juz 1", bagian: [
+    { juz: 29, label: "½ Juz 29 (akhir) · hal. 572–581 · Al-Jinn – Al-Mursalat" },
+    { juz: 1, label: "½ Juz 1 (awal) · hal. 1–11 · Al-Fatihah – Al-Baqarah 74" },
+    { juz: 1, label: "½ Juz 1 (akhir) · hal. 11–21 · Al-Baqarah 75–141" },
+  ] },
+} as const;
+export type KunciMateri = keyof typeof MATERI;
+/** Juli–Desember = ganjil, Januari–Juni = genap (tanggal WIB yyyy-mm-dd). */
+export const semesterDari = (tgl: string): KunciMateri => (Number(tgl.slice(5, 7)) >= 7 ? "ganjil" : "genap");
+/** Materi sebuah putaran: yang tersimpan; putaran lama tanpa materi memakai materi ganjil (satu-satunya materi saat itu). */
+const materiPutaran = (p: any): KunciMateri => (p?.materi && p.materi in MATERI ? p.materi : p ? "ganjil" : semesterDari(U.todayWib()));
+const materiInfo = (k: KunciMateri) => ({ kunci: k, judul: MATERI[k].judul, ringkas: MATERI[k].ringkas, bagian: MATERI[k].bagian });
 export const POIN_AWAL = 150;
 const kelompokDari = (nama: string) => (/^\s*usth/i.test(nama) ? "putri" : "putra");
 
@@ -25,7 +40,7 @@ async function audit(run: any, u: User, aksi: string, id: string, before: any, a
     [u.username, aksi, id, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after)]);
 }
 async function putaranAktif(): Promise<any | null> {
-  return (await q("SELECT id, label, dibuat_pada FROM tasmi_putaran WHERE aktif ORDER BY dibuat_pada DESC LIMIT 1"))[0] || null;
+  return (await q("SELECT id, label, dibuat_pada, materi FROM tasmi_putaran WHERE aktif ORDER BY dibuat_pada DESC LIMIT 1"))[0] || null;
 }
 const pesertaRow = (r: any, lihatNilai: boolean) => ({
   id: r.id, peserta: r.peserta_username, peserta_nama: r.peserta_nama, kelompok: r.kelompok, penyimak: r.penyimak_username, penyimak_nama: r.penyimak_nama,
@@ -47,6 +62,9 @@ async function musyrifAktif() {
 /** Data halaman. Musyrif/ah: daftar rekan sekelompok + status (tanpa nilai). Pimpinan: semua musyrif/ah beserta nilai. */
 export async function getTasmi(u: User) {
   const p = await putaranAktif();
+  const kunci = materiPutaran(p), BAGIAN = MATERI[kunci].bagian;
+  // Materi untuk putaran berikutnya, ditampilkan lebih awal supaya musyrif/ah sempat menyiapkan hafalan.
+  const lain: KunciMateri = kunci === "ganjil" ? "genap" : "ganjil";
   const pim = isPimpinan(u);
   const daftar = await musyrifAktif();
   const rows = p ? await q("SELECT * FROM tasmi_musyrif WHERE putaran=$1", [p.id]) : [];
@@ -67,19 +85,22 @@ export async function getTasmi(u: User) {
       return o;
     });
   const sr: any = by.get(u.username);
-  return { pimpinan: pim, bagian: BAGIAN, poin_awal: POIN_AWAL, potongan: POT, putaran: p || { id: null, label: labelBawaan() }, kelompok: sayaK, peserta,
+  return { pimpinan: pim, bagian: BAGIAN, materi: materiInfo(kunci), berikutnya: materiInfo(lain), poin_awal: POIN_AWAL, potongan: POT, putaran: p || { id: null, label: labelBawaan() }, kelompok: sayaK, peserta,
     saya: pim || BUKAN_PESERTA.has(u.username) ? null : { status: sr?.status === "terkirim" ? "terkirim" : sr?.status === "draf" ? "draf" : "belum", penyimak_nama: sr?.penyimak_nama || "", dikirim_pada: sr?.dikirim_pada || null } };
 }
 
-/** Pimpinan: mulai putaran baru (mis. ujian berikutnya). Nilai putaran lama tetap tersimpan, status semua kembali "belum". */
-export async function buatPutaranTasmi(u: User, label: any) {
+/** Pimpinan: mulai putaran baru (mis. ujian berikutnya). Nilai putaran lama tetap tersimpan, status semua kembali "belum".
+ *  materi = "ganjil" | "genap"; bila kosong mengikuti semester pada hari itu. */
+export async function buatPutaranTasmi(u: User, label: any, materi?: any) {
   if (!isPimpinan(u)) throw new Error("Hanya pimpinan yang dapat membuat putaran tasmi'.");
+  if (materi != null && materi !== "" && !Object.keys(MATERI).includes(String(materi))) throw new Error("Materi tasmi' tidak dikenal.");
+  const mt: KunciMateri = materi ? (String(materi) as KunciMateri) : semesterDari(U.todayWib());
   const lb = U.clip(U.safeText(label, 120), 120).trim() || labelBawaan();
   const id = U.uid();
   await tx(async (run) => {
     await run("UPDATE tasmi_putaran SET aktif=false WHERE aktif");
-    await run("INSERT INTO tasmi_putaran (id, label, dibuat_oleh) VALUES ($1,$2,$3)", [id, lb, u.username]);
-    await audit(run, u, "BUAT_PUTARAN_TASMI", id, null, { label: lb });
+    await run("INSERT INTO tasmi_putaran (id, label, dibuat_oleh, materi) VALUES ($1,$2,$3,$4)", [id, lb, u.username, mt]);
+    await audit(run, u, "BUAT_PUTARAN_TASMI", id, null, { label: lb, materi: mt });
   });
   return getTasmi(u);
 }
@@ -94,6 +115,9 @@ export async function kirimTasmi(u: User, peserta: any, d: any) {
   if (a.username === u.username) throw new Error("Tidak dapat menilai diri sendiri.");
   const kel = kelompokDari(a.nama);
   if (!isPimpinan(u) && kel !== kelompokDari(u.nama || "")) throw new Error("Musyrif menyimak musyrif, musyrifah menyimak musyrifah.");
+  const aktif = await putaranAktif(), kunci = materiPutaran(aktif), BAGIAN = MATERI[kunci].bagian;
+  // Halaman yang dibuka sebelum putaran berganti masih memuat materi lama: tolak agar nilai tidak tercatat pada bacaan yang salah.
+  if (d?.materi && d.materi !== kunci) throw new Error("Materi tasmi' sudah berganti. Muat ulang halaman lalu simak kembali.");
   const items = Array.isArray(d?.items) ? d.items : [];
   if (items.length !== BAGIAN.length) throw new Error("Rincian bacaan tidak lengkap.");
   const rincian = BAGIAN.map((b, i) => {
@@ -109,7 +133,7 @@ export async function kirimTasmi(u: User, peserta: any, d: any) {
   let ulang = false;
   await tx(async (run) => {
     let p = (await run("SELECT id FROM tasmi_putaran WHERE aktif ORDER BY dibuat_pada DESC LIMIT 1"))[0];
-    if (!p) { p = { id: U.uid() }; await run("INSERT INTO tasmi_putaran (id, label, dibuat_oleh) VALUES ($1,$2,$3)", [p.id, labelBawaan(), u.username]); }
+    if (!p) { p = { id: U.uid() }; await run("INSERT INTO tasmi_putaran (id, label, dibuat_oleh, materi) VALUES ($1,$2,$3,$4)", [p.id, labelBawaan(), u.username, kunci]); }
     const lama = (await run("SELECT * FROM tasmi_musyrif WHERE putaran=$1 AND peserta_username=$2 FOR UPDATE", [p.id, a.username]))[0];
     ulang = lama?.status === "terkirim";
     if (draf) {

@@ -1,11 +1,11 @@
-/* Tasmi' Musyrif/ah (18 Des 2026) */
-:root{--pine:#082e1a;--leaf:#158743;--soft:#e7f4ec;--mist:#f3f7f4;--ink:#13231a;--muted:#5d6f64;--line:#d9e4dc;--saffron:#c98a12;--saffron-soft:#fbf1dc;--rose:#b4332f;--card:#fff;--bg:#f6f8f6}
-@media (prefers-color-scheme:dark){:root{--ink:#e6efe9;--muted:#9fb3a7;--line:#2a3a31;--card:#142219;--bg:#0b1710;--mist:#18291f;--soft:#163826;--saffron-soft:#3a2d12}}
+/* Tasmi' Musyrif/ah (18 Des 2026) — warna khas: hijau pinus #0d4a28 (28 Des 2026) */
+@font-face{font-family:NurisJakarta;src:url(/fonts/nuris-jakarta.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--pine:#082e1a;--leaf:#0d4a28;--soft:#e3f2e8;--mist:#f2f6f3;--ink:#122219;--muted:#5e6f65;--line:#dce5df;--saffron:#c98a12;--saffron-soft:#fbf1dc;--rose:#b4332f;--card:#fff;--bg:#f6f8f6}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 NurisJakarta,"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .tm-wrap{max-width:860px;margin:0 auto;padding:16px 14px 96px;display:flex;flex-direction:column;gap:14px}
-.tm-head h1{margin:0;font-size:22px;letter-spacing:-.01em}
-.tm-head p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.tm-head h2{margin:0;font-size:18px;letter-spacing:-.01em}
+.tm-head p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
 .tm-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .tm-card h2{margin:0;font-size:16px}
 .tm-muted{color:var(--muted)}.tm-small{font-size:12.5px}
@@ -43,7 +43,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jak
 .tm-sheet footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
 .tm-bag{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .tm-bag h3{margin:0 0 8px;font-size:13.5px}
-.tm-bag.j29{border-left:4px solid var(--saffron)}.tm-bag.j30{border-left:4px solid var(--leaf)}
+.tm-bag{border-left:4px solid var(--leaf)}.tm-bag.j29{border-left-color:var(--saffron)}
 .tm-pots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media (max-width:520px){.tm-pots{grid-template-columns:1fr}.tm-step{flex-direction:row;justify-content:space-between;padding:6px 6px 6px 12px}.tm-step span{text-align:left;font-size:13.5px}}
 .tm-step{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--mist);border-radius:12px;padding:6px}
@@ -67,5 +67,16 @@ details.tm-det table{font-size:12.5px;margin-top:6px}
 .tm-mark:focus-visible{outline:3px solid #2f9e62;outline-offset:2px}
 .tm-wrap{padding-top:12px}
 .tm-chip.draf{background:#e8f0fb;border-color:#3b6fb6;color:#2d5c9e}
-@media (prefers-color-scheme:dark){.tm-chip.draf{background:#16263a;color:#9cc0ef}}
 .tm-sheet footer{flex-wrap:wrap}
+
+/* Persiapan semester berikutnya */
+.tm-siap{gap:0;padding:0}.tm-siap summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 16px;cursor:pointer;list-style:none;border-radius:18px}.tm-siap summary::-webkit-details-marker{display:none}
+.tm-siap summary b{display:block;font-size:15px}.tm-siap summary small{display:block;color:var(--muted);font-size:13px}.tm-siap summary svg{flex:none;color:var(--muted);transition:transform .15s ease}.tm-siap[open] summary svg{transform:rotate(180deg)}
+.tm-siap summary:focus-visible,.tm-pilih button:focus-visible{outline:3px solid #2f9e62;outline-offset:2px}
+.tm-siap ul{list-style:none;margin:0;padding:0 16px 8px}.tm-siap li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 0;border-top:1px solid var(--line)}.tm-siap li b{font-size:14px}.tm-siap li span{grid-row:2;font-size:13px;color:var(--muted)}.tm-siap li small{grid-row:1/3;grid-column:2;align-self:center;font-size:13px;font-variant-numeric:tabular-nums}
+/* Putaran baru: pilihan materi */
+.tm-pilih{display:grid;gap:8px}.tm-pilih button{display:block;width:100%;min-height:60px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}.tm-pilih b{display:block;font-size:14px}.tm-pilih small{color:var(--muted);font-size:13px}.tm-pilih button[aria-pressed=true]{border-color:var(--leaf);background:var(--soft);box-shadow:inset 0 0 0 1px var(--leaf)}
+@media (prefers-reduced-motion:reduce){.tm-siap summary svg{transition:none}}
+/* Lebih ringkas di HP (28 Des 2026): satu baris per jenis kesalahan; aturan lama tertimpa urutan. */
+.tm-card p,.tm-sheet p{margin:0}
+@media (max-width:520px){.tm-bag{padding:8px 12px}.tm-bag h3{margin-bottom:4px}.tm-pots{gap:0}.tm-step{flex-direction:row;justify-content:space-between;padding:4px 0;border-radius:0;background:none;border-top:1px solid var(--line)}.tm-step span{text-align:left;font-size:14px;color:var(--ink)}.tm-step small{color:var(--muted);font-weight:500}.tm-step button{width:44px;height:40px}.tm-step output{min-width:28px}.tm-person .tm-chip{max-width:100%}}

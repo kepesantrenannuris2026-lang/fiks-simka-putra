@@ -18,12 +18,12 @@ details:has(> summary[aria-label="Aplikasi Nuris"]), /* Mutabaah */
 .nps-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nps-item small { flex: none; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .nps-item:focus-visible { outline: 3px solid var(--nuris-accent, #17873f); outline-offset: 1px; }
-.nps-gelap { color: #e7f2ea; }
+.nps-gelap { color: var(--nuris-sisi, #e7f2ea); }
 .nps-gelap .nps-item:hover { background: #ffffff14; color: #fff; }
 .nps-gelap .nps-item.is-cur { background: #ffffff1c; color: #fff; }
 .nps-terang { color: #172c23; }
-.nps-terang .nps-item:hover { background: #e3f2e8; }
-.nps-terang .nps-item.is-cur { background: #eef6f0; color: #0a4f4a; }
+.nps-terang .nps-item:hover { background: var(--nuris-accent-soft, #e3f2e8); }
+.nps-terang .nps-item.is-cur { background: var(--nuris-accent-soft, #eef6f0); color: var(--nuris-dalam, #0a4f4a); }
 /* Mutabaah: di dalam nav sidebar, didorong ke bawah menu */
 aside.kufi-pattern > nav > .nps { margin-top: auto; }
 /* Sidebar ringkas (ikon saja): tampilkan titik warna saja */
@@ -34,22 +34,11 @@ aside.kufi-pattern > nav > .nps { margin-top: auto; }
 div.rounded-t-3xl > .nps { margin-top: 16px; }
 
 /* ---------- Warna khas aplikasi pada aksen kecil ---------- */
-html:not([data-nuris-app="beranda"]) .ns-nav-group { color: color-mix(in srgb, var(--nuris-accent) 45%, #cfe3d6); }
+html:not([data-nuris-app="beranda"]) .ns-nav-group { color: color-mix(in srgb, var(--nuris-accent) 45%, var(--nuris-sisi, #cfe3d6)); }
 
-/* ---------- Beranda Portal: tanpa tab bar bawah; ikon kartu berwarna khas aplikasi ---------- */
+/* ---------- Beranda Portal: tanpa tab bar bawah (gaya petak ikon ada di portal.js) ---------- */
 html[data-nuris-app="beranda"] #mobile-nav { display: none !important; }
 @media (max-width: 760px) { html[data-nuris-app="beranda"] .home { padding-bottom: 40px; } html[data-nuris-app="beranda"] .toast { bottom: 28px; } }
-html[data-nuris-app="beranda"] .app-card .icon { color: var(--app-c, #0d4a28); background: color-mix(in srgb, var(--app-c, #0d4a28) 12%, #fff); }
-html[data-nuris-app="beranda"] .app-card.disabled .icon { background: transparent; color: var(--muted); }
-html[data-nuris-app="beranda"] .app-card .icon.app-logo { background: color-mix(in srgb, var(--app-c, #0d4a28) 9%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-c, #0d4a28) 18%, transparent); }
-html[data-nuris-app="beranda"] .app-card .icon.app-logo img { width: 34px; height: 34px; display: block; }
-html[data-nuris-app="beranda"] .app-card.disabled .icon.app-logo img { filter: grayscale(1); opacity: .55; }
-html[data-nuris-app="beranda"] .app-card[href]:hover { border-color: var(--app-c, var(--leaf)); }
-.app-card[href="#mutabaah"] { --app-c: #1d5fa8; }
-.app-card[href="#yaumiyyah"] { --app-c: #0b7285; }
-.app-card[href="#rapor-pesantren"] { --app-c: #6f42a6; }
-.app-card[href="#simka"] { --app-c: #b3343a; }
-.app-card[href="#infrastruktur"] { --app-c: #52606d; }
 
 /* ---------- Aksen khas tiap aplikasi (putih dominan, hijau sekunder tetap) ---------- */
 /* Mutabaah (Tailwind): tombol aksen berteks putih; aksen teks di panel hijau tua memakai versi terang. */
@@ -65,16 +54,16 @@ html[data-nuris-warna="simka"] .nuris-primary:hover { filter: brightness(1.08); 
 html:not([data-nuris-warna="beranda"]) .nuris-record-tab > span { background: var(--nuris-accent-strong) !important; color: #fff !important; }
 /* Pilihan bagian SIMKA (Putra / Putri) di sidebar & laci */
 .nps-varian { display: flex; gap: 4px; margin: 10px 12px 2px; padding: 4px; border-radius: 14px; background: #ffffff12; border: 1px solid #ffffff1f; }
-.nps-varian button { flex: 1; min-height: 36px; border: 0; border-radius: 10px; background: transparent; color: #cfe3d6; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.nps-varian button { flex: 1; min-height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--nuris-sisi, #cfe3d6); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .nps-varian button:hover { background: #ffffff14; color: #fff; }
-.nps-varian button[aria-pressed="true"] { background: #fff; color: #082e1a; box-shadow: inset 0 -2px 0 var(--nuris-accent-strong); }
+.nps-varian button[aria-pressed="true"] { background: #fff; color: var(--nuris-tua,#082e1a); box-shadow: inset 0 -2px 0 var(--nuris-accent-strong); }
 .nps-varian button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .nuris-sidebar[class*="w-[76px]"] .nps-varian { display: none; }
 
 /* ---------- SIMKA Putra & Putri: sidebar/laci hijau tua seperti Mutabaah ---------- */
 @media (min-width: 1024px) { /* desktop: sidebar hijau tua seperti Mutabaah */
 html[data-nuris-app^="simka"] .nuris-sidebar.nuris-sidebar {
-  background-color: #082e1a !important; color: #e7f2ea; border-right-color: #ffffff14 !important;
+  background-color: var(--nuris-tua,#082e1a) !important; color: #e7f2ea; border-right-color: #ffffff14 !important;
 }
 /* motif belah ketupat halus */
   html[data-nuris-app^="simka"] .nuris-sidebar.nuris-sidebar {
@@ -83,28 +72,28 @@ html[data-nuris-app^="simka"] .nuris-sidebar.nuris-sidebar {
   }
 html[data-nuris-app^="simka"] .nuris-sidebar [class*="border-"] { border-color: #ffffff1a !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar :is([class*="text-slate-9"], [class*="text-slate-8"], h4) { color: #fff !important; }
-html[data-nuris-app^="simka"] .nuris-sidebar :is([class*="text-slate-5"], [class*="text-slate-6"], [class*="text-slate-7"]) { color: #cfe3d6 !important; }
-html[data-nuris-app^="simka"] .nuris-sidebar [class*="text-slate-4"] { color: #a9cbb4 !important; }
-html[data-nuris-app^="simka"] .nuris-sidebar [class*="text-emerald-5"] { color: #90d9a6 !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar :is([class*="text-slate-5"], [class*="text-slate-6"], [class*="text-slate-7"]) { color: var(--nuris-sisi, #cfe3d6) !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar [class*="text-slate-4"] { color: var(--nuris-sisi2, #a9cbb4) !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar [class*="text-emerald-5"] { color: var(--nuris-sisi2, #90d9a6) !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar > div:first-child [class*="bg-emerald-500/10"] { background: #ffffff1a !important; color: #e7f2ea !important; border-color: #ffffff2e !important; }
 /* Kartu profil */
 html[data-nuris-app^="simka"] .nuris-sidebar [class*="bg-slate-50"] { background: #ffffff10 !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar [class*="bg-emerald-600"] { background: var(--nuris-accent-strong) !important; color: #fff !important; }
 /* Lencana unit (Unit MA / Semua Unit): teks gelap di latar terang, kontras > 7:1 */
-html[data-nuris-app^="simka"] .nuris-sidebar [class*="bg-emerald-100"] { background: #e3f2e8 !important; color: #0a4f4a !important; border-color: #e3f2e8 !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar [class*="bg-emerald-100"] { background: var(--nuris-accent-soft, #e3f2e8) !important; color: var(--nuris-dalam, #0a4f4a) !important; border-color: transparent !important; }
 /* Item menu */
-html[data-nuris-app^="simka"] .nuris-sidebar nav button { color: #d6e8dc !important; border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar nav button { color: var(--nuris-sisi, #d6e8dc) !important; border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar nav button:hover { background: #ffffff12 !important; color: #fff !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar nav button svg { color: currentColor !important; opacity: .85; }
-html[data-nuris-app^="simka"] .nuris-sidebar nav button[aria-current="page"] { background: #fff !important; color: #082e1a !important; }
-html[data-nuris-app^="simka"] .nuris-sidebar nav button[aria-current="page"] svg { color: #17873f !important; opacity: 1; }
-html[data-nuris-app^="simka"] .nuris-sidebar nav > div > p { color: #a9cbb4 !important; letter-spacing: .08em; }
+html[data-nuris-app^="simka"] .nuris-sidebar nav button[aria-current="page"] { background: #fff !important; color: var(--nuris-tua,#082e1a) !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar nav button[aria-current="page"] svg { color: var(--nuris-accent-strong, #17873f) !important; opacity: 1; }
+html[data-nuris-app^="simka"] .nuris-sidebar nav > div > p { color: var(--nuris-sisi2, #a9cbb4) !important; letter-spacing: .08em; }
 html[data-nuris-app^="simka"] .nuris-sidebar nav [class*="bg-slate-200"] { background: #ffffff1a !important; }
 /* Bawah: Ciutkan & Keluar */
 html[data-nuris-app^="simka"] .nuris-sidebar > div:last-child { background: transparent !important; }
-html[data-nuris-app^="simka"] .nuris-sidebar > div:last-child button { color: #cfe3d6 !important; border-color: transparent !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar > div:last-child button { color: var(--nuris-sisi, #cfe3d6) !important; border-color: transparent !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar > div:last-child button:hover { background: #ffffff14 !important; color: #fff !important; }
-html[data-nuris-app^="simka"] .nuris-sidebar button[aria-label="Tutup Menu"] { color: #cfe3d6 !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar button[aria-label="Tutup Menu"] { color: var(--nuris-sisi, #cfe3d6) !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar button[aria-label="Tutup Menu"]:hover { background: #ffffff14 !important; }
 html[data-nuris-app^="simka"] .nuris-sidebar nav { scrollbar-color: #ffffff40 transparent; }
 }
@@ -123,7 +112,7 @@ html[data-nuris-app^="simka"] .nuris-sidebar nav { scrollbar-color: #ffffff40 tr
   html[data-nuris-app^="simka"] .nuris-sidebar::before { content: ""; flex: none; display: block; width: 40px; height: 4px; border-radius: 4px; background: #d8e0db; margin: 8px auto 0; }
   html[data-nuris-app^="simka"] .nuris-sidebar > div:first-child { border-bottom: 0 !important; padding-top: 10px !important; }
   html[data-nuris-app^="simka"] .nuris-sidebar button[aria-label="Tutup Menu"] { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; background: #f1f4f2; color: #334155; }
-  html[data-nuris-app^="simka"] .nuris-sidebar [class*="bg-emerald-100"] { background: #e3f2e8 !important; color: #0a4f4a !important; border-color: #e3f2e8 !important; }
+  html[data-nuris-app^="simka"] .nuris-sidebar [class*="bg-emerald-100"] { background: var(--nuris-accent-soft, #e3f2e8) !important; color: var(--nuris-dalam, #0a4f4a) !important; border-color: transparent !important; }
   html[data-nuris-app^="simka"] .nuris-sidebar [class*="bg-emerald-600"] { background: var(--nuris-accent-strong) !important; }
   html[data-nuris-app^="simka"] .nuris-sidebar nav { flex: none !important; overflow: visible !important; padding: 4px 16px 0 !important; }
   html[data-nuris-app^="simka"] .nuris-sidebar nav > div:not(.nps) { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px !important; }
@@ -136,15 +125,15 @@ html[data-nuris-app^="simka"] .nuris-sidebar nav { scrollbar-color: #ffffff40 tr
     background: #f5f7f6 !important; color: #16231c !important; font-size: 12px !important; font-weight: 700 !important; text-align: center; line-height: 1.2;
   }
   html[data-nuris-app^="simka"] .nuris-sidebar nav button > div { flex-direction: column !important; gap: 7px !important; align-items: center !important; }
-  html[data-nuris-app^="simka"] .nuris-sidebar nav button svg { box-sizing: content-box; width: 22px !important; height: 22px !important; padding: 9px; border-radius: 14px; background: #fff; color: #0a4f2e !important; box-shadow: 0 1px 2px #0000000f; }
+  html[data-nuris-app^="simka"] .nuris-sidebar nav button svg { box-sizing: content-box; width: 22px !important; height: 22px !important; padding: 9px; border-radius: 14px; background: #fff; color: var(--nuris-dalam, #0a4f2e) !important; box-shadow: 0 1px 2px #0000000f; }
   html[data-nuris-app^="simka"] .nuris-sidebar nav button span.truncate { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   html[data-nuris-app^="simka"] .nuris-sidebar nav button > span { position: absolute; top: 7px; right: 7px; margin: 0 !important; }
   html[data-nuris-app^="simka"] .nuris-sidebar nav button[aria-current="page"] { background: var(--nuris-accent-soft) !important; color: var(--nuris-accent-strong) !important; }
   html[data-nuris-app^="simka"] .nuris-sidebar nav button[aria-current="page"] svg { background: var(--nuris-accent-strong); color: #fff !important; }
   html[data-nuris-app^="simka"] .nuris-sidebar nav .nps { margin: 4px 0 8px; border-top-color: #e7ece9; }
   html[data-nuris-app^="simka"] .nuris-sidebar .nps-gelap { color: #172c23; }
-  html[data-nuris-app^="simka"] .nuris-sidebar .nps-gelap .nps-item:hover { background: #e3f2e8; color: inherit; }
-  html[data-nuris-app^="simka"] .nuris-sidebar .nps-gelap .nps-item.is-cur { background: #eef6f0; color: #0a4f4a; }
+  html[data-nuris-app^="simka"] .nuris-sidebar .nps-gelap .nps-item:hover { background: var(--nuris-accent-soft, #e3f2e8); color: inherit; }
+  html[data-nuris-app^="simka"] .nuris-sidebar .nps-gelap .nps-item.is-cur { background: var(--nuris-accent-soft, #eef6f0); color: var(--nuris-dalam, #0a4f4a); }
   html[data-nuris-app^="simka"] .nuris-sidebar .nps-varian { margin: 0 16px 6px; background: #f1f4f2; border-color: #e7ece9; }
   html[data-nuris-app^="simka"] .nuris-sidebar .nps-varian button { color: #475569; }
   html[data-nuris-app^="simka"] .nuris-sidebar .nps-varian button:hover { background: #fff; color: #16231c; }
@@ -161,7 +150,7 @@ html[data-nuris-app^="simka"] .nuris-sidebar nav { scrollbar-color: #ffffff40 tr
 .nuris-uj-hapus.sm{height:32px;padding:0 10px;font-size:12.5px}
 .nuris-uj-hapus:hover{background:#fdecee}.nuris-uj-hapus:disabled{opacity:.6;cursor:wait}
 .nuris-uj-wrap{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
-.nuris-uj-buka{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid #cfe3d6;background:#fff;color:#0a4f2e;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.nuris-uj-buka{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--nuris-sisi, #cfe3d6);background:#fff;color:#0a4f2e;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .nuris-uj-buka.sm{height:32px;padding:0 10px;font-size:12.5px}.nuris-uj-buka:hover{background:#eef7f1}.nuris-uj-buka:disabled{opacity:.6;cursor:wait}
 
 /* Mutabaah › Setor Hadis: saring per kamar */
@@ -175,7 +164,7 @@ html[data-nuris-app^="simka"] .nuris-sidebar nav { scrollbar-color: #ffffff40 tr
 .nuris-ujf-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:#eef3f0}
 .nuris-ujf-tabs button{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 8px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#5b6b63;cursor:pointer;white-space:nowrap}
 .nuris-ujf-tabs button b{min-width:22px;padding:1px 6px;border-radius:999px;background:#fff;font-size:11.5px;font-weight:800;color:#0a4f2e}
-.nuris-ujf-tabs button[aria-selected="true"]{background:#0b3d24;color:#fff}
+.nuris-ujf-tabs button[aria-selected="true"]{background:var(--nuris-tua,#0b3d24);color:#fff}
 .nuris-ujf-tabs button[aria-selected="true"] b{background:rgba(255,255,255,.18);color:#fff}
 .nuris-ujf-tabs button[data-ujf="tidak"]:not([aria-selected="true"]) b{color:#b3343a}
 .nuris-ujf-unit{height:42px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;padding:0 12px;font:inherit;font-size:14px;color:#14261c}
@@ -342,15 +331,15 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsh-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:11px;background:rgba(8,46,26,.07)}
 .nsh-menu-gelap .nsh-seg{background:rgba(0,0,0,.22)}
 .nsh-seg button{border:0;border-radius:9px;padding:7px 6px;font:inherit;font-size:13px;font-weight:700;background:transparent;color:inherit;cursor:pointer}
-.nsh-seg button[aria-checked="true"]{background:#fff;color:#082E1A;box-shadow:0 1px 3px rgba(8,46,26,.18)}
+.nsh-seg button[aria-checked="true"]{background:#fff;color:var(--nuris-tua,#082e1a);box-shadow:0 1px 3px rgba(8,46,26,.18)}
 .nsh-asli{display:none!important}
 .nsh-root{display:flex;flex-direction:column;gap:12px;padding-bottom:96px}
 .nsh-kepala{background:#fff;border:1px solid #e1e9e3;border-radius:18px;padding:14px}
 .nsh-tgl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.nsh-tgl>button{width:38px;height:38px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;font-size:20px;line-height:1;cursor:pointer;color:#082E1A}
+.nsh-tgl>button{width:38px;height:38px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;font-size:20px;line-height:1;cursor:pointer;color:var(--nuris-tua,#082e1a)}
 .nsh-tgl>button:disabled{opacity:.35;cursor:default}
 .nsh-tgl>.nsh-kini{width:auto;padding:0 12px;font-size:13px;font-weight:700}
-.nsh-tgl label{position:relative;flex:1;min-width:170px;height:38px;display:flex;align-items:center;padding:0 12px;border-radius:12px;background:#082E1A;color:#fff;font-weight:800;font-size:14px;cursor:pointer}
+.nsh-tgl label{position:relative;flex:1;min-width:170px;height:38px;display:flex;align-items:center;padding:0 12px;border-radius:12px;background:var(--nuris-tua,#082e1a);color:#fff;font-weight:800;font-size:14px;cursor:pointer}
 .nsh-tgl label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .nsh-pk{margin:10px 0 6px;font-size:13px;color:#33433a}
 .nsh-bar{height:6px;border-radius:9px;background:#e7eee9;overflow:hidden}.nsh-bar i{display:block;height:100%;background:#17873F;border-radius:9px}
@@ -362,7 +351,7 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 @media (min-width:900px){.nsh-list{grid-template-columns:1fr 1fr}}
 .nsh-kartu{background:#fff;border:1px solid #e1e9e3;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:9px}
 .nsh-top{display:flex;align-items:flex-start;gap:8px}.nsh-nm{flex:1;min-width:0}
-.nsh-nm p{margin:0;font-size:14px;color:#082E1A}.nsh-nm small{color:#6b7a71;font-size:11.5px}
+.nsh-nm p{margin:0;font-size:14px;color:var(--nuris-tua,#082e1a)}.nsh-nm small{color:#6b7a71;font-size:11.5px}
 .nsh-st{flex:none;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:99px;background:#eef2ef;color:#6b7a71}
 .nsh-st.ok{background:#E3F2E8;color:#0D4A28}.nsh-st.ubah{background:#FDEEDF;color:#b45f17}.nsh-st.del{background:#fbe9ea;color:#b4232a}
 .nsh-hari{display:flex;gap:4px}.nsh-hari i{flex:1;font-style:normal;text-align:center;font-size:10.5px;font-weight:700;padding:3px 0;border-radius:8px;background:#f2f5f3;color:#9aa8a0}
@@ -371,8 +360,8 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsh-absen{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .nsh-ab{display:flex;flex-direction:column;gap:3px;font-size:10.5px;font-weight:700;color:#55645b}
 .nsh-num{display:flex;align-items:center;border:1px solid #dfe7e2;border-radius:10px;overflow:hidden;background:#fff}
-.nsh-num button{width:24px;height:32px;border:0;background:#f5f8f6;font-size:15px;cursor:pointer;color:#082E1A;flex:none}
-.nsh-num input{width:100%;min-width:0;border:0;text-align:center;font:inherit;font-size:14px;font-weight:800;padding:0;height:32px;background:transparent;color:#082E1A}
+.nsh-num button{width:24px;height:32px;border:0;background:#f5f8f6;font-size:15px;cursor:pointer;color:var(--nuris-tua,#082e1a);flex:none}
+.nsh-num input{width:100%;min-width:0;border:0;text-align:center;font:inherit;font-size:14px;font-weight:800;padding:0;height:32px;background:transparent;color:var(--nuris-tua,#082e1a)}
 .nsh-ab-sakit .nsh-num{border-color:#f3dcc6}.nsh-ab-izin .nsh-num{border-color:#cfe0f6}.nsh-ab-alfa .nsh-num{border-color:#f2c9cb}
 .nsh-picks{display:flex;flex-direction:column;gap:7px}
 .nsh-cat{display:flex;flex-direction:column;gap:3px;font-size:10.5px;font-weight:700;color:#55645b}
@@ -380,20 +369,20 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsh-hapus{align-self:flex-start;border:0;background:none;color:#b4232a;font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:2px 0}
 .nsh-simpan{position:fixed;left:0;right:0;bottom:calc(var(--nav-h,64px) + 30px);z-index:20;padding:0 16px}
 @media (min-width:768px){.nsh-simpan{bottom:16px;left:84px}}@media (min-width:1024px){.nsh-simpan{left:248px}}
-.nsh-simpan-in{max-width:1132px;margin:0 auto;display:flex;align-items:center;gap:12px;border-radius:16px;background:#082E1A;color:#fff;padding:8px 8px 8px 16px;box-shadow:0 12px 28px rgba(8,46,26,.25);font-size:13px}
+.nsh-simpan-in{max-width:1132px;margin:0 auto;display:flex;align-items:center;gap:12px;border-radius:16px;background:var(--nuris-tua,#082e1a);color:#fff;padding:8px 8px 8px 16px;box-shadow:0 12px 28px rgba(8,46,26,.25);font-size:13px}
 .nsh-simpan-in>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nsh-simpan-in .err{color:#ffb4b4}
-.nsh-simpan-in button{border:0;border-radius:12px;background:#EE8A35;color:#082E1A;font:inherit;font-weight:800;font-size:14px;padding:10px 16px;cursor:pointer;white-space:nowrap}
+.nsh-simpan-in button{border:0;border-radius:12px;background:#EE8A35;color:var(--nuris-tua,#082e1a);font:inherit;font-weight:800;font-size:14px;padding:10px 16px;cursor:pointer;white-space:nowrap}
 .nsh-simpan-in button:disabled{opacity:.5;cursor:default}
-.nsh-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:80;background:#082E1A;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 10px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
+.nsh-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:80;background:var(--nuris-tua,#082e1a);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 10px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
 @media print{.nsh-root{display:none}}
 
 /* ---- Mutabaah › Kelola: ubah nama musyrif/ah (7 Des 2026) ---- */
-.kn-ubah{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#0D4A28;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.kn-ubah:hover{background:#E3F2E8}
+.kn-ubah{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--nuris-dalam,#0d4a28);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.kn-ubah:hover{background:var(--nuris-accent-soft,#e3f2e8)}
 @media (max-width:420px){.kn-ubah span{display:none}.kn-ubah{padding:0 8px}}
 .kn-sheet{max-height:min(520px,88vh)}
 .kn-f{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#55645b}
-.kn-f input{height:46px;border:1px solid #dfe7e2;border-radius:12px;padding:0 14px;font:inherit;font-size:16px;color:#082E1A}
+.kn-f input{height:46px;border:1px solid #dfe7e2;border-radius:12px;padding:0 14px;font:inherit;font-size:16px;color:var(--nuris-tua,#082e1a)}
 .kn-f input:focus{outline:2px solid #EE8A35;outline-offset:1px}
 .kn-ket{font-size:12px;line-height:1.45;color:#6b7a71;margin:10px 0 0}
 .kn-ok{font-size:14px;margin:0 0 8px}
@@ -401,18 +390,18 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 
 /* ---- Mutabaah › Setor: konfirmasi santri yang belum diisi (8 Des 2026) ---- */
 .sv-sheet{max-height:min(560px,90vh)}
-.sv-list{margin:0;padding-left:18px;font-size:14px;line-height:1.6;color:#082E1A;font-weight:600}
+.sv-list{margin:0;padding-left:18px;font-size:14px;line-height:1.6;color:var(--nuris-tua,#082e1a);font-weight:600}
 .sv-btns{display:flex;flex-direction:column;gap:8px;width:100%}
-.sv-btns button{height:46px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;font:inherit;font-size:14px;font-weight:700;color:#082E1A;cursor:pointer}
-.sv-btns button.pri{background:#082E1A;color:#fff;border-color:#082E1A}
+.sv-btns button{height:46px;border-radius:12px;border:1px solid #dfe7e2;background:#fff;font:inherit;font-size:14px;font-weight:700;color:var(--nuris-tua,#082e1a);cursor:pointer}
+.sv-btns button.pri{background:var(--nuris-tua,#082e1a);color:#fff;border-color:var(--nuris-tua,#082e1a)}
 
 /* ---- Mutabaah › Hadis Arbain: nilai per hadis (8 Des 2026) ---- */
 .nh-nilai{margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #dfe7e2;font-size:13px}
-.nh-nilai>span{font-weight:700;color:#082E1A}.nh-nilai .nh-redup{font-weight:500;color:#6b7a71}
+.nh-nilai>span{font-weight:700;color:var(--nuris-tua,#082e1a)}.nh-nilai .nh-redup{font-weight:500;color:#6b7a71}
 .nh-nilai small{flex-basis:100%;color:#6b7a71;font-size:11.5px}
 .nh-pil{display:flex;gap:6px}
-.nh-pil button{min-width:44px;height:36px;border-radius:10px;border:1px solid #dfe7e2;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#082E1A;cursor:pointer}
-.nh-pil button[aria-checked="true"]{background:#082E1A;border-color:#082E1A;color:#fff}
+.nh-pil button{min-width:44px;height:36px;border-radius:10px;border:1px solid #dfe7e2;background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--nuris-tua,#082e1a);cursor:pointer}
+.nh-pil button[aria-checked="true"]{background:var(--nuris-tua,#082e1a);border-color:var(--nuris-tua,#082e1a);color:#fff}
 /* Setor › Tahsin: nilai makhraj & tajwid + deskripsi huruf (12 Des 2026) */
 .nsp-foot-t .nsp-nilai span{width:58px}
 .nsp-foot .nsp-nilai{margin-bottom:4px}
@@ -438,3 +427,40 @@ html.dark .nuris-bell-panel article{background:#0c1a2e}
 .nsp-lanjut:hover{background:#e2f4e8}.nsp-lanjut:active{transform:scale(.99)}.nsp-lanjut:focus-visible{outline:3px solid #1f8a4c;outline-offset:2px}
 .nsp-lanjut-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#1f8a4c;color:#fff;font-weight:800;font-size:18px}
 .nsp-lanjut b{display:block;font-size:15px}.nsp-lanjut small{display:block;margin-top:2px;font-size:12px;color:#4b6b57}
+
+/* ---------- Palet penuh tiap aplikasi (28 Des 2026) ----------
+   Nilai warna diset nuris-shell.js (TURUNAN). Di sini: bagian yang warnanya tertulis langsung, dan hijau yang memang berarti status. */
+html:not([data-nuris-warna="beranda"]) :is(.ns-side, .kufi-pattern) { background-color: var(--nuris-tua, #082e1a); }
+html:not([data-nuris-warna="beranda"]) .ns-side { color: var(--nuris-sisi, #e7f2ea); }
+html:not([data-nuris-warna="beranda"]) .ns-side :is(.ns-brand small, .ns-user small, .ns-nav-group) { color: var(--nuris-sisi2, #a9cbb4); }
+html:not([data-nuris-warna="beranda"]) .ns-side :is(.ns-nav-item:not(.on), .ns-portal) { color: var(--nuris-sisi, #d6e8dc); }
+html:not([data-nuris-warna="beranda"]) .ns-nav-item.on { color: var(--nuris-tua, #082e1a); }
+html:not([data-nuris-warna="beranda"]) .ns-hero { background-color: var(--nuris-tua, #082e1a); }
+html:not([data-nuris-warna="beranda"]) .rp-hero { background: var(--nuris-tua, #082e1a); color: var(--nuris-sisi, #eaf5ee); }
+html:not([data-nuris-warna="beranda"]) .rp-hero::after { background: radial-gradient(120% 90% at 100% 0, color-mix(in srgb, var(--nuris-accent) 40%, transparent), transparent 60%); }
+html:not([data-nuris-warna="beranda"]) :is(.rp-hero, .ns-hero) :is(.rp-eyebrow, .ns-eyebrow) { color: var(--nuris-sisi2, #9fd8b3); }
+html:not([data-nuris-warna="beranda"]) :is(.ns-hero, .rp-hero) p:not(.ns-eyebrow, .rp-eyebrow) { color: var(--nuris-sisi, #bcd8c5); }
+html:not([data-nuris-warna="beranda"]) .rp-meter:not(.penuh) i { background: var(--nuris-accent-strong, #17873f); }
+html:not([data-nuris-warna="beranda"]) .rp-grid input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nuris-accent) 18%, transparent); }
+html:not([data-nuris-warna="beranda"]) :focus-visible { outline-color: var(--nuris-accent-ring, #ee8a35) !important; }
+html[data-nuris-app^="simka"] .nuris-sidebar.nuris-sidebar { border-right-color: transparent !important; }
+html[data-nuris-app^="simka"] .nuris-topbar { background: color-mix(in srgb, var(--nuris-kanvas, #f2f6f3) 90%, transparent) !important; }
+html[data-nuris-app^="simka"] body { background-color: var(--nuris-kanvas, #f2f6f3); }
+/* SIMKA: teks aksen memakai marun gelap agar tidak terbaca sebagai peringatan; merah terang hanya untuk tombol. */
+html[data-nuris-warna="simka"] :is([class~="text-emerald-600"], [class~="text-emerald-500"]) { color: var(--nuris-dalam); }
+html[data-nuris-warna="simka"] .recharts-bar-rectangle path { fill: var(--nuris-accent-strong); }
+html[data-nuris-warna="simka"] :is(.nuris-student-points strong, .nuris-bottom-nav button[aria-current=page]) { color: var(--nuris-dalam); }
+html[data-nuris-warna="simka"] .nuris-section-header [class*="bg-white/15"] { background: var(--nuris-accent-soft); color: var(--nuris-dalam); }
+html[data-nuris-warna="simka"] .nuris-section-header [class*="bg-white/15"] :is(svg, span) { color: var(--nuris-dalam); }
+html[data-nuris-warna="simka"] .nuris-icon-button:is(:hover, [aria-expanded=true]) { background: var(--nuris-accent-soft); color: var(--nuris-dalam); }
+/* Mutabaah: laci "Lainnya" */
+html[data-nuris-warna="mutabaah"] div.fixed.inset-0.z-40 svg.text-leaf, html[data-nuris-warna="mutabaah"] div.fixed.inset-0.z-40 .text-leaf > svg { color: var(--nuris-accent-strong); }
+html[data-nuris-warna="mutabaah"] .nsh-menu-terang { background: var(--nuris-kanvas); border-color: var(--nuris-garis); }
+/* Mutabaah: tombol utama, isian & ubin memakai biru; hijau (leaf) disisakan untuk Ziyadah, lulus, hadir, dan nilai A. */
+html[data-nuris-warna="mutabaah"] :is([class*="hover:bg-leaf-deep"], [class*="hover:border-leaf"]:not(.border-leaf), [class*="focus:border-leaf"], [class*="hover:bg-leaf-soft"]:not(.bg-leaf-soft), .size-9.rounded-xl.bg-leaf-soft, .size-8.rounded-xl.bg-leaf-soft, .size-12.bg-leaf-soft, button.rounded-2xl.bg-leaf-soft, .size-9.rounded-full.bg-leaf) { --color-leaf: var(--nuris-accent-strong); --color-leaf-soft: var(--nuris-accent-soft); }
+html[data-nuris-warna="mutabaah"] :is(.bg-leaf-soft, [class*="bg-leaf-soft/"]):not(.size-9, .size-8, .size-12, button) { --color-leaf-deep: #0d4a28; }
+/* Hijau = status baik, sama di semua aplikasi. */
+html:not([data-nuris-warna="beranda"]) :is(.ns-pill.a, .kj-ok, .kj-skor.baik, .kj-status.ditinjau, .yw-kat span.on.a, .yk-jj-n.ok, .yk-kj.ok, .yk-meter.penuh, .yk-hasil-btn.ok, .ya-chip.on, .ya-card.ok, .ya-jml.ok, .ya-simka:not(.ada), .up-kp.ok, .rp-akbtn.ok, .rp-autosave), html[data-nuris-warna="infrastruktur"] .badge:not(.warn, .bad) { --leaf: #17873f; --leaf-deep: #0d4a28; --leaf-soft: #e3f2e8; --soft: #e6f1e9; }
+html[data-nuris-warna="simka"] :is([class~="bg-emerald-500/15"][class~="text-emerald-800"], span[class~="bg-emerald-100"][class~="text-emerald-700"], p[class~="uppercase"][class~="text-emerald-600"], [class~="font-black"][class~="text-emerald-600"], h3[class~="text-emerald-600"] ~ p[class~="text-emerald-600"], [class~="bg-emerald-50"]:has(> svg[class*="check"]), svg[class*="lucide-circle-check"], svg[class*="lucide-check-circle"]) { --color-emerald-50: #e3f2e8; --color-emerald-100: #d9ede0; --color-emerald-200: #b6d8c2; --color-emerald-300: #8ac49d; --color-emerald-400: #54ac73; --color-emerald-500: #17873f; --color-emerald-600: #17873f; --color-emerald-700: #0d4a28; --color-emerald-800: #0d4a28; color: #0d4a28; }
+/* Lembar rapor & cetakan tetap hijau resmi pesantren. */
+:is(#preview, .rp-page, .rt-page, .print-area, [data-rapor]) { --pine: #082e1a; --leaf-deep: #0d4a28; --leaf: #17873f; --leaf-soft: #e3f2e8; --ink: #122219; --muted: #5e6f65; --line: #dce5df; --soft: #e6f1e9; --soft-2: #f6faf7; --color-pine: #082e1a; --color-leaf-deep: #0d4a28; --color-ink: #122219; --color-muted: #5e6f65; --color-line: #dce5df; --color-mist: #f2f6f3; }
