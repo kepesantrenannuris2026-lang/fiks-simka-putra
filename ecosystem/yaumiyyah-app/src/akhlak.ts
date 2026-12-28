@@ -67,8 +67,7 @@ function daftar() {
 function body() {
   if (!st.user) return st.err ? empty('Gagal memuat.', st.err, '<button class="ns-btn" data-ya="ulang">Coba lagi</button>') : loading();
   if (!st.kamars.length) return empty('Tidak ada kamar untuk dinilai.', 'Penilaian akhlak diisi oleh wali kamar ampuan, koordinator unit, atau pimpinan.');
-  return `<section class="ns-hero anim-rise"><div><p class="ns-eyebrow">Semester ${st.sem} · ${esc(st.ta)} · sekali per semester</p><h2>Penilaian akhlak</h2><p>Beri skor 1–4 pada keempat indikator setiap aspek. Predikat dihitung otomatis dan langsung masuk ke Rapor Pesantren bagian B · Akhlak. Catatan pelanggaran SIMKA ditampilkan sebagai bahan pertimbangan.</p></div></section>
-  <section class="ns-card yk-pilih">${periode()}${pilihKamar()}</section>${daftar()}`;
+  return `<section class="ns-card yk-pilih">${periode()}${pilihKamar()}</section>${daftar()}`;
 }
 
 // ---- dialog penilaian satu santri ----

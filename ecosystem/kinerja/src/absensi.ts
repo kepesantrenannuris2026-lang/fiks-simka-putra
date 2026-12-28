@@ -66,9 +66,7 @@ function ringkasEntri(e: any, judul = 'Absensi hari ini sudah tersimpan') {
 function viewIsi() {
   const d = st.data, e = d.entri, w = jendela(), batas = jam(w.batas || '14:30'), t = d.tanggal_tugas;
   const akhirKerja = jamWIB() >= (w.pengingat || '07:30') && jamWIB() < (w.batas || '14:30');
-  const sapa = `<section class="ns-hero kj-hero"><p class="ns-eyebrow">Hari tugas ${esc(tglPendek(t))} ${batas} – ${esc(tglPendek(besok(t)))} ${batas} WIB</p>
-    <h2>${e ? 'Absensi hari tugas ini sudah tersimpan.' : 'Isi absensi hari tugas ini.'}</h2>
-    <p>Isian dapat dicicil sejak mulai kerja pukul ${batas} dan dilengkapi kapan saja sampai pukul ${batas} keesokan harinya. Setelah itu hari tugas berganti dan isian tidak dapat diubah lagi (tidak bisa dirapel).</p></section>`
+  const sapa = `<div class="kj-tugas"><b>Hari tugas ${esc(tglPendek(t))}</b><span>Dapat dicicil sampai ${esc(tglPendek(besok(t)))} pukul ${batas} WIB</span></div>`
     + (d.penyesuaian ? ketPenyesuaian(d.berlaku) : '')
     + (akhirKerja && !e && jamWIB() >= '14:00' ? `<div class="kj-ingat kj-darurat" role="alert">${icon(I2.clock, 20)}<span><b>Batas akhir absensi!</b> Anda belum mengisi absensi hari tugas ini. Pengisian ditutup pukul ${batas} WIB dan tidak dapat diisi susulan. Segera isi sekarang.</span></div>`
       : akhirKerja ? `<div class="kj-ingat" role="status">${icon(I2.clock, 20)}<span><b>Jam kerja telah selesai.</b> ${e ? 'Pastikan absensi sudah lengkap' : 'Silakan isi absensi'} sebelum pukul ${batas} WIB.</span></div>` : '')
@@ -97,8 +95,7 @@ function viewIsi() {
         <label class="ns-field">Kegiatan lembur lainnya<input name="lembur_lain" maxlength="120" value="${esc(f.lembur.lain || f.lembur.kegiatan.filter((x: string) => !lem.includes(x)).join(', '))}" placeholder="Opsional"></label>
         <p class="ns-muted kj-ket" id="kj-lembur-jam">${lemburLabel()}</p>` : ''}</section>` : ''}
     ${f.hadir !== null ? `<section class="ns-card"><label class="ns-field">Catatan (opsional)<textarea name="catatan" rows="2" maxlength="500" placeholder="Hal yang perlu diketahui koordinator">${esc(f.catatan)}</textarea></label>
-      <div class="kj-aksi"><button type="submit" class="ns-btn primary"${st.busy ? ' disabled' : ''}>${st.busy ? 'Menyimpan…' : e ? 'Simpan perubahan' : 'Simpan absensi'}</button></div>
-      <p class="ns-muted kj-ket">Boleh disimpan sebagian dulu, lalu dilengkapi sampai pukul ${batas} WIB.</p></section>` : ''}
+      <div class="kj-aksi"><button type="submit" class="ns-btn primary"${st.busy ? ' disabled' : ''}>${st.busy ? 'Menyimpan…' : e ? 'Simpan perubahan' : 'Simpan absensi'}</button></div></section>` : ''}
   </form>`;
 }
 function lemburLabel() {

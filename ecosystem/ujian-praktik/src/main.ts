@@ -95,8 +95,7 @@ function pesertaView() {
       <td><div class="up-pills">${m.length ? m.map((k) => `<span class="up-sub"><small>${esc(RUBRIK[k].nama)}</small>${pill(s.nilai?.[k])}</span>`).join('') : '<span class="ns-muted">Materi belum ditetapkan</span>'}</div></td>
 </tr>`;
   }).join('');
-  return `<section class="ns-hero anim-rise"><div><p class="ns-eyebrow">${esc(st.periode.nama)}${st.periode.aktif ? '' : ' · ditutup'}</p><h2>Ujian Praktik Ibadah</h2><p>Setiap subujian dinilai dan dikonversi sendiri (A 90–100, B+ 80–89, B 70–79, C &lt;70), tanpa nilai gabungan. Saring peserta, buka santri, lalu isi poin tiap aspek rubrik.</p></div>
-    <div class="ns-kpi"><div><strong>${list.length}</strong><span>peserta</span></div><div><strong>${c.lengkap}</strong><span>lengkap</span></div><div><strong class="acc">${c.belum + c.sebagian}</strong><span>belum selesai</span></div></div></section>
+  return `<p class="up-ringkas"><b>${esc(st.periode.nama)}${st.periode.aktif ? '' : ' · ditutup'}</b><span>${c.lengkap}/${list.length} peserta lengkap</span></p>
     ${filterBar()}
     <div class="ns-section-title"><h3>${list.length} santri${list.length > 400 ? ' (400 pertama ditampilkan; persempit saringan)' : ''}</h3>${st.user?.admin || st.user?.koordinator?.length ? `<button class="ns-btn sm ghost" data-act="kp-paste">${icon(I.edit, 16)}Tempel kelas pagi</button>` : ''}</div>
     ${list.length ? `<div class="ns-table-wrap"><table class="ns-table up-table"><thead><tr><th>Santri</th><th>Kamar / halaqah</th><th>Kelas pagi</th><th>Nilai subujian</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty('Tidak ada santri yang cocok.', 'Ubah saringan di atas.')}`;
@@ -220,8 +219,7 @@ function bankView() {
       <h4>Bank soal ${esc(lisan || 'lisan')}</h4>${bank.length ? `<ul class="up-lamp-list">${bank.map(kartuLampiran).join('')}</ul>` : `<p class="ns-muted">${/doa/.test(mat.join()) ? 'Doa Ba’da Salat dinilai langsung dengan rubrik; tidak ada bank soal.' : 'Belum ada bank soal untuk tingkat ini.'}</p>`}
       ${panduan.length ? `<h4>Panduan praktik</h4><ul class="up-lamp-list">${panduan.map(kartuLampiran).join('')}</ul>` : ''}</section>`;
   }).join('');
-  return `<section class="ns-hero anim-rise"><div><p class="ns-eyebrow">${esc(st.periode?.nama || 'Semester 1 2026/2027')}</p><h2>Bank soal & panduan</h2><p>Bank soal ujian lisan per tingkat dan panduan materi praktik. Saat menilai, berkas yang sama muncul di setiap subujian santri. Penguji memilih tiga pertanyaan dari bank soal tingkatnya.</p></div></section>
-    <section class="ns-card up-bank"><header><h3>Berlaku untuk semua tingkat</h3></header><ul class="up-lamp-list">${JUKLAK.map(kartuLampiran).join('')}</ul><p class="ns-muted"><a href="${FOLDER}" target="_blank" rel="noopener">Buka folder di Google Drive</a></p></section>
+  return `<section class="ns-card up-bank"><header><h3>Berlaku untuk semua tingkat</h3></header><p class="ns-muted">Penguji memilih tiga pertanyaan dari bank soal tingkatnya.</p><ul class="up-lamp-list">${JUKLAK.map(kartuLampiran).join('')}</ul><p class="ns-muted"><a href="${FOLDER}" target="_blank" rel="noopener">Buka folder di Google Drive</a></p></section>
     <div class="up-bank-grid">${kartu}</div>`;
 }
 // Penampil lampiran: pratinjau Google Drive di dalam aplikasi, dengan tautan buka & unduh.

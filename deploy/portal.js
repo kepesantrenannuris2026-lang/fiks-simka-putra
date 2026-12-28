@@ -56,7 +56,7 @@
   document.head.append(st);})();
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
  // Tugas isian musyrif/ah (26 Des 2026): kartu di Beranda dari /nuris-tugas.js (daftar dari server, ringkasan AI).
- function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20261228';sc.defer=true;document.head.append(sc);}
+ function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20261228b';sc.defer=true;document.head.append(sc);}
  // Pintasan Setor (15 Des 2026): tombol bulat di pojok kanan bawah Beranda → Mutabaah langsung ke halaman Isi setoran.
  function pasangFabSetor(){
   let a=document.getElementById('fab-setor');const boleh=(()=>{try{const m=appOfId('mutabaah');return !!(m&&allowedOf(m));}catch{return false;}})();

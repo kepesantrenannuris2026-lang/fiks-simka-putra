@@ -7,6 +7,7 @@ import { APP, navGabungan, bottomOf, bersama, segmen, jembatan } from './nav';
 const api = apiOf('https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/rapor-pesantren/');
 const today = todayWIB(), thisMonth = today.slice(0, 7);
 const st: any = { user: null, students: [], sid: '', view: 'isian', month: thisMonth, period: 'month', year: Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 7 ? 1 : 0), sem: Number(today.slice(5, 7)) >= 7 ? 1 : 2, entries: [] as MonthEntry[], draft: null as MonthEntry | null, dirty: false, busy: false, loading: true, logo: '', rincian: false };
+try { st.imode = localStorage.getItem('yw-imode') || ''; st.fokus = sessionStorage.getItem('yw-fokus') || 'jamaah'; } catch { st.imode = ''; st.fokus = 'jamaah'; }
 try { st.rmode = sessionStorage.getItem('yw-rmode') || 'kamar'; st.kamarId = sessionStorage.getItem('yw-kamar') || ''; } catch { st.rmode = 'kamar'; }
 const app = document.getElementById('app')!;
 const fresh = (month: string): MonthEntry => ({ month, values: {}, izin: 0, note: '' });
@@ -33,7 +34,7 @@ function picker() {
   return `<section class="ns-card yw-pick"><div class="ns-field yw-combo"><label for="yw-santri">Santri</label>
     <input id="yw-santri" type="text" data-act="sq" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="yw-opts" autocomplete="off" spellcheck="false" value="${esc(s?.nama || '')}" placeholder="Ketik nama santri">
     <div id="yw-opts" class="yw-opts" role="listbox" hidden></div></div>
-    ${s ? `<p class="ns-muted yw-who">${esc(unitLabel(s.unit))} · Kelas ${esc(s.kelas)}${s.kamar ? ` · Kamar ${esc(s.kamar)}` : ' · Belum masuk kamar'}${s.wali ? ` · Wali kamar: ${esc(s.wali)}` : ''}</p>
+    ${s ? `<p class="ns-muted yw-who">${esc(unitLabel(s.unit))} · Kelas ${esc(s.kelas)}${s.kamar ? ` · Kamar ${esc(s.kamar)}` : ' · Belum masuk kamar'}${s.wali ? ` · Wali kamar: ${esc(s.wali)}` : ''}</p>${skorBaris()}
     <div class="yg-link"><span class="yg-link-ic">${icon(I.award, 18)}</span><div class="yg-link-tx"><b>Ujian praktik ibadah</b>${jembatan.ringkasUjian?.(s.id) || '<small>Lihat nilai subujian santri ini</small>'}</div><a href="#peserta" data-nav="peserta" data-ujian-santri="${esc(s.id)}" data-nama="${esc(s.nama)}" class="ns-btn sm">Buka</a></div>` : ''}</section>`;
 }
 const combo = { hi: 0, list: [] as any[] };
@@ -60,25 +61,28 @@ async function comboPick(id: string) {
 function body() {
   if (st.loading && !st.students.length) return loading();
   if (!st.students.length) return empty('Belum ada santri binaan.', 'Akun ini belum memegang santri, kamar, atau unit. Hubungi pimpinan melalui Mutabaah Tahfidz.');
-  return `<section class="ns-hero anim-rise"><div><p class="ns-eyebrow">Kepesantrenan Nuris</p><h2>Ibadah santri, dicatat setiap bulan.</h2><p>8 ibadah sesuai Rapor Pesantren. Isi jumlah pelaksanaan dalam sebulan; target, nilai, dan predikat dihitung otomatis.</p></div>${heroScore()}</section>
-    ${st.view === 'isian' ? liburKartu() : ''}${st.view === 'rekap' ? modeSeg() : ''}${st.view === 'rekap' && st.rmode === 'kamar' ? kamarPick() + (st.kloading ? loading() : rekapKamar()) : picker() + (st.loading ? loading() : st.view === 'isian' ? isian() : rekap())}`;
+  if (st.view === 'rekap') return modeSeg() + (st.rmode === 'kamar' ? kamarPick() + (st.kloading ? loading() : rekapKamar()) : picker() + (st.loading ? loading() : rekap()));
+  return isianSeg() + (perKamar() ? kisi() : liburKartu() + picker() + (st.loading ? loading() : isian()));
 }
 const tglPendek = (t: string) => new Date(t + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-/** Target semester (minimal 3 bulan) + daftar libur pesantren; pimpinan dapat menambah/menghapus. */
+/** Libur pesantren (hari libur tidak dihitung dalam target); pimpinan dapat menambah/menghapus. Dilipat agar isian langsung terlihat. */
 function liburKartu() {
   const l = (st.libur || []) as any[], adm = !!st.user?.admin;
-  return `<section class="ns-card" style="padding:12px;margin-bottom:12px"><p style="margin:0"><b>Target semester: minimal ${MIN_BULAN} bulan terisi.</b> <span class="ns-muted">Nilai diambil dari rata-rata bulan yang diisi; hari libur pesantren tidak dihitung.</span></p>
-    ${l.length ? `<ul style="margin:8px 0 0;padding-left:18px">${l.map((x, i) => `<li>${esc(tglPendek(x.dari))} – ${esc(tglPendek(x.sampai))}${x.ket ? ` · ${esc(x.ket)}` : ''}${adm ? ` <button class="yw-link" data-act="libur-hapus" data-i="${i}" aria-label="Hapus libur ${esc(tglPendek(x.dari))}">Hapus</button>` : ''}</li>`).join('')}</ul>` : `<p class="ns-muted" style="margin:6px 0 0">Jadwal libur pesantren belum diisi${adm ? '' : ' oleh pimpinan'}.</p>`}
-    ${adm ? `<div class="ns-section-title" style="margin:10px 0 0"><label class="ns-field">Libur dari<input type="date" id="yw-lb-a" min="2026-12-28" class="yw-in"></label><label class="ns-field">Sampai<input type="date" id="yw-lb-b" min="2026-12-28" class="yw-in"></label><label class="ns-field">Keterangan<input type="text" id="yw-lb-k" maxlength="60" class="yw-in" placeholder="mis. Libur semester"></label><button class="ns-btn" data-act="libur-tambah">Tambah libur</button></div>` : ''}</section>`;
+  if (!l.length && !adm) return '';
+  return `<details class="ns-card yw-libur"${st.liburBuka ? ' open' : ''}><summary>Libur pesantren <span class="ns-pill">${l.length}</span></summary>
+    ${l.length ? `<ul>${l.map((x, i) => `<li>${esc(tglPendek(x.dari))} – ${esc(tglPendek(x.sampai))}${x.ket ? ` · ${esc(x.ket)}` : ''}${adm ? ` <button class="yw-link" data-act="libur-hapus" data-i="${i}" aria-label="Hapus libur ${esc(tglPendek(x.dari))}">Hapus</button>` : ''}</li>`).join('')}</ul>` : ''}
+    <p class="ns-muted">Hari libur tidak dihitung dalam target. Minimal ${MIN_BULAN} bulan terisi per semester.</p>
+    ${adm ? `<div class="ns-section-title" style="margin:10px 0 0"><label class="ns-field">Libur dari<input type="date" id="yw-lb-a" min="2026-12-28" class="yw-in"></label><label class="ns-field">Sampai<input type="date" id="yw-lb-b" min="2026-12-28" class="yw-in"></label><label class="ns-field">Keterangan<input type="text" id="yw-lb-k" maxlength="60" class="yw-in" placeholder="mis. Libur semester"></label><button class="ns-btn" data-act="libur-tambah">Tambah libur</button></div>` : ''}</details>`;
 }
 async function liburSimpan(daftar: any[]) {
   try { const r = await api('yaum-libur-simpan', { daftar }); st.libur = r.libur; setLibur(st.libur); toast('Jadwal libur tersimpan.'); } catch (e: any) { toast(e.message, 'err'); }
   refreshCard();
 }
-function heroScore() {
-  if (st.loading || !st.entries || (st.view === 'rekap' && st.rmode === 'kamar')) return '';
-  const r = monthlyReport(st.month, st.view === 'isian' ? st.draft : st.entries.find((e: MonthEntry) => e.month === st.month));
-  return `<div class="ns-kpi"><div><strong>${r.score == null ? '–' : r.score.toFixed(0)}</strong><span>nilai ${monthLabel(st.month).split(' ')[0]}</span></div><div><strong class="acc">${r.predikat}</strong><span>predikat</span></div><div><strong>${r.filled}/8</strong><span>ibadah terisi</span></div></div>`;
+/** Nilai bulan ini, sebaris di kartu santri (isian per santri). */
+function skorBaris() {
+  if (st.loading || st.view !== 'isian' || !st.entries) return '';
+  const r = monthlyReport(st.month, st.draft);
+  return `<p class="yw-skor"><span class="ns-pill ${predClass(r.predikat)}">${r.score == null ? '–' : r.predikat}</span><b class="tabular">${fmt(r.score, 0)}</b><span class="ns-muted">${r.filled}/${activities.length} ibadah terisi</span></p>`;
 }
 function rincianTabel(month: string, izin: number, haid = 0) {
   return `<div class="ns-table-wrap"><table class="ns-table yw-rinci"><thead><tr><th>Ibadah</th><th>Target</th>${SKALA.map((k) => `<th><span class="ns-pill ${predClass(k.p)}">${k.p}</span></th>`).join('')}</tr></thead><tbody>
@@ -96,15 +100,111 @@ function isian() {
   }).join('');
   const r = monthlyReport(m, d);
   return `<div class="ns-section-title"><label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Bulan<input type="month" data-act="month" value="${m}" max="${thisMonth}" class="yw-in"></label>
-    <label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Hari izin/pulang<input inputmode="numeric" data-act="izin" value="${izin}" class="yw-in" style="width:70px" aria-describedby="yw-izin-help"></label>
-    ${ak ? `<label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Hari haid<input inputmode="numeric" data-act="haid" value="${haid}" class="yw-in" style="width:70px" aria-describedby="yw-haid-help"></label>` : ''}
-    <span class="ns-muted" id="yw-izin-help">${hadir(m, izin)} dari ${daysInMonth(m)} hari di pondok${hariLibur(m) ? ` (libur pesantren ${hariLibur(m)} hari sudah dikurangi, tidak perlu ditulis sebagai izin)` : ''}. Kosong = belum dicatat, 0 = tidak terlaksana.</span>
-    ${ak ? `<span class="ns-muted" id="yw-haid-help">Hari haid tidak dihitung untuk shalat (berjamaah, qiyamul lail, dhuha, rawatib), dzikir ba'da shalat, dan tilawah. Istihadhah tetap shalat, jadi tidak diisikan di sini.</span>` : ''}
-    <button class="ns-btn" data-act="rincian" aria-expanded="${st.rincian}">${st.rincian ? 'Tutup' : 'Lihat'} rincian kategori</button></div>
-    ${st.rincian ? `<section class="ns-card" style="padding:12px;margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">Rincian kategori nilai ${esc(monthLabel(m))}</h3>${rincianTabel(m, izin, haid)}</section>` : ''}
+    <label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Hari izin/pulang<input inputmode="numeric" data-act="izin" value="${izin}" class="yw-in" style="width:70px"></label>
+    ${ak ? `<label class="ns-field" style="flex-direction:row;align-items:center;gap:8px">Hari haid<input inputmode="numeric" data-act="haid" value="${haid}" class="yw-in" style="width:70px"></label>` : ''}
+    <button class="ns-btn" data-act="rincian" aria-expanded="${st.rincian}">${st.rincian ? 'Tutup keterangan' : 'Keterangan'}</button></div>
+    ${st.rincian ? `<section class="ns-card yw-rinci" style="padding:12px;margin-bottom:12px"><p class="ns-muted" id="yw-izin-help" style="margin:0 0 8px">${hadir(m, izin)} dari ${daysInMonth(m)} hari di pondok${hariLibur(m) ? ` (libur pesantren ${hariLibur(m)} hari sudah dikurangi, tidak perlu ditulis sebagai izin)` : ''}. Kosong = belum dicatat, 0 = tidak terlaksana.</p>
+      ${ak ? `<p class="ns-muted" id="yw-haid-help" style="margin:0 0 8px">${KET_HAID}</p>` : ''}${rincianTabel(m, izin, haid)}</section>` : ''}
     <div class="yw-grid">${cards}</div>
     <label class="ns-field" style="margin-top:12px">Catatan (opsional)<textarea rows="2" maxlength="2000" data-act="note">${esc(d.note || '')}</textarea></label>
-    <div class="yw-savebar ${st.dirty ? 'dirty' : ''}"><span>${st.dirty ? 'Ada isian belum disimpan' : d.version ? `Isian ${monthLabel(m)} tersimpan · nilai ${fmt(r.score)} (${r.predikat})` : `Belum ada isian untuk ${monthLabel(m)}`}</span><button class="ns-btn primary" data-act="save" ${st.busy ? 'disabled' : ''}>${icon(I.check, 16)}Simpan bulan ini</button></div>`;
+    ${simpanBar(d, r)}`;
+}
+const KET_HAID = "Hari haid tidak dihitung untuk shalat (berjamaah, qiyamul lail, dhuha, rawatib), dzikir ba'da shalat, dan tilawah. Istihadhah tetap shalat, jadi tidak diisikan di sini.";
+/** Santri sesudahnya menurut urutan daftar (unit, kelas, kamar, nama). */
+function berikut() { const i = st.students.findIndex((x: any) => x.id === st.sid); return i < 0 ? null : st.students[i + 1] || null; }
+function simpanBar(d: MonthEntry, r: any) {
+  const n = berikut();
+  return `<div class="yw-savebar ${st.dirty ? 'dirty' : ''}"><span>${st.dirty ? 'Belum disimpan' : d.version ? `Tersimpan · ${fmt(r.score)} (${r.predikat})` : 'Belum ada isian'}</span><div class="yw-aksi">${n ? `<button class="ns-btn" data-act="save" ${st.busy || !st.dirty ? 'disabled' : ''}>Simpan</button><button class="ns-btn primary" data-act="lanjut" title="${esc(n.nama)}" ${st.busy ? 'disabled' : ''}>${st.dirty ? 'Simpan & berikutnya' : 'Santri berikutnya'}</button>` : `<button class="ns-btn primary" data-act="save" ${st.busy ? 'disabled' : ''}>${icon(I.check, 16)}Simpan</button>`}</div></div>`;
+}
+
+/* ---------- Isian per kamar (28 Des 2026): satu tabel, satu bulan, semua santri kamar ----------
+   HP: satu ibadah tampil sekaligus (dipilih lewat deretan tab), jadi musyrif cukup menurun mengisi angka. Layar lebar: semua kolom. */
+type Kolom = { k: string; l: string; judul: string; a?: (typeof activities)[number] };
+const kunciEntri = (e: MonthEntry) => JSON.stringify([activities.map((a) => e.values?.[a.id] ?? null), e.izin || 0, e.haid || 0]);
+const perKamar = () => kamarList().length > 0 && st.imode !== 'santri';
+const kotor = () => !!st.dirty || !!st.kisi?.ubah.size;
+const kamarPutri = () => /akhwat|putri/i.test(String(kamarList().find((k) => k.id === st.kamarId)?.unit || ''));
+function kolomKisi(): Kolom[] {
+  return [...activities.map((a) => ({ k: a.id as string, l: SINGKAT[a.id] || a.name, judul: `${a.name} · ${targetLabel(a)}`, a })), { k: 'izin', l: 'Izin', judul: 'Hari izin/pulang' }, ...(kamarPutri() ? [{ k: 'haid', l: 'Haid', judul: 'Hari haid' }] : [])];
+}
+const nilaiSel = (e: MonthEntry, c: Kolom) => (c.a ? e.values[c.k] ?? null : ((e as any)[c.k] || null));
+const maksSel = (e: MonthEntry, c: Kolom) => (c.a ? monthMax(c.a, st.month, e.izin || 0) : c.k === 'izin' ? hadir(st.month) : hadir(st.month, e.izin || 0));
+const hurufSel = (e: MonthEntry, c: Kolom) => { if (!c.a) return ''; const v = e.values[c.k]; return v == null ? '' : grade(scoreOf(c.a, st.month, v, e.izin || 0, e.haid || 0)); };
+function setSel(id: string, c: Kolom, v: number | null) {
+  const K = st.kisi, e: MonthEntry = K.draft.get(id); if (!e) return;
+  // `asli` = angka yang diketik. Batas (hari di pondok) dihitung ulang dari situ, jadi hari izin yang salah ketik lalu dibetulkan tidak menghapus angka ibadah.
+  const asli = K.asli.get(id) || { ...e.values, izin: e.izin || 0, haid: e.haid || 0 }; K.asli.set(id, asli);
+  asli[c.k] = v == null ? null : Math.max(0, Math.round(v));
+  if (c.a) e.values[c.k] = asli[c.k] = asli[c.k] == null ? null : Math.min(maksSel(e, c), asli[c.k]);
+  else {
+    e.izin = Math.min(hadir(st.month), asli.izin || 0); e.haid = Math.min(hadir(st.month, e.izin), asli.haid || 0);
+    if (c.k === 'izin') for (const a of activities) { const x = asli[a.id]; e.values[a.id] = x == null ? null : Math.min(x, monthMax(a, st.month, e.izin)); }
+  }
+  if (kunciEntri(e) === K.awal.get(id)) K.ubah.delete(id); else K.ubah.add(id);
+}
+function isianSeg() {
+  if (!kamarList().length) return '';
+  return `<div class="ns-section-title"><div class="ns-seg" role="tablist" aria-label="Cara isi" data-nuris-glass><button role="tab" aria-selected="${perKamar()}" data-act="imode" data-v="kamar">Per kamar</button><button role="tab" aria-selected="${!perKamar()}" data-act="imode" data-v="santri">Per santri</button></div></div>`;
+}
+function nilaiBaris(e: MonthEntry) { const r = monthlyReport(st.month, e); return `<span class="ns-pill ${predClass(r.predikat)}">${r.score == null ? '–' : `${r.predikat} ${Math.round(r.score)}`}</span>`; }
+const terisiKolom = (c: Kolom) => st.kisi.students.filter((x: any) => nilaiSel(st.kisi.draft.get(x.id), c) != null).length;
+function barKisi() {
+  const K = st.kisi, n = K.ubah.size;
+  return `<div class="yw-savebar yi-bar ${n ? 'dirty' : ''}"><span>${n ? `${n} santri belum disimpan` : K.students.some((x: any) => K.draft.get(x.id).version) ? 'Semua tersimpan' : 'Belum ada isian'}</span><button class="ns-btn primary" data-act="kisi-simpan" ${st.busy || !n ? 'disabled' : ''}>${icon(I.check, 16)}${st.busy ? 'Menyimpan…' : 'Simpan'}</button></div>`;
+}
+function kisi() {
+  const atas = kamarPick(`<label class="ns-field">Bulan<input type="month" data-act="month" value="${st.month}" max="${thisMonth}" class="yw-in"></label>`);
+  if (st.kloading || !st.kisi) return atas + (st.kloading ? loading() : empty('Isian kamar belum dapat dimuat.', st.kerr || '', '<button class="ns-btn primary" data-act="kisi-muat">Coba lagi</button>'));
+  const K = st.kisi, C = kolomKisi(), f = C.find((c) => c.k === st.fokus) || C[0], n = K.students.length, t = f.a ? monthTarget(f.a, st.month) : 0;
+  const kos = n - terisiKolom(f);
+  return `${atas}<nav class="yi-tab" aria-label="Pilih ibadah">${C.map((c) => { const x = terisiKolom(c); return `<button type="button" data-act="fokus" data-v="${c.k}" aria-pressed="${c.k === f.k}">${esc(c.l)}${c.a ? `<small class="${x === n ? 'penuh' : ''}">${x}/${n}</small>` : x ? `<small>${x}</small>` : ''}</button>`; }).join('')}</nav>
+    <div class="yi-kepala"><p><b>${esc(f.a ? f.a.name : f.judul)}</b><span class="ns-muted">${f.a ? `Target ${t} ${esc(f.a.unit)} · ${hadir(st.month)} hari` : f.k === 'haid' ? 'Mengurangi target shalat, dzikir, dan tilawah' : 'Mengurangi target semua ibadah'}</span></p>
+      ${f.a && kos ? `<form class="yi-isi" data-form="isi-kosong"><label for="yi-angka">Isi ${kos} yang kosong</label><input id="yi-angka" inputmode="numeric" autocomplete="off" placeholder="${t}" class="yk-in"><button class="ns-btn">Terapkan</button></form>` : ''}</div>
+    <div class="ns-table-wrap yi-wrap"><table class="ns-table yi"><thead><tr><th scope="col">Santri</th>${C.map((c) => `<th scope="col" data-k="${c.k}" class="${c.k === f.k ? 'on' : ''}" title="${esc(c.judul)}">${esc(c.l)}</th>`).join('')}<th scope="col">Nilai</th></tr></thead><tbody>
+      ${K.students.map((x: any) => { const e = K.draft.get(x.id); return `<tr data-sid="${esc(x.id)}" class="${K.ubah.has(x.id) ? 'ubah' : ''}"><th scope="row"><button class="yw-link" data-act="buka" data-sid="${esc(x.id)}">${esc(x.nama)}</button></th>${C.map((c) => { const v = nilaiSel(e, c); return `<td data-k="${c.k}" class="${c.k === f.k ? 'on' : ''}"><input class="yk-in" inputmode="numeric" autocomplete="off" data-sel="${c.k}" value="${v ?? ''}" placeholder="–" aria-label="${esc(c.l)} ${esc(x.nama)}"><i class="yi-h">${hurufSel(e, c)}</i></td>`; }).join('')}<td class="yi-n">${nilaiBaris(e)}</td></tr>`; }).join('')}
+    </tbody></table></div><p class="ns-muted yi-ket">Kosong = belum dicatat, 0 = tidak terlaksana.</p>${barKisi()}`;
+}
+async function loadKisi(paksa = false) {
+  if (!kamarList().some((k) => k.id === st.kamarId)) st.kamarId = (kamarList().find((k) => k.ampu) || kamarList()[0])?.id || '';
+  const kunci = st.kamarId + '|' + st.month;
+  if (!paksa && st.kisi?.kunci === kunci && st.kisi.ubah.size) { render(); return; } // isian yang belum disimpan tidak hilang saat pindah menu
+  st.kisi = null; st.kerr = ''; st.kloading = true; render();
+  try {
+    const r = await api('yaum-rekap-kamar', { kamar: st.kamarId, months: [st.month] });
+    const draft = new Map<string, MonthEntry>(), awal = new Map<string, string>();
+    for (const x of r.students) { const e = r.entries.find((y: any) => y.santri_id === x.id); const d: MonthEntry = e ? { month: st.month, values: { ...e.values }, izin: e.izin || 0, haid: e.haid || 0, note: e.note || '', version: e.version } : { ...fresh(st.month), haid: 0 }; draft.set(x.id, d); awal.set(x.id, kunciEntri(d)); }
+    st.kisi = { kunci, students: r.students, draft, awal, asli: new Map<string, any>(), ubah: new Set<string>() };
+  } catch (e: any) { st.kerr = e.message; if (e.status === 401) sessionEnded(); }
+  st.kloading = false; render();
+}
+async function simpanKisi() {
+  const K = st.kisi; if (!K?.ubah.size || st.busy) return;
+  const ids = [...K.ubah] as string[]; st.busy = true; render();
+  try {
+    const bentrok: string[] = [];
+    for (let i = 0; i < ids.length; i += 80) {
+      const r = await api('yaum-save-kamar', { items: ids.slice(i, i + 80).map((id) => ({ santri_id: id, entry: K.draft.get(id) })) });
+      for (const x of r.saved) { const d = { ...K.draft.get(x.santri_id), version: x.entry.version }; K.draft.set(x.santri_id, d); K.awal.set(x.santri_id, kunciEntri(d)); K.ubah.delete(x.santri_id); }
+      bentrok.push(...r.bentrok);
+    }
+    if (bentrok.length) {
+      const nama = bentrok.map((id) => K.students.find((x: any) => x.id === id)?.nama).join(', ');
+      toast(`${ids.length - bentrok.length} santri tersimpan. Isian ${nama} sudah diubah di perangkat lain, jadi dimuat ulang.`, 'err');
+      st.busy = false; await loadKisi(true); return;
+    }
+    toast(`${ids.length} santri tersimpan.`);
+  } catch (e: any) { toast(e.message, 'err'); if (e.status === 401) sessionEnded(); }
+  st.busy = false; render();
+}
+/** Perbarui satu baris, tab, dan bilah simpan tanpa menggambar ulang tabel (kolom yang sedang diketik tetap fokus). */
+function segarBaris(id: string, semua = false) {
+  const tr = document.querySelector<HTMLElement>(`tr[data-sid="${CSS.escape(id)}"]`), K = st.kisi; if (!tr || !K) return;
+  const e = K.draft.get(id), C = kolomKisi();
+  tr.classList.toggle('ubah', K.ubah.has(id));
+  for (const c of C) { const td = tr.querySelector<HTMLElement>(`td[data-k="${c.k}"]`)!; td.querySelector('.yi-h')!.textContent = hurufSel(e, c); const i = td.querySelector('input')!; if (semua || document.activeElement !== i) i.value = String(nilaiSel(e, c) ?? ''); }
+  tr.querySelector('.yi-n')!.innerHTML = nilaiBaris(e);
+  const bar = $('.yi-bar'); if (bar) samakan(bar, dariHtml(barKisi()).firstChild!);
+  for (const c of C) { const s = document.querySelector<HTMLElement>(`.yi-tab [data-v="${c.k}"] small`); if (s && c.a) { const x = terisiKolom(c); s.textContent = `${x}/${K.students.length}`; s.classList.toggle('penuh', x === K.students.length); } }
 }
 function periodBar() {
   const yOpts = [st.year - 1, st.year, st.year + 1].map((y) => `<option value="${y}" ${y === st.year ? 'selected' : ''}>${y}/${y + 1}</option>`).join('');
@@ -138,7 +238,7 @@ function kamarList() {
 function modeSeg() {
   return `<div class="ns-section-title"><div class="ns-seg" role="tablist" aria-label="Jenis rekap" data-nuris-glass><button role="tab" aria-selected="${st.rmode === 'kamar'}" data-act="rmode" data-v="kamar">Per kamar</button><button role="tab" aria-selected="${st.rmode !== 'kamar'}" data-act="rmode" data-v="santri">Per santri</button></div></div>`;
 }
-function kamarPick() {
+function kamarPick(tambahan = '') {
   const ks = kamarList();
   if (!ks.length) return '';
   const opt = (k: any) => `<option value="${esc(k.id)}" ${k.id === st.kamarId ? 'selected' : ''}>${esc(k.nama)} · ${esc(unitLabel(k.unit))} ${esc(k.kelas)} · ${k.n} santri</option>`;
@@ -147,7 +247,7 @@ function kamarPick() {
   for (const k of ks) { const key = `${unitLabel(k.unit)} · Kelas ${k.kelas}`; const e = g.get(key) || { ampu: false, ks: [] }; e.ks.push(k); e.ampu ||= !!k.ampu; g.set(key, e); }
   const grp = [...g.entries()].sort((x, y) => Number(y[1].ampu) - Number(x[1].ampu));
   const opt2 = (k: any) => opt(k).replace(` · ${esc(unitLabel(k.unit))} ${esc(k.kelas)}`, k.ampu ? ' (ampuan)' : '');
-  return `<section class="ns-card yw-pick"><label class="ns-field">Kamar<select data-act="kamar" class="yw-in" style="width:100%">${grp.map(([lbl, e]) => `<optgroup label="${esc(lbl)}">${e.ks.map(opt2).join('')}</optgroup>`).join('')}</select></label>
+  return `<section class="ns-card yw-pick"><div class="yw-pick2"><label class="ns-field">Kamar<select data-act="kamar" class="yw-in" style="width:100%">${grp.map(([lbl, e]) => `<optgroup label="${esc(lbl)}">${e.ks.map(opt2).join('')}</optgroup>`).join('')}</select></label>${tambahan}</div>
     ${(() => { const k = ks.find((x) => x.id === st.kamarId); return k ? `<p class="ns-muted yw-who">Wali kamar: ${esc(k.wali || '–')}</p>` : ''; })()}</section>`;
 }
 function rekapKamar() {
@@ -181,23 +281,29 @@ async function loadKamar() {
 /* ---------- Data ---------- */
 async function load() {
   if (st.view === 'rekap' && st.rmode === 'kamar') return loadKamar();
+  if (st.view === 'isian' && perKamar()) return loadKisi();
   if (!st.sid) return;
   st.loading = true; render();
   try { const r = await api('yaum-load', { santri_id: st.sid, months: months() }); st.entries = r.entries; st.draft = structuredClone(st.entries.find((e: MonthEntry) => e.month === st.month) || fresh(st.month)); st.dirty = false; }
   catch (e: any) { toast(e.message, 'err'); st.entries = []; }
   st.loading = false; render();
 }
-const leave = () => !st.dirty || confirm('Ada isian belum tersimpan. Tinggalkan perubahan?');
-async function save() {
-  if (!st.draft || st.busy) return; st.busy = true; render();
-  try { const r = await api('yaum-save', { santri_id: st.sid, entry: st.draft }); st.entries = [...st.entries.filter((e: MonthEntry) => e.month !== r.entry.month), r.entry]; st.draft = structuredClone(r.entry); st.dirty = false; toast('Isian bulan ini tersimpan.'); }
-  catch (e: any) { toast(e.message, 'err'); }
-  st.busy = false; render();
+const leave = () => { if (!kotor()) return true; if (!confirm('Ada isian belum tersimpan. Tinggalkan perubahan?')) return false; st.dirty = false; st.kisi = null; return true; };
+async function save(lanjut = false) {
+  if (!st.draft || st.busy) return;
+  const n = lanjut ? berikut() : null;
+  if (lanjut && !st.dirty) { if (n) await bukaSantri(n.id); return; }
+  st.busy = true; render();
+  try { const r = await api('yaum-save', { santri_id: st.sid, entry: st.draft }); st.entries = [...st.entries.filter((e: MonthEntry) => e.month !== r.entry.month), r.entry]; st.draft = structuredClone(r.entry); st.dirty = false; toast(`Isian ${student()?.nama || 'bulan ini'} tersimpan.`); }
+  catch (e: any) { toast(e.message, 'err'); st.busy = false; render(); return; }
+  st.busy = false; if (n) await bukaSantri(n.id); else render();
 }
+async function bukaSantri(id: string) { st.sid = id; sessionStorage.setItem('yw-sid', id); await load(); scrollTo(0, 0); }
 yaum.show = async (view: string) => {
   st.view = view === 'rekap' ? 'rekap' : 'isian';
   const ke = jembatan.keIbadah; jembatan.keIbadah = null;
-  if (ke && yaum.started && ke !== st.sid && st.students.some((x: any) => x.id === ke) && leave()) st.sid = ke;
+  if (ke && yaum.started && st.students.some((x: any) => x.id === ke) && leave()) { st.sid = ke; if (st.view === 'isian') st.imode = 'santri'; }
+  if (ke && !yaum.started) st.imode = 'santri';
   if (!yaum.started) { yaum.started = true; await boot(); return; }
   if (st.loading && !st.students.length) { render(); return; }
   await load();
@@ -217,6 +323,23 @@ async function boot() {
 
 /* ---------- Peristiwa ---------- */
 function setVal(id: string, v: number | null) { const a = activities.find((x) => x.id === id)!; if (v != null) v = Math.max(0, Math.min(monthMax(a, st.month, st.draft.izin || 0), Math.round(v))); st.draft.values[id] = v; st.dirty = true; }
+/* Pembaruan di tempat: simpul lama dipertahankan. Kolom yang sedang diketik tetap fokus dan tombol yang sedang ditekan tidak terganti
+   (dulu layar digambar ulang pada saat `change`, sehingga ketukan pertama pada Simpan hilang). */
+function samakan(a: Node, b: Node, tulisFokus = false) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { (a as ChildNode).replaceWith(b.cloneNode(true)); return; }
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  const x = a as HTMLElement, y = b as HTMLElement;
+  for (const n of [...x.getAttributeNames()]) if (!y.hasAttribute(n)) x.removeAttribute(n);
+  for (const n of y.getAttributeNames()) if (x.getAttribute(n) !== y.getAttribute(n)) x.setAttribute(n, y.getAttribute(n)!);
+  if (x instanceof HTMLInputElement && (tulisFokus || document.activeElement !== x) && x.value !== (y.getAttribute('value') || '')) x.value = y.getAttribute('value') || '';
+  const p = [...x.childNodes], q = [...y.childNodes];
+  q.forEach((n, i) => (p[i] ? samakan(p[i], n, tulisFokus) : x.append(n.cloneNode(true)))); p.slice(q.length).forEach((n) => n.remove());
+}
+const dariHtml = (h: string) => { const t = document.createElement('template'); t.innerHTML = h; return t.content; };
+function segarSantri(tulisFokus = true) {
+  const baru = dariHtml(picker() + isian());
+  for (const q of ['.yw-skor', '.yw-rinci', '.yw-grid', '.yw-savebar']) { const a = document.querySelector(q), b = baru.querySelector(q); if (a && b) samakan(a, b, tulisFokus); }
+}
 function refreshCard() { const y = scrollY; render(); scrollTo(0, y); }
 document.addEventListener('click', async (e) => {
   if (!yaum.active) return; // perpindahan menu ditangani gabung.ts
@@ -224,6 +347,12 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.step) { const id = t.dataset.step; setVal(id, (st.draft.values[id] ?? 0) + Number(t.dataset.d)); refreshCard(); ($(`[data-val="${id}"]`) as HTMLInputElement)?.focus(); return; }
   const a = t.dataset.act;
   if (a === 'save') save();
+  else if (a === 'lanjut') save(true);
+  else if (a === 'kisi-simpan') simpanKisi();
+  else if (a === 'kisi-muat') loadKisi(true);
+  else if (a === 'fokus') { st.fokus = t.dataset.v; try { sessionStorage.setItem('yw-fokus', st.fokus); } catch {} const g = $('.yi-tab')?.scrollLeft || 0; refreshCard(); const nav = $('.yi-tab'); if (nav) nav.scrollLeft = g; $('.yi-tab [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  else if (a === 'imode') { if (t.dataset.v === (perKamar() ? 'kamar' : 'santri') || !leave()) return; st.imode = t.dataset.v; try { localStorage.setItem('yw-imode', st.imode); } catch {} await load(); }
+  else if (a === 'buka') { if (!leave()) return; st.imode = 'santri'; await bukaSantri(t.dataset.sid!); }
   else if (a === 'rincian') { st.rincian = !st.rincian; refreshCard(); }
   else if (a === 'libur-tambah') {
     const v = (id: string) => ($<HTMLInputElement>(id)?.value || '').trim(), dari = v('#yw-lb-a'), sampai = v('#yw-lb-b');
@@ -239,22 +368,38 @@ document.addEventListener('input', (e) => {
   if (!yaum.active) return;
   const t = e.target as HTMLInputElement;
   if (t.dataset.act === 'sq') comboShow(t.value);
-  else if (t.dataset.val) { const v = t.value.replace(/\D/g, ''); t.value = v; setVal(t.dataset.val, v === '' ? null : Number(v)); $('.yw-savebar')?.classList.add('dirty'); }
+  else if (t.dataset.sel && st.kisi) { const v = t.value.replace(/\D/g, ''); t.value = v; const id = t.closest<HTMLElement>('tr')!.dataset.sid!; setSel(id, kolomKisi().find((c) => c.k === t.dataset.sel)!, v === '' ? null : Number(v)); segarBaris(id); }
+  else if (t.dataset.val) { const v = t.value.replace(/\D/g, ''); t.value = v; setVal(t.dataset.val, v === '' ? null : Number(v)); segarSantri(false); }
   else if (t.dataset.act === 'note') { st.draft.note = t.value; st.dirty = true; $('.yw-savebar')?.classList.add('dirty'); }
 });
 document.addEventListener('change', async (e) => {
   if (!yaum.active) return;
   const t = e.target as HTMLInputElement;
-  if (t.dataset.val) { refreshCard(); return; }
+  if (t.dataset.val) { segarSantri(); return; }
+  if (t.dataset.sel && st.kisi) { const id = t.closest<HTMLElement>('tr')!.dataset.sid!; segarBaris(id, true); return; }
   const a = t.dataset.act;
-  if (a === 'haid') { const n = Math.max(0, Math.min(hadir(st.month, st.draft.izin || 0), Number(t.value.replace(/\D/g, '')) || 0)); st.draft.haid = n; st.dirty = true; refreshCard(); return; }
-  if (a === 'izin') { const n = Math.max(0, Math.min(hadir(st.month), Number(t.value.replace(/\D/g, '')) || 0)); st.draft.izin = n; for (const x of activities) if (st.draft.values[x.id] != null) setVal(x.id, st.draft.values[x.id]); st.dirty = true; refreshCard(); }
+  if (a === 'haid') { const n = Math.max(0, Math.min(hadir(st.month, st.draft.izin || 0), Number(t.value.replace(/\D/g, '')) || 0)); st.draft.haid = n; t.value = String(n); st.dirty = true; segarSantri(); return; }
+  if (a === 'izin') { const n = Math.max(0, Math.min(hadir(st.month), Number(t.value.replace(/\D/g, '')) || 0)); st.draft.izin = n; for (const x of activities) if (st.draft.values[x.id] != null) setVal(x.id, st.draft.values[x.id]); t.value = String(n); st.dirty = true; segarSantri(); }
   else if (a === 'month') { if (!t.value || t.value > thisMonth) { toast('Bulan tidak boleh melewati bulan ini.', 'err'); render(); return; } if (!leave()) { render(); return; } st.month = t.value; await load(); }
   else if (a === 'year') { st.year = Number(t.value); await load(); }
   else if (a === 'semx') { st.sem = Number(t.value); await load(); }
-  else if (a === 'kamar') { st.kamarId = t.value; try { sessionStorage.setItem('yw-kamar', st.kamarId); } catch {} await load(); }
+  else if (a === 'kamar') { if (!leave()) { t.value = st.kamarId; return; } st.kamarId = t.value; try { sessionStorage.setItem('yw-kamar', st.kamarId); } catch {} await load(); }
 });
-document.addEventListener('focusin', (e) => { if (!yaum.active) return; const t = e.target as HTMLInputElement; if (t.dataset?.act === 'sq') { t.select(); comboShow(''); } });
+// Isi semua yang kosong pada satu ibadah dengan angka yang diketik; yang sudah terisi tidak diubah.
+document.addEventListener('submit', (e) => {
+  if (!yaum.active || (e.target as HTMLElement).dataset.form !== 'isi-kosong' || !st.kisi) return;
+  e.preventDefault(); const teks = ($<HTMLInputElement>('#yi-angka')?.value || '').replace(/\D/g, ''), c = kolomKisi().find((x) => x.k === st.fokus) || kolomKisi()[0];
+  if (!teks) { toast('Ketik angkanya lebih dahulu.', 'err'); $('#yi-angka')?.focus(); return; }
+  let n = 0; for (const x of st.kisi.students) if (nilaiSel(st.kisi.draft.get(x.id), c) == null) { setSel(x.id, c, Number(teks)); n++; }
+  refreshCard(); toast(`${n} santri diisi. Ubah yang berbeda, lalu Simpan.`);
+});
+// Enter pada tabel kamar: turun ke santri berikutnya di kolom yang sama.
+document.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLInputElement; if (!yaum.active || !t.dataset?.sel || !['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault(); const tr = t.closest('tr')!, ke = (e.key === 'ArrowUp' ? tr.previousElementSibling : tr.nextElementSibling)?.querySelector<HTMLInputElement>(`[data-sel="${t.dataset.sel}"]`); if (ke) { ke.focus(); ke.select(); } else t.blur();
+});
+document.addEventListener('toggle', (e) => { if ((e.target as HTMLElement).classList?.contains('yw-libur')) st.liburBuka = (e.target as HTMLDetailsElement).open; }, true);
+document.addEventListener('focusin', (e) => { if (!yaum.active) return; const t = e.target as HTMLInputElement; if (t.dataset?.sel) t.select(); if (t.dataset?.act === 'sq') { t.select(); comboShow(''); } });
 document.addEventListener('focusout', (e) => { const t = e.target as HTMLInputElement; if (t.dataset?.act === 'sq') setTimeout(() => { if (document.activeElement !== t) comboHide(); }, 120); });
 // mousedown (bukan click) agar pilihan terambil sebelum kolom kehilangan fokus
 document.addEventListener('mousedown', (e) => { const o = (e.target as HTMLElement).closest<HTMLElement>('#yw-opts [data-sid]'); if (o) { e.preventDefault(); comboPick(o.dataset.sid!); } });
@@ -266,4 +411,4 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter') { e.preventDefault(); const x = combo.list[combo.hi]; if (x && !box?.hidden) comboPick(x.id); }
   else if (e.key === 'Escape') { comboHide(); t.blur(); }
 });
-addEventListener('beforeunload', (e) => { if (st.dirty) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (kotor()) e.preventDefault(); });

@@ -2007,19 +2007,44 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
       const ket = document.createElement('p'); ket.className = 'kn-ket'; ket.textContent = 'Berlaku sampai hari ini. Cukup sekali dalam satu semester; ziyadah sesudahnya ditambahkan otomatis.'; k.after(ket);
     }
   }
+  /** hanyaJuz = dibuka dari tugas "Tanda juz hafalan" di Beranda: langsung daftar santri yang tandanya kurang, peta juz santri pertama terbuka. */
+  function vhBuka(hanyaJuz = false) {
+    vhTutup(); vh = { muat: true, hk: '', pilih: new Set(), ubah: {}, pesan: '', simpan: false, hanyaJuz };
+    const root = document.createElement('div'); root.className = 'vh-root nsp-root';
+    root.innerHTML = `<div class="nsp-scrim" data-vh="tutup"></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="${hanyaJuz ? 'Tanda juz hafalan' : 'Verifikasi hafalan'}"><header class="nsp-head"><div class="nsp-grip"></div><h2>${hanyaJuz ? 'Tanda juz hafalan' : 'Verifikasi hafalan'}</h2><p>${hanyaJuz ? 'Santri yang juznya belum ditandai' : 'Cukup sekali dalam satu semester'}</p></header><div class="nsp-body"></div><footer class="nsp-foot"></footer></section>`;
+    document.body.append(root); document.documentElement.classList.add('nsp-kunci'); vhRender(); vhMuat();
+  }
+  // Penanda dari kartu tugas Beranda (sessionStorage dipakai bersama bingkai portal). Dibaca sekali.
+  function vhDariTugas() {
+    if (APP !== 'mutabaah') return;
+    try { if (sessionStorage.getItem('nuris_mut_buka') !== 'juz') return; sessionStorage.removeItem('nuris_mut_buka'); } catch { return; }
+    vhBuka(true);
+  }
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'nuris:tool') setTimeout(vhDariTugas, 60); });
+  const vhJuzBuka = (s) => { vh.juz = s ? { id: s.id, sel: new Set(s.juz_selesai || []), uji: new Set(s.juz_diuji || []) } : null; };
+  // Koordinator/pimpinan melihat banyak halaqah: dahulukan halaqahnya sendiri (tugas di Beranda juga hanya menghitung itu).
+  function vhKurangSemua() {
+    const L = (vh?.data?.santri || []).filter(vhKurang); let m = ''; try { m = String(JSON.parse(localStorage.getItem('mut_user') || '{}').musyrif_master || '').trim().toLowerCase(); } catch {}
+    const milik = m ? L.filter((s) => String(s.musyrif || '').trim().toLowerCase() === m) : []; return milik.length ? milik : L;
+  }
   function vhTutup() { document.querySelector('.vh-root')?.remove(); document.documentElement.classList.remove('nsp-kunci'); vh = null; }
   const vhList = () => (vh?.data?.santri || []).filter((s) => s.halaqah_key === vh.hk);
   async function vhMuat() {
     try { const d = await mutApi('getVerifikasiHafalan', []); if (!vh) return; vh.data = d;
       const h = new Map(); for (const s of d.santri) { const x = h.get(s.halaqah_key) || { k: s.halaqah_key, n: `${s.unit} ${s.tingkat} · ${hqRingkas(s.halaqah)}`, m: s.musyrif, j: 0, v: 0 }; x.j++; if (s.sudah) x.v++; h.set(s.halaqah_key, x); }
       vh.hal = [...h.values()]; if (!h.has(vh.hk)) vh.hk = (vh.hal.find((x) => x.v < x.j) || vh.hal[0])?.k || '';
-      vhPilihBelum();
+      vhPilihBelum(); if (vh.hanyaJuz) vhJuzBuka(vhKurangSemua()[0]);
     } catch (e) { if (vh) vh.pesan = e.message; }
     if (vh) { vh.muat = false; vhRender(); }
   }
   function vhPilihBelum() { vh.juz = null; vh.pilih = new Set(vhList().filter((s) => !s.sudah).map((s) => s.id)); vh.ubah = {}; }
   function vhRender() {
     const root = document.querySelector('.vh-root'); if (!root || !vh) return;
+    if (vh.hanyaJuz) {
+      const body = root.querySelector('.nsp-body'), foot = root.querySelector('.nsp-foot'), y = body.scrollTop, L = vhKurangSemua(), banyakHq = new Set(L.map((s) => s.halaqah_key)).size > 1;
+      body.innerHTML = vh.muat ? '<p class="kn-ket">Memuat data hafalan…</p>' : `${vh.pesan ? `<p class="nsp-warn" role="alert">${esc(vh.pesan)}</p>` : ''}${L.length ? `<ul class="vh-list">${L.map((s) => { const buka = vh.juz?.id === s.id; return `<li><label style="cursor:default"><span><b>${esc(s.nama)}</b><small>${esc(s.total?.teks || '0')}${banyakHq ? ` · ${esc(hqRingkas(s.halaqah))}` : ''}</small><small class="vh-kurang">${(s.juz_selesai || []).length} juz ditandai, seharusnya ${Math.floor((s.total?.baris_total || 0) / 300)}</small></span></label><button type="button" data-vh="juz" data-id="${esc(s.id)}" aria-expanded="${buka}">${buka ? 'Tutup' : 'Tandai'}</button>${buka ? vhJuzPeta() : ''}</li>`; }).join('')}</ul>` : vh.pesan ? '' : '<p class="kn-ok" style="margin-top:12px">Semua juz sudah ditandai.</p>'}`;
+      foot.innerHTML = '<div class="nsp-btns"><button type="button" data-vh="tutup">Tutup</button></div>'; body.scrollTop = y; return;
+    }
     const body = root.querySelector('.nsp-body'), foot = root.querySelector('.nsp-foot'), y = body.scrollTop, L = vhList(), n = L.filter((s) => vh.pilih?.has(s.id)).length;
     body.innerHTML = vh.muat ? '<p class="kn-ket">Memuat data hafalan…</p>' : `${vh.hal?.length > 1 ? `<label class="kn-f"><span>Halaqah</span><select data-vh="hk">${vh.hal.map((h) => `<option value="${esc(h.k)}"${h.k === vh.hk ? ' selected' : ''}>${esc(h.n)} · ${esc(h.m || '')} (${h.v}/${h.j})</option>`).join('')}</select></label>` : ''}
       <p class="kn-ket">Centang santri yang total hafalannya sudah benar, lalu simpan. Bila berbeda, ketuk <b>Ubah</b>.</p>${vh.pesan ? `<p class="nsp-warn" role="alert">${esc(vh.pesan)}</p>` : ''}
@@ -2040,7 +2065,8 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     try {
       const h = await mutApi('saveJuzHafalan', [J.id, urut(J.sel), urut(J.uji)]);
       if (!vh) return; const s = vh.data.santri.find((x) => x.id === J.id); if (s) { s.juz_selesai = h.juz_selesai; s.juz_diuji = h.juz_diuji || urut(J.uji); }
-      vh.juz = null; nshToast('Tanda juz tersimpan');
+      vh.juz = null; if (vh.hanyaJuz) { const sisa = vhKurangSemua(); if (sisa.some((x) => x.id === J.id)) vh.pesan = `${s?.nama || 'Santri ini'} masih kurang ${Math.floor((s?.total?.baris_total || 0) / 300) - (s?.juz_selesai || []).length} tanda juz.`; vhJuzBuka(sisa.find((x) => x.id !== J.id) || sisa[0]); }
+      nshToast('Tanda juz tersimpan');
     } catch (e) { if (vh) { J.simpan = false; vh.pesan = e.message; } }
     vhRender();
   }
@@ -2055,16 +2081,11 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     } catch (e) { if (vh) { vh.simpan = false; vh.pesan = e.message; vhRender(); } }
   }
   document.addEventListener('click', (e) => {
-    if (e.target.closest?.('[data-vh-buka]')) {
-      e.preventDefault(); vh = { muat: true, hk: '', pilih: new Set(), ubah: {}, pesan: '', simpan: false };
-      const root = document.createElement('div'); root.className = 'vh-root nsp-root';
-      root.innerHTML = '<div class="nsp-scrim" data-vh="tutup"></div><section class="nsp-sheet" role="dialog" aria-modal="true" aria-label="Verifikasi hafalan"><header class="nsp-head"><div class="nsp-grip"></div><h2>Verifikasi hafalan</h2><p>Cukup sekali dalam satu semester</p></header><div class="nsp-body"></div><footer class="nsp-foot"></footer></section>';
-      document.body.append(root); document.documentElement.classList.add('nsp-kunci'); vhRender(); vhMuat(); return;
-    }
+    if (e.target.closest?.('[data-vh-buka]')) { e.preventDefault(); vhBuka(); return; }
     const b = e.target.closest?.('.vh-root [data-vh]'); if (!b || !vh) return;
     if (b.dataset.vh === 'tutup') { if (!vh.simpan) vhTutup(); }
     else if (b.dataset.vh === 'ubah') { const t = vhList().find((s) => s.id === b.dataset.id)?.total || {}; vh.ubah[b.dataset.id] = { juz: t.juz || 0, hal: t.hal || 0, baris: t.baris || 0 }; vh.pilih.add(b.dataset.id); vhRender(); }
-    else if (b.dataset.vh === 'juz') { const s = vhList().find((x) => x.id === b.dataset.id); vh.juz = vh.juz?.id === b.dataset.id ? null : { id: s.id, sel: new Set(s.juz_selesai || []), uji: new Set(s.juz_diuji || []) }; vhRender(); }
+    else if (b.dataset.vh === 'juz') { const s = (vh.data?.santri || []).find((x) => x.id === b.dataset.id); vhJuzBuka(vh.juz?.id === b.dataset.id ? null : s); vhRender(); }
     else if (b.dataset.vh === 'j' && vh.juz && !vh.juz.simpan) { const J = vh.juz, j = Number(b.dataset.j); if (J.uji.has(j)) { J.uji.delete(j); J.sel.delete(j); } else if (J.sel.has(j)) J.uji.add(j); else J.sel.add(j); vhRender(); }
     else if (b.dataset.vh === 'juz-simpan' && vh.juz && !vh.juz.simpan) vhJuzSimpan();
     else if (b.dataset.vh === 'simpan' && !vh.simpan) vhSimpan();
@@ -2082,7 +2103,7 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
   setInterval(() => { if (APP === 'mutabaah' && !document.hidden && document.querySelector('[data-nsp-buka]')) jadwal(); }, 1200);
   function mulai() {
     muatApps(); if (APP !== 'beranda') muatAkses();
-    sapu();
+    sapu(); vhDariTugas();
     new MutationObserver(jadwal).observe(document.body, { childList: true, subtree: true });
   }
   if (document.body) mulai(); else document.addEventListener('DOMContentLoaded', mulai, { once: true });

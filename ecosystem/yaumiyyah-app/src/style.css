@@ -154,3 +154,27 @@
 html[data-nuris-theme=dark] .ya-skor button.on{color:#06180e}
 .ya-upd{font-size:12px}
 @media (max-width:640px){.ya-ind{flex-direction:column;align-items:stretch;gap:6px}.ya-skor button{flex:1}.ya-list{grid-template-columns:1fr}.ya-box footer small{width:100%}}
+
+/* Isian per kamar & bilah simpan ringkas (28 Des 2026) */
+.yw-pick2{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) auto}.yw-pick2 .ns-field{min-width:0}
+.yw-skor{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:13px}.yw-skor b{font-size:16px}
+.yw-libur{padding:0 14px;margin-bottom:12px}.yw-libur summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px}.yw-libur ul{margin:0 0 8px;padding-left:18px}.yw-libur>p{margin:0 0 12px;font-size:13px}.yw-libur .ns-section-title{padding-bottom:12px}
+.yw-savebar{z-index:5}.yw-savebar span{min-width:0}.yw-aksi{display:flex;gap:8px;flex:none}
+.yi-tab{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px 12px;padding:2px}.yi-tab::-webkit-scrollbar{display:none}
+.yi-tab button{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.yi-tab small{font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}.yi-tab small.penuh{color:#0d6b33}
+.yi-tab button[aria-pressed=true]{background:var(--saffron);border-color:var(--saffron);color:var(--saffron-ink)}.yi-tab button[aria-pressed=true] small{color:inherit;opacity:.85}
+.yi-kepala{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:10px}.yi-kepala p{margin:0}.yi-kepala p b{display:block;font-size:15px}.yi-kepala p span{font-size:12.5px}
+.yi-isi{display:flex;align-items:center;gap:8px}.yi-isi label{font-size:13px;font-weight:700}
+.yi td{text-align:center}.yi thead th{text-align:center}.yi thead th:first-child,.yi th[scope=row]{text-align:left}.yi th[scope=row]{min-width:150px;font-weight:700}.yi tr.ubah th[scope=row]{box-shadow:inset 3px 0 0 var(--saffron)}
+.yi .yk-in{width:58px}.yi td,.yi thead th{padding-left:6px;padding-right:6px}.yi thead th:first-child,.yi th[scope=row]{padding-left:14px}.yi td.on{background:var(--nuris-accent-soft,#e3f3f6)}.yi .yi-h{display:block;min-height:14px;font-style:normal;font-size:11px;font-weight:700;line-height:14px;color:var(--muted)}.yi td,.yi th[scope=row]{padding-top:6px;padding-bottom:4px}
+.yi-ket{margin:8px 2px 0;font-size:12.5px}
+@media (max-width:899px){
+  .yi [data-k]:not(.on){display:none}.yi td.on{background:none}.yi th[scope=row]{min-width:0;white-space:normal}.yi th{position:static}
+  .yi .yk-in{width:84px;height:44px;font-size:17px}.yi td.on{white-space:nowrap}.yi .yi-h{display:inline-block;width:22px;min-height:0;margin-left:4px;text-align:left}.yi td.yi-n{width:1%;padding-left:0}
+  .yi-kepala{align-items:stretch;flex-direction:column}.yi-isi label{flex:1}
+}
+@media (max-width:480px){.yw-savebar{padding:8px 8px 8px 14px}.yw-savebar .ns-btn{padding:0 12px;font-size:13px}}
+#main>.ns-section-title:first-child{margin-top:4px}
+.ns-toast{pointer-events:none}body:has(.yw-savebar) .ns-toast{bottom:84px}
+@media (max-width:900px){body:has(.yw-savebar) .ns-toast{bottom:calc(168px + env(safe-area-inset-bottom))}}

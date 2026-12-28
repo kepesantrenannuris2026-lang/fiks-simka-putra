@@ -6,7 +6,7 @@ import { itemsFor, Item } from '../../rapor-pesantren/src/kurikulum';
 import { huruf } from '../../shared/skala';
 import { APP, navGabungan, bottomOf, segmen } from './nav';
 
-export type Cfg = { grup: 'kitab' | 'pidato'; view: string; judul: string; satuan: string; satuanPanjang: string; ikon: string; pilih: string; kosong: [string, string]; hero: string; tip: string };
+export type Cfg = { grup: 'kitab' | 'pidato'; view: string; judul: string; satuan: string; satuanPanjang: string; ikon: string; pilih: string; kosong: [string, string]; tip: string };
 // Satu pola input nilai semester untuk beberapa kelompok rapor (Kajian Kitab, Pidato). Tiap halaman punya keadaan sendiri.
 function buatNilai(cfg: Cfg) {
   const api = apiOf('https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/rapor-pesantren/');
@@ -146,8 +146,7 @@ function buatNilai(cfg: Cfg) {
   function body() {
     if (!st.user) return st.err ? empty('Gagal memuat.', st.err, '<button class="ns-btn" data-yk="ulang">Coba lagi</button>') : loading();
     if (!st.kamars.length) return empty('Belum ada kamar.', 'Akun ini belum memegang kamar atau unit. Hubungi pimpinan untuk penugasan kamar.');
-    return `<section class="ns-hero anim-rise"><div><p class="ns-eyebrow">Semester ${st.sem} · ${esc(st.ta)}</p><h2>${cfg.judul}</h2><p>${cfg.hero}</p></div></section>
-    <section class="ns-card yk-pilih">${periode()}${pilihKamar()}</section>${progres()}${tabel()}`;
+    return `<section class="ns-card yk-pilih">${periode()}${pilihKamar()}</section>${progres()}${tabel()}`;
   }
   function saveBar() {
     let bar = $('#yk-save-' + cfg.grup);
@@ -263,9 +262,7 @@ function buatNilai(cfg: Cfg) {
 const TIP_SKALA = 'predikat (A ≥90, B+ 80–89, B 70–79, C &lt;70) muncul otomatis. Tersimpan otomatis dan langsung masuk ke Rapor Pesantren';
 export const kitab = buatNilai({ grup: 'kitab', view: 'kitab', judul: 'Nilai kajian kitab', satuan: 'kitab', satuanPanjang: 'nilai Kajian Kitab', ikon: I.book,
   pilih: 'Pilih kamar untuk mengisi nilai ujian semester kajian kitab.', kosong: ['Belum ada kitab yang diujikan untuk kelas ini.', 'Atur daftar kitab per kelas di Rapor Pesantren › Pengaturan rapor.'],
-  hero: 'Isi nilai ujian semester kitab per santri. Kamar ampuan Anda di atas; kamar lain di unit yang sama juga dapat diisi.',
   tip: `Nilai 0–100 dari ujian semester kitab; ${TIP_SKALA} bagian C · Kajian Kitab. Tempel (Ctrl+V) dari Excel didukung; Enter/panah untuk pindah.` });
 export const pidato = buatNilai({ grup: 'pidato', view: 'pidato', judul: 'Nilai pidato', satuan: 'nilai', satuanPanjang: 'nilai Pidato', ikon: I.mic,
   pilih: 'Pilih kamar untuk mengisi nilai pidato semester ini.', kosong: ['Tidak ada penilaian pidato untuk kelas ini.', 'Santriwati kelas 12 tidak mendapat penilaian pidato.'],
-  hero: 'Isi satu nilai pidato (khithobah) per santri; khusus MA Putri kelas 10 & 11 dinilai Bahasa Arab & Bahasa Inggris. Kamar ampuan Anda di atas; kamar lain di unit yang sama juga dapat diisi.',
   tip: `Nilai 0–100; ${TIP_SKALA} bagian F · Pidato. Tempel (Ctrl+V) dari Excel didukung; Enter/panah untuk pindah.` });

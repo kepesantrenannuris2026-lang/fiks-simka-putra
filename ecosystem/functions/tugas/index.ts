@@ -1,9 +1,11 @@
 // Tugas isian musyrif/ah (26 Des 2026): daftar pekerjaan yang belum dikerjakan agar data santri lengkap.
-// Dihitung langsung dari basis data (tanpa AI), hanya membaca. Ringkasan kalimat AI dibuat di peramban lewat /ai/bantu
+// Rute `pengingat` (28 Des 2026): satu notifikasi HP per hari berisi semua tugas, dipanggil cron 07.30 WIB dengan kunci sistem.
+// Dihitung langsung dari basis data (tanpa AI); isian santri hanya dibaca. Ringkasan kalimat AI dibuat di peramban lewat /ai/bantu
 // dengan angka saja (tanpa nama santri). Aturan: pekan setoran Senin–Ahad (pekan milik bulan Seninnya), mulai 4 Jan 2027;
 // pekan yang sudah ada absennya dianggap terisi; Yaumiyyah minimal 3 bulan (bulan libur tidak ditagih); akhlak sekali per
 // semester (diingatkan 2 bulan terakhir semester); semester ganjil 2026/2027 dianggap tuntas.
 import { q, akunSesi } from './db.ts';
+import { kirimPush } from './webpush.ts';
 const origins = ['https://kepesantrenan-nuris.kepesantrenannuris.workers.dev', 'http://localhost:4173', 'http://localhost:3400'];
 const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
 function cors(req: Request) {
@@ -67,13 +69,13 @@ async function pengaturan() {
 }
 
 /** Hitungan tugas semua musyrif/ah aktif sekaligus (satu putaran kueri), per username. */
-async function hitungSemua(w: Waktu) {
+async function hitungSemua(w: Waktu, absenPenyesuaian = false) {
   const set = await pengaturan();
   const s = semesterOf(w.tanggal);
   const pekan = s.tuntas ? [] : pekanSelesai(w.tanggal, set.libur);
   const yb = s.tuntas ? { selesai: [], target: 0 } : bulanYaumiyyah(w.tanggal, set.libur);
   const tugasHari = w.jam >= set.batas ? w.tanggal : geser(w.tanggal, -1);
-  const cekAbsen = tugasHari >= set.berlaku && w.jam >= set.pengingat && w.jam < set.batas;
+  const cekAbsen = (absenPenyesuaian || tugasHari >= set.berlaku) && w.jam >= set.pengingat && w.jam < set.batas;
   const [akun, setoran, juz, yaum, akhlak, absen] = await Promise.all([
     q(`WITH hal AS (SELECT lower(trim(musyrif)) m, unit, count(*) n FROM public.santri WHERE aktif AND coalesce(musyrif,'')<>'' GROUP BY 1,2),
         hal1 AS (SELECT DISTINCT ON (m) m, unit FROM hal ORDER BY m, n DESC),
@@ -126,9 +128,35 @@ async function hitungSemua(w: Waktu) {
   for (const r of akhlak.rows) tambah(r.username, { id: 'akhlak', judul: 'Penilaian akhlak semester', jumlah: r.n, satuan: 'santri',
     rincian: `${r.n} santri kamar Anda belum lengkap kelima aspek akhlaknya.`, saran: 'Dinilai sekali per semester, sebelum rapor dicetak.', tautan: 'yaumiyyah:akhlak', prioritas: 3 });
   for (const r of juz.rows) tambah(r.username, { id: 'juz', judul: 'Tanda juz hafalan', jumlah: r.n, satuan: 'santri',
-    rincian: `${r.n} santri halaqah Anda punya juz yang sudah tuntas dihafal tetapi belum ditandai.`, saran: 'Buka Santri › Verifikasi hafalan › Juz.', tautan: 'mutabaah:santri', prioritas: 4 });
+    rincian: `${r.n} santri halaqah Anda punya juz yang sudah tuntas dihafal tetapi belum ditandai.`, saran: 'Daftar santrinya langsung terbuka.', tautan: 'mutabaah:santri', prioritas: 4 });
   for (const p of per.values()) p.tugas.sort((a: any, b: any) => a.prioritas - b.prioritas);
-  return { semester: { ta: s.ta, sem: s.sem, tuntas: s.tuntas }, per, set };
+  return { semester: { ta: s.ta, sem: s.sem, tuntas: s.tuntas }, per, set, penyesuaian: tugasHari < set.berlaku };
+}
+
+/** Satu notifikasi per hari: satu baris per tugas. Hari libur pesantren: hanya absensi. Kosong → tidak dikirim. */
+export function pesanHarian(tugas: any[], o: { batas: string; penyesuaian: boolean; libur: boolean; tanggal: string }) {
+  const L = tugas.filter((t) => !o.libur || t.id === 'absensi');
+  if (!L.length) return null;
+  const jam = o.batas.replace(':', '.');
+  const baris = L.map((t) => t.id === 'absensi' ? `Absensi hari ini, ditutup pukul ${jam}${o.penyesuaian ? ' (masa penyesuaian)' : ''}`
+    : `${t.judul}: ${t.jumlah} ${t.satuan}${t.pekan > 1 ? `, ${t.pekan} pekan` : ''}`);
+  const satu = L.length === 1 ? ({ absensi: '/#absensi', setoran: '/#setor' } as Record<string, string>)[L[0].id] : '';
+  return { title: L.length === 1 ? 'Satu tugas menunggu' : `${L.length} tugas menunggu`, body: baris.join('\n'), url: satu || '/', tag: 'tugas-' + o.tanggal };
+}
+async function pengingatHarian(w: Waktu, uji: boolean) {
+  const { per, set, penyesuaian } = await hitungSemua(w, true);
+  const o = { batas: set.batas, penyesuaian, libur: semuaLibur([w.tanggal], set.libur), tanggal: w.tanggal };
+  const subs = (await q(`SELECT endpoint,p256dh,auth,username FROM portal.push_langganan`)).rows;
+  const grup = new Map<string, any[]>();
+  for (const s of subs) (grup.get(s.username) || grup.set(s.username, []).get(s.username)!).push(s);
+  const antre = [...per.values()].map((p) => ({ pesan: pesanHarian(p.tugas, o), hp: grup.get(p.username) })).filter((x) => x.pesan && x.hp) as { pesan: any; hp: any[] }[];
+  const akun = antre.length, contoh = antre.slice(0, 5).map((x) => ({ hp: x.hp.length, ...x.pesan }));
+  let terkirim = 0, gagal = 0;
+  if (!uji) await Promise.all(Array.from({ length: 6 }, async () => {
+    while (antre.length) { const x = antre.shift()!; const h = await kirimPush(q as any, x.hp, x.pesan); terkirim += h.terkirim; gagal += h.gagal; }
+  }));
+  if (!uji) await q(`INSERT INTO kinerja.audit(username,aksi,sasaran,sesudah) VALUES('sistem','pengingat-harian',$1,$2)`, [w.tanggal, JSON.stringify({ akun, terkirim, gagal })]);
+  return { ok: true, tanggal: w.tanggal, jam: w.jam, akun, terkirim, gagal, ...(uji ? { uji: true, contoh } : {}) };
 }
 
 const ringkas = (p: any) => ({ username: p.username, nama: p.nama, unit: p.unit, total: p.tugas.length, tugas: Object.fromEntries(p.tugas.map((t: any) => [t.id, t.jumlah])) });
@@ -155,15 +183,17 @@ Deno.serve(async (req: Request) => {
     if (Number(req.headers.get('content-length')) > 4000) throw fail('Permintaan terlalu besar.');
     const body = await req.json().catch(() => ({}));
     const path = new URL(req.url).pathname.split('/').pop() || '';
-    if (path === 'uji') {
+    if (path === 'uji' || path === 'pengingat') {
       // Pratinjau untuk pengujian: tampilan akun tertentu pada tanggal/jam tertentu. Hanya dengan kunci sistem.
       const k = req.headers.get('x-cadangan-key') || '';
       const sah = k && (await q(`SELECT 1 FROM cadangan_sistem.pengaturan WHERE kunci='kunci_pemanggil' AND nilai=$1`, [k])).rows.length > 0;
       if (!sah) throw fail('Tidak diizinkan.', 403);
+      const waktu = { tanggal: TGL_RE.test(body.tanggal || '') ? body.tanggal : waktuKini().tanggal, jam: JAM_RE.test(body.jam || '') ? body.jam : waktuKini().jam };
+      // {"uji":true} = hitung & tampilkan contoh pesan tanpa mengirim; tanggal/jam uji hanya berlaku di mode itu.
+      if (path === 'pengingat') return reply(req, await pengingatHarian(body.uji === true ? waktu : waktuKini(), body.uji === true));
       const a = (await q(`SELECT username, lower(role) role FROM public.akun WHERE username=$1`, [String(body.username || '')])).rows[0];
       if (!a) throw fail('Akun tidak ditemukan.', 404);
-      const w = { tanggal: TGL_RE.test(body.tanggal || '') ? body.tanggal : waktuKini().tanggal, jam: JAM_RE.test(body.jam || '') ? body.jam : waktuKini().jam };
-      return reply(req, await tampilan(a.username, a.role, w));
+      return reply(req, await tampilan(a.username, a.role, waktu));
     }
     if (path !== 'saya') throw fail('Rute tidak dikenal.', 404);
     const a = (await akunSesi(req))[0];

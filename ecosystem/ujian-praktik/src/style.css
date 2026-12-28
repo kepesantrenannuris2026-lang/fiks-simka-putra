@@ -38,3 +38,4 @@
 .up-nama{display:flex;align-items:center;gap:10px}
 .up-nama .up-nilai-btn{flex:none;min-width:84px;justify-content:center}
 .up-nama > div{min-width:0}
+.up-ringkas{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin:0 0 12px;font-size:13.5px}.up-ringkas span{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}

@@ -94,7 +94,12 @@
       var ul = el('ul');
       t.forEach(function (x) {
         var li = el('li'), a = el('a', 'nt-baris'), isi = el('span', 'nt-isi'); isi.append(el('b', '', x.judul), el('small', '', singkat(x)));
-        a.append(isi, el('span', 'nt-isi-btn', 'Isi')); a.href = '#' + x.tautan.split(':')[0]; a.addEventListener('click', function (e) { e.preventDefault(); buka(x.tautan); });
+        a.append(isi, el('span', 'nt-isi-btn', 'Isi')); a.href = '#' + x.tautan.split(':')[0]; a.addEventListener('click', function (e) {
+          e.preventDefault();
+          // Tanda juz: Mutabaah langsung membuka daftar santri yang belum ditandai (lihat vhDariTugas di nuris-shell.js).
+          if (x.id === 'juz') try { sessionStorage.setItem('nuris_mut_buka', 'juz'); } catch (err) {}
+          buka(x.tautan);
+        });
         a.setAttribute('aria-label', 'Isi sekarang: ' + x.judul + '. ' + x.rincian + (x.saran ? ' ' + x.saran : '')); li.append(a); ul.append(li);
       });
       kartu.append(ul);

@@ -214,3 +214,5 @@
 #kj-wa-teks{font-family:inherit;line-height:1.45;min-height:240px}
 .kj-orang-n small{display:block}
 .kj-kor header b{display:block}.kj-kor header small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+/* Baris hari tugas menggantikan kartu pembuka (28 Des 2026) */
+.kj-tugas{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;margin:0 2px 12px}.kj-tugas b{font-size:16px}.kj-tugas span{font-size:13px;color:var(--muted)}
