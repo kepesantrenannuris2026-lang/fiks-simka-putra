@@ -1,0 +1,120 @@
+/* Beranda portal Kepesantrenan Nuris (29 Des 2026).
+   Satu bidang bergambar (pita hijau Nuris + foto Masjid As-Salam dari nurista.sch.id); selebihnya putih & netral. Warna khas aplikasi hanya pada petak ikon.
+   Jarak kelipatan 4. Aksi utama jingga hanya satu: Isi setoran. */
+#workspace { --pita: #0b3d24; --lebar: 1120px; --tepi: max(24px, calc((100% - var(--lebar)) / 2)); }
+
+/* Bilah atas */
+.topbar { min-height: 72px; padding: 0 var(--tepi); gap: 16px; border-bottom: 0; }
+.topbar #desktop-nav { display: none; } /* daftar aplikasi sudah ada di kartu Aplikasi */
+.topbar .brand strong { font-size: 21px; }
+.topbar .profile { gap: 12px; }
+.topbar .profile strong { max-width: 240px; font-size: 13px; }
+.topbar .profile small { margin-top: 2px; font-size: 12px; }
+.topbar .avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #e3f2e8; color: #0d4a28; font-style: normal; font-size: 13px; font-weight: 700; }
+.topbar .nuris-bell-wrap { order: -1; }
+.topbar .quiet { min-height: 40px; padding: 0 16px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+
+/* Tata letak */
+#home:not([hidden]) { display: grid; grid-template-columns: var(--tepi) minmax(0, 1fr) minmax(0, 376px) var(--tepi); column-gap: 0; align-content: start; max-width: none; margin: 0; padding: 0; outline: 0; }
+#home > .home-heading { grid-column: 1 / -1; }
+#home > section:not(#nuris-tugas) { grid-column: 2; grid-row: 2; margin-right: 20px; }
+#home > #nuris-tugas { grid-column: 3; grid-row: 2; align-self: start; }
+#home > .account-note { display: none; }
+#home > footer { grid-column: 2 / 4; display: block; margin: 0; padding: 32px 0; border: 0; text-align: center; font-size: 12px; }
+#home > footer img { display: inline-block; width: 208px; height: auto; }
+
+/* Pita: foto menempel di kanan dan melebur ke hijau di sisi teks, supaya salam selalu terbaca. */
+.home .home-heading { --foto: 1160px; display: flex; align-items: center; min-height: 344px; margin: 0; padding: 32px var(--tepi) 80px; color: #fff; animation: none;
+  background:
+    linear-gradient(90deg, var(--pita) calc(100% - var(--foto)), rgb(11 61 36 / .86) calc(100% - var(--foto) * .8), rgb(11 61 36 / .28) calc(100% - var(--foto) * .5), rgb(11 61 36 / .12)),
+    var(--pita) url("/masjid-as-salam.webp") right 0 top 8% / var(--foto) auto no-repeat; }
+.home .home-heading h1 { margin: 4px 0 0; color: #fff; font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: -.5px; max-width: 560px; text-wrap: balance; }
+.home .home-heading .tanggal { margin: 0; color: #c9e2d3; font-size: 14px; line-height: 1.5; }
+.pita-setor { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 20px; padding: 0 20px 0 16px; border-radius: 12px; background: #ee8a35; color: #25160a; font-size: 14px; font-weight: 600; text-decoration: none; transition: background-color .15s ease; }
+.pita-setor svg { width: 20px; height: 20px; }
+.pita-setor:hover { background: #f49c50; }
+.pita-setor:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* Kartu */
+#home > section { margin-top: -48px; border: 1px solid #e1e5e9; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgb(23 28 34 / .04), 0 12px 32px -16px rgb(23 28 34 / .16); overflow: hidden; }
+.home .section-heading, #nuris-tugas .nt-kepala { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 56px; padding: 0 20px; border: 0; animation: none; }
+.home .section-heading h2, #nuris-tugas h2 { margin: 0; color: #171c22; font-size: 16px; font-weight: 600; letter-spacing: -.1px; }
+.home .section-heading > span { display: none; }
+
+/* Aplikasi */
+#home #app-grid { display: grid; grid-template-columns: repeat(var(--kolom, 3), minmax(0, 1fr)); gap: 12px; padding: 4px 20px 24px; border: 0; border-radius: 0; background: none; }
+#app-grid .petak { appearance: none; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; padding: 20px 8px 16px; border: 0; border-radius: 16px; background: none; color: #171c22; font: inherit; text-align: center; text-decoration: none; cursor: pointer; transition: background-color .15s ease; -webkit-tap-highlight-color: transparent; }
+#app-grid .petak i { position: relative; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 20px; background: var(--app-warna); color: #fff; transition: transform .12s ease; }
+#app-grid .petak i > svg:not(.kunci) { width: 36px; height: 36px; }
+#app-grid .petak span { max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+@media (hover: hover) { #app-grid .petak:hover { background: #f4f5f7; } }
+#app-grid .petak:active i { transform: scale(.95); }
+#app-grid .petak:focus-visible { outline: 3px solid var(--app-warna); outline-offset: -3px; }
+#app-grid .petak.tutup { color: #59636e; }
+#app-grid .petak.tutup i { background: #e9ecef; color: #7b8590; }
+#app-grid .petak .kunci { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: #fff; color: #59636e; fill: none; stroke: currentColor; stroke-width: 2.2; box-shadow: 0 0 0 1px #e1e5e9; }
+
+/* Tugas (isi dibuat /nuris-tugas.js) */
+#nuris-tugas .nt-n { min-width: 24px; padding: 0 8px; border-radius: 12px; background: #fdeedf; color: #8a4a12; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 24px; text-align: center; font-variant-numeric: lining-nums; }
+#nuris-tugas .nt-tanya { margin-left: auto; margin-right: -12px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: #12703a; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+#nuris-tugas .nt-tanya:hover { background: #eef0f3; }
+#nuris-tugas .nt-ai { margin: 0 20px 16px; padding: 12px; border-radius: 12px; background: #f4f5f7; color: #171c22; font-size: 13px; line-height: 1.5; }
+#nuris-tugas ul { list-style: none; margin: 0; padding: 0; }
+#nuris-tugas .nt-baris { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 12px 20px; border-top: 1px solid #e9ecef; color: inherit; text-decoration: none; transition: background-color .15s ease; }
+#nuris-tugas .nt-baris:hover { background: #f9fafb; }
+#nuris-tugas .nt-baris:focus-visible { outline: 3px solid #17873f; outline-offset: -3px; }
+#nuris-tugas .nt-ikon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--app-warna) 12%, #fff); color: var(--app-warna); }
+#nuris-tugas .nt-ikon svg { width: 22px; height: 22px; }
+#nuris-tugas .nt-isi { flex: 1; min-width: 0; }
+#nuris-tugas .nt-isi b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; }
+#nuris-tugas .nt-isi small { display: block; margin-top: 2px; color: #59636e; font-size: 12.5px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+#nuris-tugas .nt-isi-btn { flex: none; min-width: 56px; padding: 0 16px; border-radius: 12px; background: #0d4a28; color: #fff; font-size: 13px; font-weight: 600; line-height: 36px; text-align: center; }
+#nuris-tugas .nt-beres { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 20px 20px; border-top: 1px solid #e9ecef; color: #171c22; font-size: 14px; }
+#nuris-tugas .nt-beres svg { flex: none; color: #17873f; }
+#nuris-tugas .nt-gagal { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 20px 20px; color: #59636e; font-size: 14px; }
+#nuris-tugas .nt-gagal button { min-height: 36px; padding: 0 16px; border: 1px solid #d8dde2; border-radius: 12px; background: #fff; color: #171c22; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+#nuris-tugas .nt-tunggu { display: grid; gap: 8px; padding: 16px 20px 24px; border-top: 1px solid #e9ecef; }
+#nuris-tugas .nt-tunggu i { height: 12px; border-radius: 6px; background: #eef0f3; }
+#nuris-tugas .nt-tunggu i + i { width: 60%; }
+#nuris-tugas details { padding: 0 20px; border-top: 1px solid #e9ecef; }
+#nuris-tugas summary { padding: 16px 0; color: #171c22; font-size: 13px; font-weight: 600; line-height: 1.45; cursor: pointer; }
+#nuris-tugas details[open] { padding-bottom: 16px; }
+#nuris-tugas .nt-unit { margin: 0 0 4px; color: #59636e; font-size: 12.5px; line-height: 1.5; }
+#nuris-tugas .nt-tim { margin: 8px 0 0; }
+#nuris-tugas .nt-tim li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid #e9ecef; font-size: 13px; }
+#nuris-tugas .nt-tim li em { color: #59636e; font-style: normal; font-size: 12.5px; text-align: right; }
+#workspace .toast { border-radius: 12px; background: #1d242c; }
+
+/* Tablet tegak & layar sedang */
+@media (min-width: 761px) and (max-width: 1200px) { .topbar { flex-wrap: nowrap; padding-top: 0; } }
+@media (max-width: 980px) {
+  #home:not([hidden]) { grid-template-columns: var(--tepi) minmax(0, 1fr) var(--tepi); }
+  #home > #nuris-tugas { grid-column: 2; grid-row: 2; }
+  .home .home-heading { align-items: flex-end; min-height: 344px; padding-bottom: 72px;
+    background: linear-gradient(180deg, rgb(11 61 36 / .12) 0, rgb(11 61 36 / .3) 32%, rgb(11 61 36 / .88) 60%, var(--pita) 76%), var(--pita) url("/masjid-as-salam.webp") 54% 0 / max(100%, 760px) auto no-repeat; }
+  #home > section:not(#nuris-tugas) { grid-column: 2; grid-row: 3; margin: 16px 0 0; }
+  #home:not(:has(#nuris-tugas)) > section { margin-top: -48px; }
+  #home > footer { grid-column: 2; }
+}
+@media (min-width: 981px) and (max-width: 1500px) { .home .home-heading { --foto: 920px; min-height: 304px; } }
+/* HP */
+@media (max-width: 760px) {
+  #workspace { --tepi: 16px; }
+  .topbar { min-height: 64px; padding: 0 16px; }
+  .topbar .brand strong { font-size: 19px; }
+  .topbar .avatar, .topbar .profile > div:not([class]) { display: none; }
+  .home .home-heading { align-items: flex-end; min-height: 296px; padding: 0 20px 68px;
+    background: linear-gradient(180deg, rgb(11 61 36 / .18) 0, rgb(11 61 36 / .3) 30%, rgb(11 61 36 / .9) 60%, var(--pita) 72%), var(--pita) url("/masjid-as-salam.webp") 54% 0 / auto 330px no-repeat; }
+  .home .home-heading h1 { margin-top: 2px; font-size: 22px; letter-spacing: -.3px; }
+  .home .home-heading .tanggal { font-size: 13px; }
+  .pita-setor { display: none; } /* di HP: tombol bulat kanan bawah */
+  #home #app-grid { gap: 4px; padding: 0 8px 16px; }
+  #app-grid .petak { gap: 8px; padding: 12px 4px; }
+  #app-grid .petak i { width: 60px; height: 60px; border-radius: 18px; }
+  #app-grid .petak i > svg:not(.kunci) { width: 32px; height: 32px; }
+  #app-grid .petak span { font-size: 13px; }
+  .home .section-heading, #nuris-tugas .nt-kepala { min-height: 52px; padding: 0 16px; }
+  #nuris-tugas .nt-baris { padding: 12px 16px; }
+  html[data-nuris-app="beranda"] #home > footer { padding: 24px 0 104px; }
+}
+@media (prefers-reduced-motion: reduce) { #app-grid .petak, #app-grid .petak i, .pita-setor { transition: none; } #app-grid .petak:active i { transform: none; } }

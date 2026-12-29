@@ -10,24 +10,6 @@
   var token = function () { try { return localStorage.getItem('mut_token') || ''; } catch (e) { return ''; } };
   var putri = function () { try { return /^(usth|ustadzah|ustz)\b/i.test(JSON.parse(localStorage.getItem('mut_user') || '{}').nama || ''); } catch (e) { return false; } };
   function el(tag, cls, teks) { var e = document.createElement(tag); if (cls) e.className = cls; if (teks != null) e.textContent = teks; return e; }
-  function css() {
-    if (document.getElementById('nt-css')) return;
-    var s = document.createElement('style'); s.id = 'nt-css';
-    s.textContent = '#nuris-tugas{margin:0 0 16px;border:1px solid var(--line,#dce5df);border-radius:20px;background:var(--surface,#fff);overflow:hidden}' +
-      '#nuris-tugas .nt-kepala{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 8px 0 16px}#nuris-tugas h2{margin:0;font-size:14px;font-weight:600;color:var(--ink,#122219)}' +
-      '#nuris-tugas .nt-n{min-width:20px;padding:0 6px;border-radius:10px;background:#fdeedf;color:#8a4a12;font-size:12px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}' +
-      '#nuris-tugas .nt-tanya{margin-left:auto;min-height:36px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--leaf,#17873f);font:inherit;font-size:13px;font-weight:600;cursor:pointer}#nuris-tugas .nt-tanya:hover{background:var(--soft,#e3f2e8)}' +
-      '#nuris-tugas .nt-ai{margin:0 16px 12px;padding:8px 12px;border-radius:12px;background:var(--canvas,#f2f6f3);font-size:13px;line-height:1.5;color:var(--ink,#122219)}' +
-      '#nuris-tugas ul{list-style:none;margin:0;padding:0}#nuris-tugas .nt-baris{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 16px;border-top:1px solid var(--line,#dce5df);color:inherit;text-decoration:none}' +
-      '#nuris-tugas .nt-baris:hover{background:var(--canvas,#f2f6f3)}#nuris-tugas .nt-baris:focus-visible{outline:3px solid #ee8a35;outline-offset:-3px;border-radius:12px}' +
-      '#nuris-tugas .nt-isi{flex:1;min-width:0}#nuris-tugas .nt-isi b{display:block;font-size:14px;font-weight:600;line-height:1.35}#nuris-tugas .nt-isi small{display:block;font-size:12px;line-height:1.4;color:var(--muted,#5e6f65);font-variant-numeric:tabular-nums}' +
-      '#nuris-tugas .nt-isi-btn{flex:none;min-width:52px;padding:0 14px;border-radius:12px;background:var(--leaf,#17873f);color:#fff;font-size:13px;font-weight:600;line-height:36px;text-align:center}' +
-      '#nuris-tugas .nt-beres{display:flex;align-items:center;gap:8px;margin:0;padding:12px 16px;font-size:14px;color:var(--ink,#122219)}#nuris-tugas .nt-beres svg{flex:none;color:var(--leaf,#17873f)}' +
-      '#nuris-tugas details{border-top:1px solid var(--line,#dce5df);padding:0 16px}#nuris-tugas summary{padding:12px 0;cursor:pointer;font-size:13px;font-weight:600;color:var(--pine,#0d4a28)}#nuris-tugas details[open]{padding-bottom:12px}' +
-      '#nuris-tugas .nt-unit{margin:0 0 4px;font-size:12px;line-height:1.5;color:var(--muted,#5e6f65)}#nuris-tugas .nt-tim{margin:8px 0 0}#nuris-tugas .nt-tim li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line,#dce5df)}' +
-      '#nuris-tugas .nt-tim li span{font-size:13px}#nuris-tugas .nt-tim li em{font-style:normal;font-size:12px;color:var(--muted,#5e6f65);text-align:right}';
-    document.head.append(s);
-  }
   // Tautan langsung ke tempat isian.
   function buka(tujuan) {
     var p = tujuan.split(':'), app = p[0], bagian = p[1];
@@ -71,21 +53,30 @@
       }).catch(function () { if (seq === aiSeq) { tulisAI(p, ringkasanBiasa(t)); selesai(); } });
   }
   function tulisAI(p, saran) { p.textContent = saran; p.hidden = false; }
-  function gambar() {
-    var home = document.getElementById('home'); if (!home || !data) return;
-    css();
-    var kartu = document.getElementById('nuris-tugas');
+  function wadah() {
+    var home = document.getElementById('home'), kartu = document.getElementById('nuris-tugas'); if (!home) return null;
     if (!kartu) { kartu = el('section'); kartu.id = 'nuris-tugas'; kartu.setAttribute('aria-labelledby', 'nt-judul'); var h = home.querySelector('.home-heading'); if (h) h.after(kartu); else home.prepend(kartu); }
-    kartu.replaceChildren();
+    kartu.replaceChildren(); return kartu;
+  }
+  function kepalaKartu(n) { var k = el('div', 'nt-kepala'), h = el('h2', '', 'Tugas Anda'); h.id = 'nt-judul'; k.append(h); if (n) k.append(el('span', 'nt-n', String(n))); return k; }
+  /** Kartu sudah ada sejak awal supaya tata letak tidak melompat; bila gagal dimuat, ada tombol coba lagi. */
+  function gambarStatus(gagal) {
+    var kartu = wadah(); if (!kartu) return;
+    kartu.append(kepalaKartu());
+    if (!gagal) { var t = el('div', 'nt-tunggu'); t.setAttribute('role', 'status'); t.setAttribute('aria-label', 'Memuat tugas'); t.append(el('i'), el('i')); kartu.append(t); return; }
+    var p = el('p', 'nt-gagal', 'Tugas belum dapat dimuat.'), b = el('button', '', 'Coba lagi'); b.type = 'button'; b.addEventListener('click', function () { muat(true); }); p.append(b); kartu.append(p);
+  }
+  function gambar() {
+    if (!data) return; var kartu = wadah(); if (!kartu) return;
     var t = data.tugas || [];
     kartu.title = 'Diperbarui pukul ' + String(data.jam || '').replace(':', '.') + ' WIB';
     if (!t.length) {
-      var beres = el('p', 'nt-beres'), teks = el('span', '', 'Isian Anda sudah lengkap'); teks.id = 'nt-judul';
+      kartu.append(kepalaKartu());
+      var beres = el('p', 'nt-beres'), teks = el('span', '', 'Isian Anda sudah lengkap');
       beres.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
       beres.append(teks); kartu.append(beres);
     } else {
-      var kepala = el('div', 'nt-kepala'), h2 = el('h2', '', 'Tugas Anda'); h2.id = 'nt-judul';
-      kepala.append(h2, el('span', 'nt-n', String(t.length))); kartu.append(kepala);
+      var kepala = kepalaKartu(t.length); kartu.append(kepala);
       if (t.length > 1) {
         var tanya = el('button', 'nt-tanya', 'Ringkas dengan AI'), p = el('p', 'nt-ai'); tanya.type = 'button'; p.hidden = true; p.setAttribute('aria-live', 'polite');
         tanya.addEventListener('click', function () { tanya.disabled = true; tanya.textContent = 'Merangkum…'; mintaAI(t, p, function () { tanya.remove(); }); });
@@ -94,6 +85,8 @@
       var ul = el('ul');
       t.forEach(function (x) {
         var li = el('li'), a = el('a', 'nt-baris'), isi = el('span', 'nt-isi'); isi.append(el('b', '', x.judul), el('small', '', singkat(x)));
+        var ik = window.NurisIkon && window.NurisIkon(x.tautan.split(':')[0]);
+        if (ik) { var ic = el('i', 'nt-ikon'); ic.style.setProperty('--app-warna', ik.warna); ic.innerHTML = ik.svg; a.append(ic); }
         a.append(isi, el('span', 'nt-isi-btn', 'Isi')); a.href = '#' + x.tautan.split(':')[0]; a.addEventListener('click', function (e) {
           e.preventDefault();
           // Tanda juz: Mutabaah langsung membuka daftar santri yang belum ditandai (lihat vhDariTugas di nuris-shell.js).
@@ -122,10 +115,10 @@
   function muat(paksa) {
     if (!token() || sedang) return;
     if (!paksa && data && Date.now() - dimuat < 300000) { gambar(); return; }
-    sedang = true;
+    sedang = true; if (!data) gambarStatus(false);
     fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() }, body: '{}' })
-      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { data = j; dimuat = Date.now(); gambar(); } })
-      .catch(function () {}).then(function () { sedang = false; });
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw new Error('gagal'); data = j; dimuat = Date.now(); gambar(); })
+      .catch(function () { if (!data) gambarStatus(true); }).then(function () { sedang = false; });
   }
   function hapus() { data = null; var k = document.getElementById('nuris-tugas'); if (k) k.remove(); }
   addEventListener('hashchange', function () { var h = location.hash.slice(1); if (!h || h === 'beranda') muat(false); });

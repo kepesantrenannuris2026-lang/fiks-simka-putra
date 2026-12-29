@@ -36,7 +36,7 @@ async function halaman(tugas, ai) {
   cek(/^Didahulukan: /.test(w.document.querySelector('#nuris-tugas .nt-ai').textContent), 'AI habis/gagal → ringkasan tanpa AI tetap tampil');
   // tidak ada tugas
   w = await halaman({ ...contoh, tugas: [], tim: undefined }, () => { throw new Error('tidak boleh'); });
-  cek(/sudah lengkap/.test(w.document.getElementById('nt-judul').textContent) && !w.__minta.some((m) => /ai\/bantu/.test(m.u)), 'tanpa tugas: pesan lengkap, AI tidak dipanggil');
+  cek(/sudah lengkap/.test(w.document.getElementById('nuris-tugas').textContent) && !w.__minta.some((m) => /ai\/bantu/.test(m.u)), 'tanpa tugas: pesan lengkap, AI tidak dipanggil');
   // yaumiyyah
   w = await halaman({ ...contoh, tugas: [{ id: 'akhlak', judul: 'Penilaian akhlak semester', jumlah: 3, satuan: 'santri', rincian: 'x', tautan: 'yaumiyyah:akhlak' }] }, () => ({ ok: true, saran: 'ok' }));
   w.document.querySelector('#nuris-tugas li a').click();

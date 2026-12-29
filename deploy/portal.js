@@ -29,45 +29,46 @@
  const appOfId=id=>window.NURIS_APPS.find(a=>a.id===id||(a.varian||[]).some(v=>v.id===id));
  // Beranda ramping (28 Des 2026): petak ikon tanpa deskripsi. Warna = warna khas aplikasi (sama dengan PALET di nuris-shell.js).
  const WARNA_APP={mutabaah:'#1d5fa8',yaumiyyah:'#0b7285','rapor-pesantren':'#6f42a6',simka:'#b3343a','tasmi-musyrif':'#0d4a28',absensi:'#9a5b13',monitoring:'#3b4a8c',infrastruktur:'#52606d'};
- // Ikon dwinada: bidang .r tipis (18%), garis penuh; satu set, satu tebal garis.
+ // Ikon: Phosphor Icons 2.1.1 duotone (paket resmi @phosphor-icons/core, lisensi MIT), viewBox 256.
  const IKON_APP={
-  mutabaah:'<path class="r" d="M12 6.5C9.5 4.6 6 4 3 4.5v14c3-.5 6.5.1 9 2 2.5-1.9 6-2.5 9-2v-14c-3-.5-6.5.1-9 2Z"/><path d="M12 6.5v14"/><path d="M6.5 9c1 0 2 .2 2.8.6M17.5 9c-1 0-2 .2-2.8.6"/>',
-  yaumiyyah:'<rect class="r" x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="m9 15 2.2 2.2L15.5 13"/>',
-  'rapor-pesantren':'<path class="r" d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19"/><path d="M9.5 12.5h6M9.5 16.5h4"/>',
-  simka:'<path class="r" d="M12 3 4.5 6v5.5c0 4.7 3.2 7.9 7.5 9.5 4.3-1.6 7.5-4.8 7.5-9.5V6z"/><path d="m8.8 12 2.3 2.3 4.2-4.6"/>',
-  'tasmi-musyrif':'<rect class="r" x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/>',
-  absensi:'<circle class="r" cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.3 2"/>',
-  monitoring:'<path class="r" d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/><path d="M3 20h18"/>',
-  infrastruktur:'<rect class="r" x="3.5" y="4" width="17" height="7" rx="2"/><rect class="r" x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 7.5h.01M7.5 16.5h.01"/>'};
+  'mutabaah':'<path d="M232,56V200H160a32,32,0,0,0-32,32V88a32,32,0,0,1,32-32Z" opacity=".3"/><path d="M232,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM96,192H32V64H96a24,24,0,0,1,24,24V200A39.81,39.81,0,0,0,96,192Zm128,0H160a39.81,39.81,0,0,0-24,8V88a24,24,0,0,1,24-24h64ZM160,88h40a8,8,0,0,1,0,16H160a8,8,0,0,1,0-16Zm48,40a8,8,0,0,1-8,8H160a8,8,0,0,1,0-16h40A8,8,0,0,1,208,128Zm0,32a8,8,0,0,1-8,8H160a8,8,0,0,1,0-16h40A8,8,0,0,1,208,160Z"/>',
+  'yaumiyyah':'<path d="M208,128H48c0-64,80-72,80-104C128,56,208,64,208,128Z" opacity=".3"/><path d="M224,128a23.84,23.84,0,0,0-8,1.38V128c0-41.78-31.07-62.46-53.76-77.56C148.16,41.06,136,33,136,24a8,8,0,0,0-16,0c0,9-12.16,17.06-26.24,26.44C71.07,65.54,40,86.22,40,128v1.38A24,24,0,0,0,8,152v56a8,8,0,0,0,8,8H80a8,8,0,0,0,8-8V176a8,8,0,0,1,16,0v32a8,8,0,0,0,8,8h32a8,8,0,0,0,8-8V176a8,8,0,0,1,16,0v32a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V152A24,24,0,0,0,224,128ZM40,200H24V152a8,8,0,0,1,16,0ZM102.63,63.76c9.67-6.44,19-12.68,25.37-20,6.34,7.35,15.7,13.59,25.37,20,20,13.32,42.48,28.29,46.11,56.24h-143C60.15,92.05,82.6,77.08,102.63,63.76ZM200,200H184V176a24,24,0,0,0-48,0v24H120V176a24,24,0,0,0-48,0v24H56V136H200Zm32,0H216V152a8,8,0,0,1,16,0Z"/>',
+  'rapor-pesantren':'<path d="M224,56V90.06h0a44,44,0,1,0-56,67.88h0V192H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z" opacity=".3"/><path d="M128,136a8,8,0,0,1-8,8H72a8,8,0,0,1,0-16h48A8,8,0,0,1,128,136Zm-8-40H72a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Zm112,65.47V224A8,8,0,0,1,220,231l-24-13.74L172,231A8,8,0,0,1,160,224V200H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216a16,16,0,0,1,16,16V86.53a51.88,51.88,0,0,1,0,74.94ZM160,184V161.47A52,52,0,0,1,216,76V56H40V184Zm56-12a51.88,51.88,0,0,1-40,0v38.22l16-9.16a8,8,0,0,1,7.94,0l16,9.16Zm16-48a36,36,0,1,0-36,36A36,36,0,0,0,232,124Z"/>',
+  'simka':'<path d="M216,56v56c0,96-88,120-88,120S40,208,40,112V56a8,8,0,0,1,8-8H208A8,8,0,0,1,216,56Z" opacity=".3"/><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z"/>',
+  'tasmi-musyrif':'<path d="M168,108a60,60,0,1,1-60-60A60,60,0,0,1,168,108Z" opacity=".3"/><path d="M144,165.68a68,68,0,1,0-71.9,0c-20.65,6.76-39.23,19.39-54.17,37.17a8,8,0,0,0,12.25,10.3C50.25,189.19,77.91,176,108,176s57.75,13.19,77.88,37.15a8,8,0,1,0,12.25-10.3C183.18,185.07,164.6,172.44,144,165.68ZM56,108a52,52,0,1,1,52,52A52.06,52.06,0,0,1,56,108ZM207.36,65.6a108.36,108.36,0,0,1,0,84.8,8,8,0,0,1-7.36,4.86,8,8,0,0,1-7.36-11.15,92.26,92.26,0,0,0,0-72.22,8,8,0,0,1,14.72-6.29ZM248,108a139,139,0,0,1-11.29,55.15,8,8,0,0,1-14.7-6.3,124.43,124.43,0,0,0,0-97.7,8,8,0,1,1,14.7-6.3A139,139,0,0,1,248,108Z"/>',
+  'absensi':'<path d="M224,128a95.6,95.6,0,0,1-9.09,40.82A24,24,0,1,0,191.5,200l0,0a33.15,33.15,0,0,0-29,17.6A96,96,0,1,1,224,128Z" opacity=".3"/><path d="M136,72v43.05l36.42-18.21a8,8,0,0,1,7.16,14.31l-48,24A8,8,0,0,1,120,128V72a8,8,0,0,1,16,0Zm-8,144a88,88,0,1,1,88-88,8,8,0,0,0,16,0A104,104,0,1,0,128,232a8,8,0,0,0,0-16Zm103.73,5.94a8,8,0,1,1-15.46,4.11C213.44,215.42,203.46,208,192,208s-21.44,7.42-24.27,18.05A8,8,0,0,1,160,232a8.15,8.15,0,0,1-2.06-.27,8,8,0,0,1-5.67-9.79,40,40,0,0,1,17.11-23.32,32,32,0,1,1,45.23,0A40,40,0,0,1,231.73,221.94ZM176,176a16,16,0,1,0,16-16A16,16,0,0,0,176,176Z"/>',
+  'monitoring':'<path d="M224,64V208H32V48H208A16,16,0,0,1,224,64Z" opacity=".3"/><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0V156.69l50.34-50.35a8,8,0,0,1,11.32,0L128,132.69,180.69,80H160a8,8,0,0,1,0-16h40a8,8,0,0,1,8,8v40a8,8,0,0,1-16,0V91.31l-58.34,58.35a8,8,0,0,1-11.32,0L96,123.31l-56,56V200H224A8,8,0,0,1,232,208Z"/>',
+  'infrastruktur':'<path d="M216,152v48a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8H208A8,8,0,0,1,216,152ZM208,48H48a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V56A8,8,0,0,0,208,48Z" opacity=".3"/><path d="M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm0,64H48V152H208v48Zm0-160H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm0,64H48V56H208v48ZM192,80a12,12,0,1,1-12-12A12,12,0,0,1,192,80Zm0,96a12,12,0,1,1-12-12A12,12,0,0,1,192,176Z"/>'};
+ const IKON_PENSIL='<path d="M221.66,90.34,192,120,136,64l29.66-29.66a8,8,0,0,1,11.31,0L221.66,79A8,8,0,0,1,221.66,90.34Z" opacity=".3"/><path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.32l112-112A16,16,0,0,0,227.32,73.37ZM48,163.31l88-88L180.69,120l-88,88H48Zm144-54.62L147.32,64l24-24L216,84.69Z"/>';
+ const svgIkon=(isi)=>'<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">'+isi+'</svg>';
+ // Dipakai juga oleh kartu tugas (/nuris-tugas.js).
+ window.NurisIkon=(id)=>({warna:WARNA_APP[id]||'#0d4a28',svg:svgIkon(IKON_APP[id]||IKON_APP.mutabaah)});
  const GEMBOK='<svg class="kunci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
- (function(){if(document.getElementById('beranda-ramping'))return;const st=document.createElement('style');st.id='beranda-ramping';st.textContent=
-  '.home{max-width:760px;padding:28px 24px 24px}.home-heading{margin-bottom:16px}.home h1{font-size:22px;line-height:1.3;letter-spacing:-.4px;margin:0}.home-heading p{font-size:13px;line-height:1.5;margin-top:2px}'+
-  '.home .account-note,.home .section-heading{display:none}.home footer{display:block;margin-top:20px;padding:0;border:0;text-align:center}.home footer>span+span{display:none}'+
-  '#app-grid{display:grid;grid-template-columns:repeat(var(--kolom,3),minmax(0,1fr));gap:20px 8px;padding:20px 12px;background:var(--surface);border:1px solid var(--line);border-radius:20px}'+
-  '#app-grid .petak{appearance:none;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:4px 2px;border:0;border-radius:16px;background:none;color:var(--ink);font:inherit;text-align:center;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}'+
-  '#app-grid .petak i{position:relative;display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:color-mix(in srgb,var(--app-warna) 13%,#fff);color:var(--app-warna);transition:background-color .15s ease,color .15s ease,transform .12s ease}'+
-  '#app-grid .petak svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#app-grid .petak svg .r{fill:currentColor;fill-opacity:.18}'+
-  '#app-grid .petak span{max-width:100%;font-size:13px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}'+
-  '@media (hover:hover){#app-grid .petak:not(.tutup):hover i{background:var(--app-warna);color:#fff}}#app-grid .petak:active i{transform:scale(.94)}'+
-  '#app-grid .petak:focus-visible{outline:3px solid var(--app-warna);outline-offset:2px}'+
-  '#app-grid .petak.tutup{color:var(--muted)}#app-grid .petak.tutup i{background:#eef1ef;color:#8a978f}#app-grid .petak .kunci{position:absolute;right:-2px;bottom:-2px;width:22px;height:22px;padding:4px;border-radius:50%;background:#fff;color:var(--muted);stroke-width:2.2;box-shadow:0 0 0 1px var(--line)}'+
-  '@media (max-width:760px){.topbar{min-height:64px;padding:8px 16px}.topbar .profile>div:not([class]){display:none}.home{padding:20px 16px 104px}}'+
-  '@media (prefers-reduced-motion:reduce){#app-grid .petak i{transition:none}#app-grid .petak:active i{transform:none}}';
-  document.head.append(st);})();
+ // Tampilan Beranda (29 Des 2026) ada di /beranda.css. Dimuat di sini karena index.html dipakai bersama halaman masuk.
+ (function(){if(document.getElementById('beranda-css'))return;const l=document.createElement('link');l.id='beranda-css';l.rel='stylesheet';l.href='/beranda.css?v=20261229';document.head.append(l);})();
+ /** Pita pembuka: tanggal, salam, pintasan Setor (layar lebar) di atas foto Masjid As-Salam (dari situs resmi nurista.sch.id); logo resmi di kaki halaman. */
+ function pasangPita(nama){
+  const h=document.querySelector('.home-heading');if(!h)return;
+  const hari=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'}).format(new Date());
+  const kiri=h.firstElementChild,p=kiri.querySelector('p');p.className='tanggal';p.textContent=hari;kiri.prepend(p);$('greeting').textContent='Assalamu’alaikum, '+nama;
+  const kaki=document.querySelector('#home>footer');if(kaki&&!kaki.querySelector('img')){const k=document.createElement('img');k.src='/logo-pesantren.webp';k.width=640;k.height=145;k.alt='Pesantren Nurul Islam Tengaran';k.loading='lazy';kaki.replaceChildren(k);}
+  let b=kiri.querySelector('.pita-setor');const boleh=allowedOf(appOfId('mutabaah'));
+  if(!boleh)b?.remove();else if(!b){b=document.createElement('a');b.className='pita-setor';b.href='#setor';b.innerHTML=svgIkon(IKON_PENSIL)+'<span>Isi setoran</span>';kiri.append(b);}
+ }
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
  // Tugas isian musyrif/ah (26 Des 2026): kartu di Beranda dari /nuris-tugas.js (daftar dari server, ringkasan AI).
- function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20261228b';sc.defer=true;document.head.append(sc);}
+ function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20261229';sc.defer=true;document.head.append(sc);}
  // Pintasan Setor (15 Des 2026): tombol bulat di pojok kanan bawah Beranda → Mutabaah langsung ke halaman Isi setoran.
  function pasangFabSetor(){
   let a=document.getElementById('fab-setor');const boleh=(()=>{try{const m=appOfId('mutabaah');return !!(m&&allowedOf(m));}catch{return false;}})();
   if(!boleh){if(a)a.remove();return;}
   if(!document.getElementById('fab-setor-css')){const st=document.createElement('style');st.id='fab-setor-css';st.textContent=
-   '#fab-setor{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(var(--fab-bawah,22px) + env(safe-area-inset-bottom));z-index:60;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#1d5fa8;color:#fff;box-shadow:0 10px 24px -8px rgba(29,95,168,.7),0 2px 6px rgba(0,0,0,.18);text-decoration:none;transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}'+
-   '#fab-setor svg{width:28px;height:28px}#fab-setor:hover{transform:translateY(-2px);box-shadow:0 14px 28px -8px rgba(29,95,168,.75),0 3px 8px rgba(0,0,0,.2)}#fab-setor:active{transform:scale(.94)}'+
-   '#fab-setor:focus-visible{outline:3px solid #f2b705;outline-offset:3px}body.module-open #fab-setor,#workspace[hidden]~#fab-setor{display:none}'+
+   '#fab-setor{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(var(--fab-bawah,22px) + env(safe-area-inset-bottom));z-index:60;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#ee8a35;color:#25160a;box-shadow:0 8px 20px -8px rgba(37,22,10,.45);text-decoration:none;transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}'+
+   '#fab-setor svg{width:28px;height:28px}#fab-setor:hover{background:#f29a4c}#fab-setor:active{transform:scale(.94)}'+
+   '@media(min-width:761px){#fab-setor{display:none}}#fab-setor:focus-visible{outline:3px solid #0d4a28;outline-offset:3px}body.module-open #fab-setor,#workspace[hidden]~#fab-setor{display:none}'+
    '@media (prefers-reduced-motion:reduce){#fab-setor{transition:none}}';document.head.append(st);}
   if(!a){a=document.createElement('a');a.id='fab-setor';a.href='#setor';a.title='Isi setoran';a.setAttribute('aria-label','Isi setoran hafalan (Mutabaah)');
-   a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';document.body.append(a);}
+   a.innerHTML=svgIkon(IKON_PENSIL);document.body.append(a);}
   // Bila tab bar bawah (ponsel) tampil, tombol diletakkan di atasnya.
   const atur=()=>{const n=document.getElementById('mobile-nav');const h=n&&n.offsetParent!==null&&getComputedStyle(n).position==='fixed'?n.getBoundingClientRect().height:0;a.style.setProperty('--fab-bawah',(h?h+14:22)+'px');};
   atur();if(!pasangFabSetor.r){pasangFabSetor.r=1;addEventListener('resize',atur);}
@@ -77,8 +78,9 @@
   $('user-name').textContent=session.mutabaahUser.nama;
   $('user-role').textContent=['pimpinan','admin'].includes(session.mutabaahUser.role)?'Pimpinan Kepesantrenan':'Musyrif / Musyrifah';
   const first=session.mutabaahUser.nama.replace(/^(ustadzah|ustadz|usth|ustz|ust)\.?\s+/i,'').split(',')[0];
-  $('greeting').textContent='Assalamu’alaikum, '+first;
-  const peran=document.querySelector('.home-heading p');if(peran)peran.textContent=$('user-role').textContent;
+  pasangPita(first);
+  const av=document.querySelector('.profile .avatar')||document.createElement('i');av.className='avatar';av.setAttribute('aria-hidden','true');av.textContent=first.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();$('user-name').parentElement.before(av);
+  $('apps-heading').textContent='Aplikasi';
   for(const nav of [$('desktop-nav'),$('mobile-nav')]){nav.replaceChildren(navLink('beranda','Beranda','home'));for(const app of window.NURIS_APPS.filter(a=>a.nav!==false))nav.append(navLink(app.id,app.short,app.icon));}
   $('app-grid').replaceChildren();$('apps-empty').hidden=window.NURIS_APPS.length>0;
   const tampil=window.NURIS_APPS.filter(a=>(!a.admin||session.apps[a.id])&&(!a.hanya||allowedOf(a)));
@@ -86,7 +88,7 @@
   for(const app of tampil){
    const allowed=allowedOf(app),petak=document.createElement(allowed?'a':'button');
    petak.className='petak'+(allowed?'':' tutup');petak.dataset.appId=app.id;petak.style.setProperty('--app-warna',WARNA_APP[app.id]||'#0d4a28');petak.title=app.name;
-   petak.innerHTML='<i><svg viewBox="0 0 24 24" aria-hidden="true">'+(IKON_APP[app.id]||icons.book)+'</svg>'+(allowed?'':GEMBOK)+'</i><span></span>';
+   petak.innerHTML='<i>'+svgIkon(IKON_APP[app.id]||IKON_APP.mutabaah)+(allowed?'':GEMBOK)+'</i><span></span>';
    petak.querySelector('span').textContent=app.petak||app.short;petak.setAttribute('aria-label',app.name+(allowed?'':', belum ditugaskan'));
    if(allowed)petak.href='#'+app.id;else{petak.type='button';petak.addEventListener('click',()=>toast(app.name+' belum ditugaskan untuk akun Anda. Hubungi pimpinan.'));}
    $('app-grid').append(petak);
