@@ -28,7 +28,7 @@ function UjianTahfidz({ s, list, onChange }: { s: any; list: UjianJuz[]; onChang
             className={cn("h-8 rounded-lg border text-[12px] font-bold tabular transition", dipilih.has(j) ? "border-pine bg-pine text-white" : selesai.has(j) ? "border-leaf bg-leaf-soft text-leaf-deep" : "border-line bg-white text-muted hover:border-leaf")}>{j}</button>
         ))}
       </div>
-      <p className="mt-1 text-[11px] text-muted">Hijau muda = juz yang hafalannya sudah selesai. Juz yang diujikan otomatis ditandai oranye (sudah diuji) di peta juz santri.</p>
+      <p className="mt-1 text-[11px] text-muted">Hijau muda = juz yang hafalannya sudah selesai. Juz yang diujikan otomatis ditandai biru (sudah lulus ujian) di peta juz santri.</p>
       {list.length > 0 && (
         <div className="mt-3 space-y-2">
           <div className="hidden grid-cols-[64px_1fr_1fr_1fr_56px] gap-2 px-1 text-[11px] font-semibold text-muted sm:grid"><span>Juz</span><span>Lupa</span><span>Kesalahan besar</span><span>Kesalahan kecil</span><span className="text-right">Potongan</span></div>

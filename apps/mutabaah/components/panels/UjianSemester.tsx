@@ -251,7 +251,7 @@ function FormUjian({ id, periode, onBack }: { id: string; periode: Periode; onBa
                         );
                       })}
                     </div>
-                    <p className="mt-2 text-[11.5px] text-muted">Hijau muda = juz sudah selesai dihafal · oranye = sudah diuji. Juz yang lulus otomatis ditandai sudah diuji.</p>
+                    <p className="mt-2 text-[11.5px] text-muted">Hijau muda = juz sudah selesai dihafal · biru = sudah lulus ujian. Juz yang lulus otomatis ditandai sudah diuji.</p>
                   </div>
                   <AnimatePresence initial={false}>
                     {Object.keys(juz).map(Number).sort((a, b) => b - a).map((j) => (

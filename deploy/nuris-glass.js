@@ -53,6 +53,8 @@
         }
       } catch {}
       const res = await asli(input, init);
+      // Server menandai juz yang baru tuntas: kabarkan lewat nuris-shell (1 Jan 2027).
+      if (/^(saveSetoran(Batch|Harian)|saveHafalan(Awal|Terverifikasi)|verifikasiHafalanBanyak)$/.test(fn)) res.clone().json().then((j) => { const L = j?.data?.juz_baru; if (Array.isArray(L) && L.length) window.dispatchEvent(new CustomEvent('nuris-juz-baru', { detail: L })); }).catch(() => {});
       if (fn === 'getSetoranFormData') res.clone().json().then((j) => {
         if (seqIni !== seqForm) return; // ada permintaan periode lain yang lebih baru
         const L = (window.__nspLalu = window.__nspLalu || { z: {}, t: {}, m: {} });

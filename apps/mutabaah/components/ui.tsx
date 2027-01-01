@@ -212,7 +212,7 @@ export function Diamond({ on, label, size = 26, tone = "leaf", onClick, title }:
     </Comp>
   );
 }
-/** Peta 30 juz: hijau = hafalan selesai, oranye = juz itu sudah diujikan. */
+/** Peta 30 juz: hijau = hafalan selesai, biru = juz itu sudah lulus ujian. */
 export function JuzLattice({ selected, diuji = [], size = 18, onToggle }: { selected: number[]; diuji?: number[]; size?: number; onToggle?: (j: number) => void }) {
   const set = new Set(selected), uji = new Set(diuji);
   return (
@@ -232,7 +232,7 @@ export function JuzLegend({ className }: { className?: string }) {
     </div>
   );
 }
-/** Siklus ketuk peta juz: kosong → selesai (hijau) → sudah diuji (oranye) → kosong. */
+/** Siklus ketuk peta juz: kosong → selesai (hijau) → sudah lulus ujian (biru) → kosong. */
 export function juzCycle(sel: number[], uji: number[], j: number): [number[], number[]] {
   const srt = (l: number[]) => [...l].sort((a, b) => a - b);
   if (uji.includes(j)) return [sel.filter((x) => x !== j), uji.filter((x) => x !== j)];

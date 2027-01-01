@@ -340,13 +340,14 @@ export async function saveSetoranBatch(u: User, periode: any, items: any[], ctx:
       await audit(run, u, old ? "UPDATE" : "CREATE", "Setoran", rec.id, old || null, rec);
     }
   });
+  catCache = null; // total hafalan dihitung dari setoran yang baru disimpan, bukan salinan 20 detik sebelumnya
   // Juz yang tuntas lewat ziyadah otomatis ditandai "juz selesai" (tanda manual tidak pernah dihapus).
-  try { await rekapJuzZiyadah(valid.filter((v) => v.f.ziyadah_surat).map((v) => v.x.id), u, ctx); } catch (e) { console.error("rekap juz ziyadah", e); }
+  const juz_baru = await tandaiJuz(valid.filter((v) => v.f.ziyadah_surat || v.f.ziyadah_baris > 0).map((v) => v.x.id), u, ctx);
   // Penilaian makhraj & tajwid bulanan = rerata nilai pekanan dari lembar Tahsin.
   const mt = valid.filter((v) => "nilai_makhraj" in v.f || "nilai_tajwid" in v.f).map((v) => v.x);
   if (mt.length) { try { await rekapTajwidBulanan(u, ym, mt); } catch (e) { console.error("rekap tajwid bulanan", e); } }
   await ctx.kick();
-  return { ok: true, count: valid.length, periode: { tahun, bulan, pekan } };
+  return { ok: true, count: valid.length, periode: { tahun, bulan, pekan }, juz_baru };
 }
 
 async function audit(run: any, u: User, aksi: string, entitas: string, id: string, before: any, after: any) {
@@ -495,7 +496,7 @@ export async function saveHafalanAwal(u: User, santri_id: any, juz: any, hal: an
   if (total > U.MAX_HAFALAN_BARIS) throw new Error("Hafalan tidak boleh melebihi 30 juz.");
   const tj = target_juz === "" || target_juz == null || Number(target_juz) === 0 ? 0 : U.requiredInt(target_juz, "Target Juz", 1, 30);
   await upsertHafalan(u, s, { baris_awal: total, keterangan: U.safeText(keterangan, 1000), target_juz: tj, diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "UPDATE", ctx);
-  return { ok: true, total: barisToJuz(total) };
+  return { ok: true, total: barisToJuz(total), juz_baru: await tandaiJuz([s.id], u, ctx) };
 }
 /** Batas verifikasi "sampai hari ini": bulan & pekan setoran yang sedang berjalan (tidak perlu memilih bulan). */
 function batasVerifikasi(sampaiYm: any) {
@@ -509,7 +510,7 @@ export async function saveHafalanTerverifikasi(u: User, santri_id: any, juz: any
   const total = U.juzToBaris(U.requiredInt(juz, "Juz", 0, 30), U.requiredInt(hal, "Halaman", 0, U.HAL_PER_JUZ - 1), U.requiredInt(baris, "Baris", 0, U.BARIS_PER_HAL - 1));
   if (total > U.MAX_HAFALAN_BARIS) throw new Error("Hafalan tidak boleh melebihi 30 juz.");
   await upsertHafalan(u, s, { baris_terverifikasi: total, terverifikasi_sampai_ym: bt.ym, terverifikasi_sampai_pekan: bt.pekan, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: new Date().toISOString(), keterangan: U.safeText(keterangan, 1000) }, "VERIFY", ctx);
-  return { ok: true, total: barisToJuz(total), sampai: bt.ym };
+  return { ok: true, total: barisToJuz(total), sampai: bt.ym, juz_baru: await tandaiJuz([s.id], u, ctx) };
 }
 /** Verifikasi hafalan ringkas (22 Des 2026): cukup sekali per semester, satu halaqah sekaligus. */
 export async function getVerifikasiHafalan(u: User, hk?: string) {
@@ -531,10 +532,11 @@ export async function verifikasiHafalanBanyak(u: User, items: any, ctx: Ctx) {
   });
   const diam = { kick: async () => {} } as any;
   for (let i = 0; i < list.length; i++) await upsertHafalan(u, list[i], { baris_terverifikasi: nilai[i], terverifikasi_sampai_ym: bt.ym, terverifikasi_sampai_pekan: bt.pekan, terverifikasi_oleh: U.clip(u.username, 100), terverifikasi_pada: pada }, "VERIFY", diam);
+  const juz_baru = await tandaiJuz(list.map((s: any) => s.id), u, diam);
   await ctx.kick();
-  return { ok: true, count: list.length };
+  return { ok: true, count: list.length, juz_baru };
 }
-/** Peta juz: hijau = hafalan juz selesai, oranye = juz itu sudah diujikan (selalu bagian dari juz selesai). */
+/** Peta juz: hijau = hafalan juz selesai, biru = juz itu sudah lulus ujian (selalu bagian dari juz selesai). */
 export async function saveJuzHafalan(u: User, santri_id: any, juzList: any, diujiList: any, ctx: Ctx) {
   const s = await findSantri(u, santri_id);
   const cek = (l: any) => {
@@ -553,36 +555,56 @@ export async function saveJuzHafalan(u: User, santri_id: any, juzList: any, diuj
 
 /* ============ juz selesai lewat ziyadah & ujian kenaikan juz (7 Des 2026) ============ */
 export const USER_SISTEM: User = { username: "sistem", nama: "Sistem (rekap ziyadah)", role: "pimpinan", musyrif_master: "" };
-/** Tambahkan juz yang seluruh ayatnya tercatat di ziyadah santri ke peta juz selesai. Hanya menambah, tidak menghapus. */
-export async function rekapJuzZiyadah(ids: string[], u: User, ctx: Ctx) {
+export type JuzBaru = { santri_id: string; nama: string; juz: number[] };
+/** Juz yang tandanya sengaja dihapus musyrif/ah (dialog "Tandai juz selesai") dan belum ditandai lagi: id → juz → periode penghapusan. */
+async function juzDicabut(ids: string[]) {
+  const out: Record<string, Record<number, { ym: string; pekan: number }>> = {};
+  (await q(`SELECT entitas_id AS id, to_char(waktu AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD') AS tgl, sebelum->>'juz_selesai' AS dulu, sesudah->>'juz_selesai' AS kini
+      FROM audit WHERE entitas='Hafalan' AND entitas_id = ANY($1) AND aksi IN ('UPDATE_JUZ','UJIAN_JUZ') AND sebelum ? 'juz_selesai' ORDER BY waktu, id`, [ids]))
+    .forEach((r: any) => {
+      const dulu = U.parseJuzList(r.dulu), kini = U.parseJuzList(r.kini), m = (out[r.id] ??= {}), [t, b, h] = r.tgl.split("-").map(Number), p = U.periodeTanggal(t, b, h);
+      kini.forEach((j: number) => delete m[j]);
+      dulu.filter((j: number) => !kini.includes(j)).forEach((j: number) => (m[j] = { ym: p.ym, pekan: p.pekan }));
+    });
+  return out;
+}
+/** Tandai juz yang tuntas dihafal (peta juz "selesai") dari catatan ziyadah dan posisi hafalan. Hanya menambah, tidak menghapus.
+ *  Urutannya: (1) seluruh ayat juz tercatat; (2) pembacaan longgar (23 Des 2026); (3) menurut urutan hafalan pesantren & total
+ *  hafalan (1 Jan 2027, lihat MS.juzMenurutPosisi). (2) dan (3) tidak pernah membuat jumlah tanda melebihi total hafalan.
+ *  Tanda yang sengaja dihapus musyrif/ah baru dipasang lagi bila juz itu disetorkan lagi pada pekan sesudahnya. */
+export async function rekapJuzZiyadah(ids: string[], u: User, ctx: Ctx, simpan = true): Promise<JuzBaru[]> {
   ids = [...new Set(ids.filter(Boolean))];
-  if (!ids.length) return 0;
-  const per: Record<string, any[]> = {};
+  if (!ids.length) return [];
+  const per: Record<string, MS.Catat[]> = {};
+  ids.forEach((id) => (per[id] = []));
   (await q("SELECT santri_id, ym, pekan, ziyadah_surat, ziyadah_baris FROM setoran WHERE santri_id = ANY($1) AND (coalesce(ziyadah_surat,'') <> '' OR ziyadah_baris > 0) ORDER BY ym, pekan", [ids]))
-    .forEach((r: any) => (per[r.santri_id] ??= []).push({ ym: r.ym, pekan: Number(r.pekan), teks: r.ziyadah_surat || "", baris: Number(r.ziyadah_baris) || 0 }));
-  const san: Record<string, any> = {};
-  (await q("SELECT * FROM santri WHERE id = ANY($1)", [Object.keys(per)])).forEach((r: any) => (san[r.id] = r));
-  await MS.siapMushaf();
-  const haf = await totalHafalanMap(Object.values(san));
-  let n = 0;
-  for (const id of Object.keys(per)) {
-    if (!san[id]) continue;
-    const h = haf[id], lama = U.parseJuzList(h?.juz_selesai || []);
-    let baru = U.parseJuzList([...lama, ...JZ.juzSelesaiDariZiyadah(per[id].map((x) => x.teks).filter(Boolean))]);
-    // Pembacaan longgar (23 Des 2026) hanya dipakai selama jumlah tanda tidak melebihi total hafalan santri.
-    const muat = Math.floor(((h?.total?.baris_total || 0) + 15) / U.juzToBaris(1, 0, 0));
-    for (const j of MS.juzTuntas(per[id], (h?.awal?.baris_total || 0) % U.juzToBaris(1, 0, 0))) if (!baru.includes(j) && baru.length < muat) baru = U.parseJuzList([...baru, j]);
-    if (baru.join() === lama.join()) continue;
-    await upsertHafalan(u, san[id], { juz_selesai: baru.join(","), diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "ZIYADAH_JUZ", ctx);
-    n++;
+    .forEach((r: any) => per[r.santri_id].push({ ym: r.ym, pekan: Number(r.pekan), teks: r.ziyadah_surat || "", baris: Number(r.ziyadah_baris) || 0 }));
+  const san: any[] = await q("SELECT * FROM santri WHERE id = ANY($1)", [ids]);
+  await MS.siapMushaf(); catCache = null;
+  const haf = await totalHafalanMap(san), cabut = await juzDicabut(ids), satuJuz = U.juzToBaris(1, 0, 0), hasil: JuzBaru[] = [];
+  for (const s of san) {
+    const h = haf[s.id], c = per[s.id], total = h?.total?.baris_total || 0, lama: number[] = U.parseJuzList(h?.juz_selesai || []);
+    const boleh = (j: number) => { const p = cabut[s.id]?.[j]; return !p || c.some((x) => (x.ym > p.ym || (x.ym === p.ym && x.pekan > p.pekan)) && MS.juzTersentuh(x.teks).includes(j)); };
+    const baru = new Set(lama), muat = Math.floor((total + 15) / satuJuz);
+    JZ.juzSelesaiDariZiyadah(c.map((x) => x.teks).filter(Boolean)).filter(boleh).forEach((j: number) => baru.add(j));
+    for (const j of MS.juzTuntas(c, (h?.awal?.baris_total || 0) % satuJuz)) if (baru.size < muat && boleh(j)) baru.add(j);
+    MS.juzMenurutPosisi(c, [...baru], total).filter(boleh).forEach((j) => baru.add(j));
+    const tambah = [...baru].filter((j) => !lama.includes(j)).sort((a, b) => a - b);
+    if (!tambah.length) continue;
+    hasil.push({ santri_id: s.id, nama: s.nama, juz: tambah });
+    if (simpan) await upsertHafalan(u, s, { juz_selesai: U.parseJuzList([...baru]).join(","), diperbarui_oleh: U.clip(u.username, 100), diperbarui_pada: new Date().toISOString() }, "ZIYADAH_JUZ", ctx);
   }
-  return n;
+  return hasil;
+}
+/** Dipanggil setelah simpan setoran/verifikasi: kegagalan rekap tidak membatalkan simpanan utama. */
+async function tandaiJuz(ids: string[], u: User, ctx: Ctx): Promise<JuzBaru[]> {
+  try { return await rekapJuzZiyadah(ids, u, ctx); } catch (e) { console.error("rekap juz ziyadah", e); return []; }
 }
 /** Rekap bertahap untuk seluruh santri aktif (pekerjaan latar): `dari` = id terakhir; mengembalikan id terakhir berikutnya ("" = selesai). */
-export async function rekapJuzZiyadahSemua(ctx: Ctx, dari = "", batas = 120) {
+export async function rekapJuzZiyadahSemua(ctx: Ctx, dari = "", batas = 120, simpan = true) {
   const ids = (await q("SELECT id FROM santri WHERE aktif AND id > $1 ORDER BY id LIMIT $2", [dari, batas])).map((r: any) => r.id);
-  const jumlah = await rekapJuzZiyadah(ids, USER_SISTEM, ctx);
-  return { lanjut: ids.length === batas ? String(ids[ids.length - 1]) : "", jumlah };
+  const baru = await rekapJuzZiyadah(ids, USER_SISTEM, ctx, simpan);
+  return { lanjut: ids.length === batas ? String(ids[ids.length - 1]) : "", jumlah: baru.length, juz: baru.reduce((n, x) => n + x.juz.length, 0), baru };
 }
 const POT_UJ = ["khafi", "jali", "lupa", "tidak"] as const;
 export async function getUjianJuz(u: User, santriId: any) {
@@ -1309,7 +1331,7 @@ export async function saveUjian(u: User, santriId: any, tahunAjaran: any, semest
       rincian_ujian_tahfidz: ujianJuz.map((j) => `Juz ${j.juz}: lupa ${j.lupa}, besar ${j.besar}, kecil ${j.kecil}`).join("; "), diperbarui_pada: rec.diperbarui_pada });
     await audit(run, u, old ? "UPDATE" : "CREATE", "UjianSemester", rec.id, old, rec);
   });
-  // Juz yang sudah diujikan ikut ditandai oranye di peta juz santri (dan dianggap selesai dihafal).
+  // Juz yang sudah diujikan ikut ditandai biru di peta juz santri (dan dianggap selesai dihafal).
   if (ujianJuz.length) {
     const h = (await q("SELECT juz_selesai, juz_diuji FROM hafalan WHERE santri_id=$1", [s.id]))[0] || {};
     const sel = U.parseJuzList(h.juz_selesai), uji = U.parseJuzList(h.juz_diuji);
@@ -2852,8 +2874,8 @@ export async function saveSetoranHarian(u: User, tanggal: any, items: any[], ops
       catatan: U.clip(hs.filter((r) => String(r.catatan || "").trim()).map((r) => tglPendek(r.tgl) + ": " + String(r.catatan).trim()).join(" · "), 1000),
     });
   }
-  if (agg.length) await saveSetoranBatch(u, { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, agg, ctx);
-  return { ok: true, count: valid.length, direkap: agg.length, periode: { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, rentang: U.labelPekan(P.tahun, P.bulan, P.pekan) };
+  const rk = agg.length ? await saveSetoranBatch(u, { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, agg, ctx) : null;
+  return { ok: true, count: valid.length, direkap: agg.length, juz_baru: rk?.juz_baru || [], periode: { tahun: P.tahun, bulan: P.bulan, pekan: P.pekan }, rentang: U.labelPekan(P.tahun, P.bulan, P.pekan) };
 }
 
 

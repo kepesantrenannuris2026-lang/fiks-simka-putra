@@ -128,7 +128,7 @@ async function hitungSemua(w: Waktu, absenPenyesuaian = false) {
   for (const r of akhlak.rows) tambah(r.username, { id: 'akhlak', judul: 'Penilaian akhlak semester', jumlah: r.n, satuan: 'santri',
     rincian: `${r.n} santri kamar Anda belum lengkap kelima aspek akhlaknya.`, saran: 'Dinilai sekali per semester, sebelum rapor dicetak.', tautan: 'yaumiyyah:akhlak', prioritas: 3 });
   for (const r of juz.rows) tambah(r.username, { id: 'juz', judul: 'Tanda juz hafalan', jumlah: r.n, satuan: 'santri',
-    rincian: `${r.n} santri halaqah Anda punya juz yang sudah tuntas dihafal tetapi belum ditandai.`, saran: 'Daftar santrinya langsung terbuka.', tautan: 'mutabaah:santri', prioritas: 4 });
+    rincian: `${r.n} santri halaqah Anda punya juz yang sudah tuntas tetapi belum bisa ditandai otomatis.`, saran: 'Catatan lamanya tidak lengkap. Cukup tandai sekali.', tautan: 'mutabaah:santri', prioritas: 4 });
   for (const p of per.values()) p.tugas.sort((a: any, b: any) => a.prioritas - b.prioritas);
   return { semester: { ta: s.ta, sem: s.sem, tuntas: s.tuntas }, per, set, penyesuaian: tugasHari < set.berlaku };
 }

@@ -1097,8 +1097,21 @@
     const r = await f('https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/api', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'x-region': 'ap-southeast-1' }, body: JSON.stringify({ fn, args }) });
     const j = await r.json().catch(() => null);
     if (!j || !j.ok) throw new Error(j?.error || 'Server tidak dapat dihubungi.');
+    juzKabar(j.data?.juz_baru);
     return j.data;
   }
+  /* Juz yang baru tuntas ditandai otomatis oleh server setelah simpan setoran/verifikasi (1 Jan 2027): kabarkan singkat ke musyrif/ah.
+     Simpan lewat tombol asli Mutabaah disadap di nuris-glass.js (peristiwa nuris-juz-baru). */
+  function juzKabar(daftar) {
+    const L = (Array.isArray(daftar) ? daftar : []).filter((x) => x?.nama && x.juz?.length); if (!L.length) return;
+    document.querySelector('.njb')?.remove();
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'njb'; el.setAttribute('aria-live', 'polite');
+    el.innerHTML = `<i aria-hidden="true"></i><span><b>${L.length === 1 ? `Juz ${esc(L[0].juz.join(', '))} selesai dihafal` : 'Tanda juz terisi otomatis'}</b>${L.length === 1
+      ? `<small>${esc(L[0].nama)}. Berikutnya: ujian kenaikan juz.</small>`
+      : L.slice(0, 4).map((x) => `<small>${esc(x.nama)} · Juz ${esc(x.juz.join(', '))}</small>`).join('') + (L.length > 4 ? `<small>dan ${L.length - 4} santri lain</small>` : '')}</span>`;
+    el.onclick = () => el.remove(); document.body.append(el); setTimeout(() => el.remove(), 10000);
+  }
+  addEventListener('nuris-juz-baru', (e) => juzKabar(e.detail));
   const halAyat = (n, a) => (MUSHAF ? Math.floor(MUSHAF.mulai[idxAyat(n, a)] / 15) + 1 : null);
   function halJuz(j) {
     const [s, a] = AWAL_JUZ[j - 1], awal = halAyat(s, a);
@@ -1144,7 +1157,7 @@
     const n = nilaiUj(nuj.items), lulus = n >= (i.kkm || 75);
     const baris = nuj.items.map((it, x) => `<div class="nuj-item"><b>${esc(it.label)}</b><div class="nuj-pots">${POT_UJ.map(([k, l, p]) => `<div class="nuj-pot"><small>${l} <i>−${String(p).replace('.', ',')}</i></small><span><button type="button" data-nuj="kurang" data-i="${x}" data-k="${k}" aria-label="Kurangi ${l} ${esc(it.label)}">−</button><output>${it[k]}</output><button type="button" data-nuj="tambah" data-i="${x}" data-k="${k}" aria-label="Tambah ${l} ${esc(it.label)}">+</button></span></div>`).join('')}</div></div>`).join('');
     const riwayat = (i.riwayat || []).slice(0, 8).map((r) => `<li><div class="nuj-riw-isi"><b>Juz ${r.juz}</b> · ${r.metode === 'soal' ? '5 pertanyaan' : 'per 5 halaman'} · ${String(r.nilai).replace('.', ',')} <span class="${r.lulus ? 'ok' : 'ulang'}">${r.lulus ? 'Lulus' : 'Mengulang'}</span><small>${esc(r.tanggal)} · ${esc(r.penguji)}</small></div><button type="button" class="nuj-hapus" data-nuj="hapus" data-id="${esc(r.id)}" data-juz="${r.juz}" data-tgl="${esc(r.tanggal)}" data-nilai="${esc(String(r.nilai).replace('.', ','))}" ${nuj.hapus ? 'disabled' : ''} aria-label="Hapus ujian Juz ${r.juz} tanggal ${esc(r.tanggal)}">${nuj.hapus === r.id ? 'Menghapus…' : 'Hapus'}</button></li>`).join('');
-    body.innerHTML = `${nuj.dihapus ? `<p class="nuj-hasil ok" role="status">${esc(nuj.dihapus)}</p>` : ''}${nuj.hasil ? `<p class="nuj-hasil ${nuj.hasil.lulus ? 'ok' : 'ulang'}" role="status">Tersimpan: Juz ${nuj.hasil.juz} · nilai ${String(nuj.hasil.nilai).replace('.', ',')} · ${nuj.hasil.lulus ? 'Lulus — ditandai sudah diuji' : 'Mengulang — juz ditandai selesai, belum lulus ujian'}.</p>` : ''}
+    body.innerHTML = `${nuj.dihapus ? `<p class="nuj-hasil ok" role="status">${esc(nuj.dihapus)}</p>` : ''}${nuj.hasil ? `<p class="nuj-hasil ${nuj.hasil.lulus ? 'ok' : 'ulang'}" role="status">Tersimpan: Juz ${nuj.hasil.juz} · nilai ${String(nuj.hasil.nilai).replace('.', ',')} · ${nuj.hasil.lulus ? 'Lulus, tandanya menjadi biru' : 'Mengulang, tandanya tetap hijau'}.</p>` : ''}
       <p class="nuj-lbl">Pilih juz <small>hijau = selesai dihafal · biru = lulus ujian</small></p><div class="nuj-peta">${peta}</div>
       <div class="nsp-tabs" role="tablist" aria-label="Metode ujian"><button type="button" role="tab" data-nuj="metode" data-m="soal" aria-selected="${nuj.metode === 'soal'}">5 pertanyaan</button><button type="button" role="tab" data-nuj="metode" data-m="halaman" aria-selected="${nuj.metode === 'halaman'}">Baca per 5 halaman</button></div>
       <p class="nsp-ket">Juz ${nuj.juz} · ${nuj.metode === 'soal' ? 'penguji memberi 5 pertanyaan sambung ayat' : `halaman ${halJuz(nuj.juz).join('–')} dibaca per 5 halaman`}. Catat kesalahan tiap bagian.</p>
@@ -1987,7 +2000,12 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     if (tb && !tb.parentElement.querySelector(':scope > [data-vh-buka]')) {
       const b = document.createElement('button'); b.type = 'button'; b.className = tb.className; b.dataset.vhBuka = ''; b.innerHTML = VH_IC + 'Verifikasi hafalan'; tb.before(b);
     }
-    for (const p of document.querySelectorAll('[role="dialog"] p')) if (!p.children.length && (p.textContent || '').includes('sudah diujikan (oranye)')) p.textContent = p.textContent.replace('sudah diujikan (oranye)', 'sudah lulus ujian (biru)');
+    // Peta juz: hijau = selesai dihafal, biru = sudah lulus ujian. Tulisan bawaan masih menyebut oranye.
+    for (const p of document.querySelectorAll('main p, [role="dialog"] p')) {
+      const t = p.textContent || ''; if (p.children.length || !t.includes('oranye') || !/juz/i.test(t)) continue;
+      p.textContent = t.replace('sudah diujikan (oranye)', 'sudah lulus ujian (biru)').replace('oranye = sudah diuji', 'biru = sudah lulus ujian').replace('oranye = juz sudah diujikan', 'biru = sudah lulus ujian').replace('ditandai oranye (sudah diuji)', 'ditandai biru (sudah lulus ujian)');
+    }
+    for (const i of document.querySelectorAll('span.size-2\\.5.rotate-45')) { const n = i.nextSibling; if (n?.nodeType !== 3) continue; if (n.data === 'Selesai, belum diuji') n.data = 'Selesai dihafal'; else if (n.data === 'Sudah diuji') n.data = 'Lulus ujian'; }
     // Dialog verifikasi per santri: tidak perlu memilih bulan (berlaku sampai hari ini).
     for (const l of document.querySelectorAll('[role="dialog"] label, [role="dialog"] span, [role="dialog"] p')) {
       if (l.children.length || (l.textContent || '').trim() !== 'Terverifikasi sampai akhir bulan') continue;

@@ -19,7 +19,7 @@ export function JuzMapDialog({ santri, onClose, onSaved }: { santri: { id: strin
   };
   return (
     <Dialog open={!!santri} onOpenChange={(o) => !o && onClose()} title={"Juz hafalan · " + (santri?.nama || "")}
-      description="Ketuk sekali bila hafalan juz selesai (hijau). Ketuk lagi bila juz itu sudah diujikan (oranye). Ketuk sekali lagi untuk menghapus tanda."
+      description="Ketuk sekali bila hafalan juz selesai (hijau). Ketuk lagi bila juz itu sudah lulus ujian (biru). Ketuk sekali lagi untuk menghapus tanda."
       footer={<><span className="mr-auto text-sm text-muted">{sel.length} selesai · {uji.length} diuji</span><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={save} loading={busy}>Simpan peta hafalan</Button></>}>
       <div className="flex flex-col items-center gap-3 py-2"><div className="max-w-[440px]"><JuzLattice selected={sel} diuji={uji} size={26} onToggle={toggle} /></div><JuzLegend /></div>
     </Dialog>

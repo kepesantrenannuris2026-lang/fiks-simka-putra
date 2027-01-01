@@ -63,7 +63,7 @@ export default function Raport() {
           <table className="w-full border-collapse"><thead><tr><Th>Basis {d.hafalan.terverifikasi ? `(terverifikasi s.d. ${d.hafalan.terverifikasi_sampai_ym})` : "(hafalan awal)"}</Th><Th>Ziyadah tercatat</Th><Th>Total</Th><Th>Target</Th></tr></thead>
             <tbody><tr><Td>{d.hafalan.basis.teks}</Td><Td>{d.hafalan.ziyadah.teks}</Td><Td><b>{d.hafalan.total.teks}</b> (≈ {d.hafalan.total.juz_decimal} juz)</Td><Td>{d.hafalan.target_juz} juz</Td></tr></tbody></table>
           <div className="mt-3 flex flex-wrap gap-0.5">{Array.from({ length: 30 }, (_, i) => i + 1).map((j) => <Diamond key={j} on={d.hafalan.juz_selesai.includes(j)} tone={(d.hafalan.juz_diuji || []).includes(j) ? "saffron" : "leaf"} size={15} label={j} />)}</div>
-          <p className="mt-1 text-xs text-muted">Belah ketupat hijau = hafalan juz selesai · oranye = juz sudah diujikan.</p>
+          <p className="mt-1 text-xs text-muted">Belah ketupat hijau = hafalan juz selesai · biru = sudah lulus ujian.</p>
 
           <H3>Perkembangan bacaan (tahsin, makhraj & tajwid)</H3>
           <PerkembanganTajwid data={d.perkembangan_tajwid || []} cetak />

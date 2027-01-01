@@ -234,7 +234,7 @@ function IsianPekan({ grup, pimpinan, mulai, onBack, onRiwayat, riwayatEl }: { g
           </div>
         </Card>
       )}
-      <p className="px-1 text-[11.5px] text-muted">Ketuk nama peserta untuk menandai juz selesai (hijau) dan juz yang sudah diujikan (oranye). Target default 5 juz.</p>
+      <p className="px-1 text-[11.5px] text-muted">Ketuk nama peserta untuk menandai juz selesai (hijau) dan juz yang sudah lulus ujian (biru). Target default 5 juz.</p>
       <div aria-hidden className="h-24 md:h-16" />
       <div className="no-print fixed inset-x-0 bottom-[calc(var(--nav-h,64px)+30px)] z-20 px-4 md:bottom-4 md:left-[84px] lg:left-[248px]">
         <div className="mx-auto flex max-w-[1132px] items-center gap-3 rounded-2xl bg-pine p-2 pl-4 text-white shadow-xl shadow-pine/25">
@@ -250,7 +250,7 @@ function IsianPekan({ grup, pimpinan, mulai, onBack, onRiwayat, riwayatEl }: { g
   );
 }
 
-/** Peta juz satu peserta: ketuk = selesai (hijau), ketuk lagi = sudah diuji (oranye), ketuk lagi = hapus. */
+/** Peta juz satu peserta: ketuk = selesai (hijau), ketuk lagi = sudah lulus ujian (biru), ketuk lagi = hapus. */
 function JuzPeserta({ x, onClose, onSaved }: { x: any; onClose: () => void; onSaved: () => void }) {
   const [sel, setSel] = React.useState<number[]>([]), [uji, setUji] = React.useState<number[]>([]);
   const [target, setTarget] = React.useState("5"), [busy, setBusy] = React.useState(false);
@@ -262,7 +262,7 @@ function JuzPeserta({ x, onClose, onSaved }: { x: any; onClose: () => void; onSa
   };
   return (
     <Dialog open={!!x} onOpenChange={(o) => !o && onClose()} title={"Juz hafalan · " + (x?.nama || "")}
-      description="Ketuk sekali bila hafalan juz selesai (hijau). Ketuk lagi bila juz itu sudah diujikan (oranye). Ketuk sekali lagi untuk menghapus."
+      description="Ketuk sekali bila hafalan juz selesai (hijau). Ketuk lagi bila juz itu sudah lulus ujian (biru). Ketuk sekali lagi untuk menghapus."
       footer={<><span className="mr-auto text-sm text-muted">{sel.length}/{target} juz · {uji.length} diuji</span><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={save} loading={busy}>Simpan</Button></>}>
       <div className="flex flex-col items-center gap-3 py-1">
         <div className="max-w-[440px]"><JuzLattice selected={sel} diuji={uji} size={26} onToggle={(j) => { const [a, b] = juzCycle(sel, uji, j); setSel(a); setUji(b); }} /></div>

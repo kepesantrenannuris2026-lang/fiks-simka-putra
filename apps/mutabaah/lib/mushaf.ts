@@ -171,3 +171,53 @@ export function juzTuntas(catat: Catat[], sisaAwal = 0): number[] {
   }
   return hasil.sort((x, y) => x - y);
 }
+
+/** Juz yang tersentuh satu catatan ziyadah. */
+export function juzTersentuh(teks: string): number[] {
+  const h = new Set<number>(); for (const [x, y] of bacaCatatan(teks)) for (let j = juzDari(x); j <= juzDari(y); j++) h.add(j); return [...h];
+}
+
+/* ---- Tanda juz otomatis dari posisi hafalan (1 Jan 2027) ----
+ * juzTuntas() hanya menandai juz yang ayatnya tercatat (hampir) lengkap. Banyak catatan lama berlubang, atau juznya dimulai sebelum
+ * aplikasi dipakai, sehingga juz yang jelas sudah dilewati tetap kosong. Di sini dipakai urutan hafalan pesantren: bagian belakang
+ * (30, 29, 28, …) lalu dari depan (1, 2, 3, …). Posisi = ayat terakhir pada catatan terakhir yang terbaca. Jalur yang dipilih harus
+ * memuat semua tanda yang sudah ada DAN jumlahnya cocok dengan total hafalan (selisih ≤ 120 baris = 8 halaman; jalur lain berjarak
+ * 300 baris, jadi pilihannya tunggal). Bila tidak ada yang cocok: tidak ditebak, musyrif/ah yang menandai. */
+const JUZ_BARIS = 300, SELISIH_MAKS = 120;
+function barisSampai(j: number, y: number) { // baris juz j dari awalnya sampai ayat y (0–300)
+  const [a] = rentangJuz(j), p = new Uint8Array(6236); for (let i = a; i <= y; i++) p[i] = 1; return Math.min(JUZ_BARIS, barisDariPilih(p) || 0);
+}
+export function juzMenurutPosisi(catat: Catat[], sel: number[], total: number): number[] {
+  const T = Math.floor((total + 15) / JUZ_BARIS), S = new Set(sel);
+  if (!M || S.size >= T) return [];
+  const kurang = (L: number[]) => [...new Set(L)].filter((j) => j >= 1 && j <= 30 && !S.has(j)).sort((x, y) => x - y);
+  let y = -1; for (let i = catat.length - 1; i >= 0 && y < 0; i--) { const g = catat[i].teks ? bacaCatatan(catat[i].teks) : []; if (g.length) y = g[g.length - 1][1]; }
+  // Hanya 1–2 juz: selalu Juz 30 lalu Juz 29 menurut urutan pesantren.
+  const awal = T === 1 && !S.size ? [30] : T === 2 && [...S].every((j) => j >= 29) ? kurang([29, 30]) : null;
+  if (y < 0) return awal || [];
+  const P = juzDari(y), maju = barisSampai(P, y), ujung = maju >= JUZ_BARIS - 5;
+  if (P === 30) return awal && T === 1 ? awal : [];
+  // Juz di luar urutan baku (28 ke bawah untuk yang maju dari depan; 1, 2, … untuk yang mundur dari belakang) hanya dipercaya bila
+  // ada buktinya: sudah ada tanda di juz itu atau sesudahnya pada jalur yang sama, atau catatannya mencakup ≥ separuh juz.
+  const c = cakupanZiyadah(catat, "", "")?.semua;
+  const tercatat = (j: number) => { if (!c) return false; const [a, b] = rentangJuz(j); let n = 0; for (let i = a; i <= b; i++) n += M!.pjg[i] * c[i]; return n >= JUZ_BARIS / 2; };
+  const jalur: { selisih: number; tuntas: number[] }[] = [];
+  const coba = (tuntas: number[], perluBukti: number[]) => { // tuntas = juz yang sudah lewat, tanpa juz P
+    if (tuntas.length > 29 || [...S].some((j) => j !== P && !tuntas.includes(j))) return;
+    jalur.push({ selisih: Math.abs(total - (tuntas.length * JUZ_BARIS + maju)), tuntas: perluBukti.every((j) => S.has(j) || tercatat(j)) ? tuntas : [] });
+  };
+  const urut = (a: number, b: number) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
+  const belakang = Math.min(29, ...[...S].filter((j) => j > P)), depan = Math.max(0, ...[...S].filter((j) => j < P));
+  for (let b = 1; b <= 30 - P; b++) coba([...urut(1, P - 1), ...urut(31 - b, 30)], urut(31 - b, belakang - 1)); // maju dari depan
+  if (P >= 20) for (let f = 0; f < P - 1; f++) coba([...urut(1, f), ...urut(P + 1, 30)], urut(depan + 1, f)); // mundur dari belakang
+  jalur.sort((a, b) => a.selisih - b.selisih);
+  const r = jalur[0];
+  // Jalur tanpa Juz 29 jarang terjadi, jadi jumlahnya harus benar-benar cocok.
+  if (r && !r.tuntas.includes(29) && P !== 29 && r.selisih > SELISIH_MAKS / 2) return [];
+  if (!r || !r.tuntas.length || r.selisih > SELISIH_MAKS || (jalur[1] && jalur[1].selisih - r.selisih < 30)) return [];
+  // Juz yang sedang dihafal ikut ditandai bila catatannya sampai ujung juz, atau hampir, selama total hafalannya memuat.
+  const hasil = kurang(ujung || maju >= 180 ? [...r.tuntas, P] : r.tuntas);
+  if (S.size + hasil.length <= T) return hasil;
+  const tanpaP = hasil.filter((j) => j !== P); // jumlah tanda tidak pernah melebihi total hafalan
+  return S.size + tanpaP.length <= T ? tanpaP : [];
+}

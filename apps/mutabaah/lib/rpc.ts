@@ -16,11 +16,12 @@ export function makeCtx(run: Runner): C.Ctx {
 export async function runJob(job: Job) {
   try {
     if (job === "import") await importAll();
-    // Bertahap: tandai juz yang sudah tuntas lewat ziyadah untuk seluruh santri. Meta 'rekap_juz_ziyadah_v2' = {status:'antre', dari}.
-    const rj: any = await getMeta("rekap_juz_ziyadah_v2");
+    // Bertahap: tandai juz yang sudah tuntas lewat ziyadah untuk seluruh santri. Meta 'rekap_juz_ziyadah_v3' = {status:'antre', dari}.
+    const KJ = "rekap_juz_ziyadah_v3", rj: any = await getMeta(KJ);
     if (rj?.status === "antre") {
-      const h = await C.rekapJuzZiyadahSemua({ kick: async () => {} }, String(rj.dari || ""));
-      await q("UPDATE meta SET value=$1, updated_at=now() WHERE key='rekap_juz_ziyadah_v2'", [JSON.stringify({ status: h.lanjut ? "antre" : "selesai", dari: h.lanjut, santri: (Number(rj.santri) || 0) + h.jumlah })]);
+      const h = await C.rekapJuzZiyadahSemua({ kick: async () => {} }, String(rj.dari || ""), 120, !rj.coba); // coba:true = hitung saja, tidak menyimpan
+      await q("UPDATE meta SET value=$1, updated_at=now() WHERE key=$2", [JSON.stringify({ status: h.lanjut ? "antre" : "selesai", dari: h.lanjut, santri: (Number(rj.santri) || 0) + h.jumlah, juz: (Number(rj.juz) || 0) + h.juz,
+        ...(rj.coba ? { coba: true, hasil: [...(rj.hasil || []), ...h.baru.map((x) => [x.santri_id, x.juz])] } : {}) }), KJ]);
     }
     // Penutupan semester bertahap (22 Des 2026): meta 'tutup_semester' = {tahun_ajaran, semester, status:'antre'}.
     const ts: any = await getMeta("tutup_semester");
