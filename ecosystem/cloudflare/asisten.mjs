@@ -37,12 +37,14 @@ export function cariTopik(tanya, lama = '', peran = 'musyrif', maks = 7) {
 }
 const TINGKAT = { musyrif: 0, koordinator: 1, pimpinan: 2 };
 const boleh = (s, peran) => !s || (TINGKAT[peran] ?? 0) >= TINGKAT[s];
+/** Topik yang benar-benar dekat dengan pertanyaan: tombol hanya boleh berasal dari sini (model kecil kadang memilih tombol topik lain). */
+export const topikDekat = (topik) => topik.filter((t, i) => i < 3 && t.s >= topik[0].s * 0.62);
 export const aksiSah = (L, peran) => [...new Set(L)].filter((a) => Object.hasOwn(AKSI, a) && boleh(AKSI[a].s, peran)).slice(0, 3);
 
 /* ---------- Menyusun pesan ---------- */
 const PERAN_TEKS = { musyrif: 'musyrif/musyrifah (pembina santri)', koordinator: 'koordinator unit sekaligus musyrif/ah', pimpinan: 'pimpinan kepesantrenan' };
 export function pesanTanya(tanya, riwayat, topik, peran) {
-  const daftar = aksiSah(topik.flatMap((t) => t.p.a), peran).length ? [...new Set(topik.flatMap((t) => t.p.a))].filter((a) => boleh(AKSI[a].s, peran)) : [];
+  const daftar = [...new Set(topikDekat(topik).flatMap((t) => t.p.a))].filter((a) => boleh(AKSI[a].s, peran));
   const panduan = topik.map((t) => `## ${t.p.j}\n${t.p.i}`).join('\n\n');
   const sistem = `Anda asisten di aplikasi Kepesantrenan Nuris (Pesantren Nurul Islam Tengaran). Penanya: ${PERAN_TEKS[peran] || PERAN_TEKS.musyrif}. Tugas Anda memandu cara memakai aplikasi.
 
@@ -69,7 +71,7 @@ export function uraiJawaban(teks, topik, peran) {
   let t = String(teks || '').replace(/<\|?[^>]*think[^>]*>[\s\S]*?<\/?[^>]*think[^>]*>/g, '').replace(/\r/g, '');
   const m = /^[ \t*_-]*[A-Z]{3,9}[ \t*]*:[ \t*]*([a-z, -]*)[*.\s]*$/m.exec(t); let pilih = [];
   if (m) { pilih = m[1].split(/[^a-z-]+/).filter((x) => x.length > 1); t = t.slice(0, m.index) + t.slice(m.index + m[0].length); }
-  const dariTopik = new Set(topik.flatMap((x) => x.p.a));
+  const dariTopik = new Set(topikDekat(topik).flatMap((x) => x.p.a));
   let aksi = aksiSah(pilih.filter((a) => dariTopik.has(a)), peran);
   if (!m && topik[0]) aksi = aksiSah(topik[0].p.a, peran).slice(0, 2);
   t = t.replace(/\*\*|__/g, '').replace(/^#+\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{3,}/g, '\n\n');

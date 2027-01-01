@@ -34,15 +34,19 @@
   function muatData(paksa) {
     if (data && !paksa && Date.now() - data.pada < 300000) return Promise.resolve(data);
     return memuat ??= fetch(DATA, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() }, body: '{}' })
-      .then((r) => r.json()).then((j) => { if (!j || !j.ok) throw new Error('gagal'); j.pada = Date.now(); for (const s of j.santri) s.t = norm(s.nama); return (data = j); })
+      .then((r) => r.json()).then((j) => { if (!j || !j.ok) throw new Error('gagal'); j.pada = Date.now(); j.n = new Map(); j.kamar = new Set();
+        for (const s of j.santri) { s.t = norm(s.nama); for (const w of new Set(s.t)) j.n.set(w, (j.n.get(w) || 0) + 1); norm(s.kamar).forEach((w) => j.kamar.add(w)); } return (data = j); })
       .catch(() => null).finally(() => { memuat = null; });
   }
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
   const santriId = (id) => data?.santri.find((s) => s.id === id);
   const ISYARAT = new Set(['santri', 'santriwati', 'ananda', 'anak', 'bernama', 'nama', 'namanya', 'si', 'cari', 'carikan', 'data', 'atas']);
   const PENGIRING = new Set('cari carikan santri santriwati data profil info informasi siapa dimana mana di halaqah kamar kelas wali walinya musyrif musyrifnya nama bernama namanya ananda anak yang apa itu lihat tampilkan tolong dong ya ada berapa unit dan atau ini nya punya dari ke untuk saya'.split(' '));
+  // Kata yang bisa jadi nama orang, tetapi di sini lebih sering berarti surat/istilah; dan kata yang menandai nama sesudahnya bukan nama santri.
+  const SURAT = new Set('yusuf yunus ibrahim maryam luqman lukman muhammad hud nuh taha thaha yasin rahman fajar insan ikhlas ahzab furqan isra kahfi anbiya hajj qasas sajdah fatir zumar ghafir fath hujurat qamar waqiah hadid mulk qalam haqqah naba abasa buruj tariq balad syams lail dhuha alaq qadr bayyinah adiyat quraisy maun kautsar kafirun nasr lahab falaq arbain nawawi bulan harian putra putri iman amin'.split(' '));
+  const BUKAN = new Set(['ust', 'usth', 'ustz', 'ustadz', 'ustadzah', 'ustad', 'musyrif', 'musyrifah', 'kamar', 'halaqah', 'surat', 'surah', 'qs', 'juz', 'asrama']);
   const iring = (w) => PENGIRING.has(w) || PENGIRING.has(w.replace(/nya$/, ''));
-  /** Santri yang disebut dalam pertanyaan. Satu kata saja hanya dianggap nama bila didahului isyarat ("santri …"), agar nama surat (Yusuf, Maryam) tidak tertukar. */
+  /** Santri yang disebut dalam pertanyaan. Satu kata saja dianggap nama bila didahului isyarat ("santri …") atau bila kata itu khas (dipakai ≤3 santri, bukan nama surat/kamar/ustadz). */
   function kenaliNama(teks) {
     if (!data) return { cocok: [], samar: teks, sisa: [] };
     const q = norm(teks), ada = new Set(q); let maks = 0, L = [];
@@ -50,7 +54,8 @@
       const m = s.t.filter((w) => w.length > 1 && ada.has(w)); if (!m.length) continue;
       const huruf = m.reduce((n, w) => n + w.length, 0), isyarat = m.some((w) => w.length > 2 && q.some((x, i) => x === w && (ISYARAT.has(q[i - 1]) || (i > 1 && ISYARAT.has(q[i - 2]) && !iring(q[i - 1])))));
       const sendiri = q.every((x) => m.includes(x) || iring(x)) && huruf > 2;
-      if (!(m.length >= 2 && huruf > 5) && !isyarat && !sendiri) continue;
+      const khas = m.some((w) => w.length > 3 && data.n.get(w) <= 3 && !SURAT.has(w) && !data.kamar.has(w) && q.some((x, i) => x === w && !BUKAN.has(q[i - 1])));
+      if (!(m.length >= 2 && huruf > 5) && !isyarat && !sendiri && !khas) continue;
       const n = m.length + (m.length === s.t.length ? .5 : 0);
       if (n > maks) { maks = n; L = []; } if (n === maks) L.push({ s, m });
     }
@@ -188,7 +193,7 @@
     for (const t of ['Bagaimana cara mengisi setoran?', 'Nama santri salah tulis, bagaimana membetulkannya?', 'Cara mengisi Yaumiyyah satu kamar sekaligus']) L.push([t, () => tanya(t)]);
     const w = el('div', 'as-awal'); w.append(el('p', 'as-sapa', 'Tanyakan cara mengisi, letak fitur, atau data santri.'));
     const ul = el('ul'); for (const [t, fn] of L) { const li = el('li'), b = tombol('', '', fn); b.append(el('span', '', t)); b.insertAdjacentHTML('beforeend', IKON.panah); li.append(b); ul.append(li); }
-    w.append(ul, el('p', 'as-catatan', 'Jawaban disusun AI dari panduan aplikasi ini. Nama santri disamarkan sebelum dikirim ke AI.')); return w;
+    w.append(ul, el('p', 'as-catatan', 'Jawaban disusun AI dari panduan aplikasi ini. Nama santri yang dikenali disamarkan lebih dahulu.')); return w;
   }
   function gambar(gulir) {
     const isi = $('#nuris-asisten .as-isi'); if (!isi) return;

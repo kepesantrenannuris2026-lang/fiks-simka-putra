@@ -14,7 +14,7 @@ cek(tujuh === S.length && satu >= S.length * 0.9, `pencarian topik: ${satu}/${S.
 cek(!cariTopik('tambah akun musyrif baru', '', 'musyrif').some((t) => t.p.s === 'pimpinan'), 'topik khusus pimpinan tidak muncul untuk musyrif');
 cek(cariTopik('kalau salah?', 'cara isi setoran')[0]?.p.id.startsWith('setor'), 'pertanyaan lanjutan memakai konteks sebelumnya');
 // ---- urai jawaban
-const t = cariTopik('nama santri salah tulis');
+const t = cariTopik('nama santri salah tulis').slice(0, 1);
 const u = (x, p = 'musyrif') => uraiJawaban(x, t, p);
 cek(JSON.stringify(u('1. Buka.\n\nAKSI: cari, santri')) === '{"jawab":"1. Buka.","aksi":["cari","santri"]}' && u('Isi.\nAKTSI: santri').jawab === 'Isi.' && u('Maaf.\nAKSI: -').aksi.length === 0 && u('x\nAKSI: hapus-semua, kelola, santri').aksi.join() === 'santri', 'baris AKSI diurai; tombol asing/tak berhak dibuang');
 cek(u('<think>rahasia</think>Jawab **tebal**.\nAKSI: -').jawab === 'Jawab tebal.', 'jejak berpikir & huruf tebal dibuang');
