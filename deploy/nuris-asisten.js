@@ -17,7 +17,7 @@
   };
   const TUJUAN = { setor: 'mutabaah:setor', santri: 'mutabaah:santri', juz: 'mutabaah:santri', arbain: 'mutabaah:arbain', ujian: 'mutabaah:ujian', raport: 'mutabaah:raport', sertifikasi: 'mutabaah:sertifikasi', rekap: 'mutabaah:rekap', hm: 'mutabaah:hm', akun: 'mutabaah:akun', kelola: 'mutabaah:kelola',
     yaumiyyah: 'yaumiyyah:isian', 'yaum-rekap': 'yaumiyyah:rekap', akhlak: 'yaumiyyah:akhlak', kitab: 'yaumiyyah:kitab', pidato: 'yaumiyyah:pidato', praktik: 'yaumiyyah:peserta', 'bank-soal': 'yaumiyyah:bank-soal',
-    'rapor-pesantren': 'rapor-pesantren', simka: 'simka', absensi: 'absensi:isi', 'absensi-riwayat': 'absensi:riwayat', 'absensi-rekap': 'absensi:rekap', 'absensi-laporan': 'absensi:laporan', tasmi: 'tasmi-musyrif', monitoring: 'monitoring' };
+    'rapor-pesantren': 'rapor-pesantren', 'kelola-kamar': 'rapor-pesantren', simka: 'simka', absensi: 'absensi:isi', 'absensi-riwayat': 'absensi:riwayat', 'absensi-rekap': 'absensi:rekap', 'absensi-laporan': 'absensi:laporan', tasmi: 'tasmi-musyrif', monitoring: 'monitoring' };
   const TUGAS = { setoran: ['Setoran pekanan', 'setor'], yaumiyyah: ['Mutabaah Yaumiyyah', 'yaumiyyah'], akhlak: ['Penilaian akhlak', 'akhlak'], juz: ['Tanda juz', 'juz'] };
 
   let log = [], data = null, memuat = null, mode = '', sibuk = false, terbuka = false, dariSini = false, seq = 0, pemicu = null;
@@ -95,6 +95,10 @@
   function catat(x) { log.push(x); if (log.length > 40) log = log.slice(-40); simpan(); gambar(true); }
   async function tanya(teks) {
     teks = String(teks || '').trim().slice(0, 400); if (!teks || sibuk) return;
+    // Salam & ucapan terima kasih dijawab sendiri, tanpa AI. Salam di awal pertanyaan dilewati.
+    const isi = teks.replace(/^\s*(assalamu\S*\s*'?alaikum|assalam\S*|aslm|salam)\b[\s.,!]*(wr\.?\s*wb\.?|warahmatullahi\s+wabarakatuh)?[\s.,!]*/i, ''), salam = isi !== teks;
+    if (mode !== 'cari' && (!isi || /^(ustadz?|ustadzah|admin|min|kak|pak|bu)?[\s.,!]*$/i.test(isi))) { catat({ d: 's', t: teks }); catat({ d: 'a', t: 'Wa’alaikumussalam warahmatullahi wabarakatuh. Silakan tulis yang ingin ditanyakan.' }); return; }
+    if (mode !== 'cari' && /^(ok(e|ay)?|baik|siap|sip)?[\s,]*(terima\s*kasih|makasih|trims|thanks|jazakumullahu?|jazakallahu?|syukron|suwun)\b[^?]{0,40}$/i.test(isi)) { catat({ d: 's', t: teks }); catat({ d: 'a', t: 'Wa iyyakum. Semoga Allah memudahkan amanah Anda.' }); return; }
     const iniCari = mode === 'cari', ke = ++seq; mode = ''; sibuk = true; catat({ d: 's', t: teks });
     const selesai = (x) => { if (ke !== seq) return; sibuk = false; catat({ d: 'a', ...x }); };
     await Promise.race([muatData(), new Promise((r) => setTimeout(r, 6000))]);
@@ -108,7 +112,7 @@
       if (peran() !== 'musyrif' && /\b(musyrif|musyrifah|ustadz|ustadzah|ust|usth|pengampu|unit|tim)\b/.test(k)) return selesai({ t: '', k: { j: 'tim' } });
       if (!/\b(musyrif|musyrifah|ustadz|ustadzah)\b/.test(k)) return selesai({ t: '', k: { j: 'belum' } });
     }
-    const n = kenaliNama(teks);
+    const n = kenaliNama(salam ? isi : teks);
     if (n.cocok.length && !n.sisa.length) return selesai(hasilCari(n.cocok, teks));
     const riwayat = []; for (let i = 0; i < log.length - 1; i++) if (log[i].d === 's' && log[i + 1].d === 'a' && log[i + 1].t) riwayat.push({ q: log[i].m || log[i].t, a: log[i + 1].t });
     log[log.length - 1].m = n.samar; simpan();

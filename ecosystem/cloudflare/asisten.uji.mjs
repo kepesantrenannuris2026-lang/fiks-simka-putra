@@ -11,7 +11,8 @@ cek(Object.keys(AKSI).every((a) => ['belum', 'cari', 'tim'].includes(a) || new R
 const S = JSON.parse(fs.readFileSync(new URL('./asisten.pertanyaan.json', import.meta.url), 'utf8'));
 let satu = 0, tujuh = 0; for (const [q, t] of S) { const r = cariTopik(q, '', 'pimpinan').map((x) => x.p.id).findIndex((x) => t.split('|').includes(x)); if (r === 0) satu++; if (r >= 0) tujuh++; else console.log('  tidak ketemu:', q); }
 cek(tujuh === S.length && satu >= S.length * 0.9, `pencarian topik: ${satu}/${S.length} teratas, ${tujuh}/${S.length} ikut dikirim ke AI`);
-cek(!cariTopik('tambah akun musyrif baru', '', 'musyrif').some((t) => t.p.s === 'pimpinan'), 'topik khusus pimpinan tidak muncul untuk musyrif');
+cek(!uraiJawaban('Hanya pimpinan.\nAKSI: kelola', cariTopik('tambah akun musyrif baru', '', 'musyrif'), 'musyrif').aksi.length && uraiJawaban('x\nAKSI: kelola', cariTopik('tambah akun musyrif baru', '', 'pimpinan'), 'pimpinan').aksi[0] === 'kelola', 'tombol khusus pimpinan tidak muncul untuk musyrif');
+cek(uraiJawaban('Ikuti: 1. Buka Setor. 2. Pilih pekan pukul 14.30 WIB. 3. Simpan.', [], 'musyrif').jawab.split('\n').length === 4, 'langkah yang menyambung dipecah per baris');
 cek(cariTopik('kalau salah?', 'cara isi setoran')[0]?.p.id.startsWith('setor'), 'pertanyaan lanjutan memakai konteks sebelumnya');
 // ---- urai jawaban
 const t = cariTopik('nama santri salah tulis').slice(0, 1);

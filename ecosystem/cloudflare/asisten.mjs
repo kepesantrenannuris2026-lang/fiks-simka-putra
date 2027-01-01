@@ -74,6 +74,8 @@ export function uraiJawaban(teks, topik, peran) {
   const dariTopik = new Set(topikDekat(topik).flatMap((x) => x.p.a));
   let aksi = aksiSah(pilih.filter((a) => dariTopik.has(a)), peran);
   if (!m && topik[0]) aksi = aksiSah(topik[0].p.a, peran).slice(0, 2);
+  // Langkah yang ditulis menyambung ("1. … 2. … 3. …") dipecah per baris.
+  if (/(^|\s)1[.)]\s/.test(t) && /\S[ \t]2[.)]\s/.test(t)) t = t.replace(/(\S)[ \t]+(?=[1-9][.)]\s+\S)/g, '$1\n');
   t = t.replace(/\*\*|__/g, '').replace(/^#+\s*/gm, '').replace(/^\s*[*•]\s+/gm, '- ').replace(/\n{3,}/g, '\n\n');
   return { jawab: rapikanKeluaran(t, 900), aksi };
 }
