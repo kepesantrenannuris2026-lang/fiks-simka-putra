@@ -108,19 +108,6 @@ export function catatanOtomatis(s: Santri, data: any, auto: any, settings: any, 
   return `${satu} ${dua}`;
 }
 
-/** Ringkasan tanpa nama & tanpa angka untuk bantuan AI catatan wali kamar (26 Des 2026). */
-export function ringkasanAI(s: Santri, data: any, auto: any, settings: any, sem: number) {
-  const kur = settings?.kurikulum || {}, bidang: { judul: string; kesan: string }[] = [];
-  for (const b of BAGIAN) {
-    if (b.key === 'hadis') continue;
-    const n = itemsFor(b.key, s, kur).map((it) => angkaNilai(nilaiButir(b.key, it.k, data, auto).v)).filter((x): x is number => x != null);
-    if (!n.length) continue;
-    const r = n.reduce((a, x) => a + x, 0) / n.length;
-    bidang.push({ judul: b.judul, kesan: r >= 90 ? 'sangat baik' : r >= 80 ? 'baik' : r >= 70 ? 'cukup' : 'perlu ditingkatkan' });
-  }
-  return { putri: /akhwat|putri/i.test(s.unit || ''), kelas: String(s.tingkat || ''), bidang, hadis: { hafal: jumlahHadis(data, auto), target: targetHadis(s.tingkat, sem, settings) || 0 } };
-}
-
 export function kelengkapan(s: Santri, data: any, auto: any, kur: any) {
   let isi = 0, total = 0;
   for (const b of BAGIAN) {

@@ -1,8 +1,9 @@
 // Kepesantrenan Nuris — Worker di depan aset statis (aset selalu dilayani lebih dulu).
 // Worker hanya berjalan bila path tidak ada sebagai aset: fallback rute SPA modul.
 // Tidak ada data/kunci di sini; respons API tidak pernah di-cache.
-// 26 Des 2026: POST /ai/bantu = bantuan AI pengisian (Workers AI), lihat ai.mjs.
+// 26 Des 2026: POST /ai/bantu = rapikan catatan SIMKA (Workers AI), lihat ai.mjs. 1 Jan 2027: POST /ai/tanya = asisten Beranda, lihat asisten.mjs + panduan.mjs.
 import { bantuAI } from './ai.mjs';
+import { tanyaAI } from './asisten.mjs';
 const sec = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
 const SPA = ['simka', 'simka-putri', 'yaumiyyah', 'rapor-pesantren'];
 // Ujian Praktik Ibadah bergabung ke Mutabaah Yaumiyyah (24 Nov 2026): alamat lama dialihkan ke menu Ujian Praktik.
@@ -11,6 +12,7 @@ export default {
     const url = new URL(request.url);
     const p = url.pathname;
     if (p === '/ai/bantu') return bantuAI(request, env, url);
+    if (p === '/ai/tanya') return tanyaAI(request, env, url);
     if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD', ...sec } });
     if (p === '/ujian-praktik' || p.startsWith('/ujian-praktik/')) {
       const seg = p.split('/')[2] || '';

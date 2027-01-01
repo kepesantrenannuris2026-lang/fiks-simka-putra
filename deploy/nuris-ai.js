@@ -1,13 +1,11 @@
-/* Nuris — Bantuan AI pengisian (26 Des 2026; 26 Des b: tombol selalu tampil).
+/* Nuris — "Rapikan dengan AI" di SIMKA › Catat Pelanggaran › Catatan Tambahan (26 Des 2026; dilepas dari rapor 1 Jan 2027).
    AI bawaan Cloudflare (Workers AI) lewat POST /ai/bantu di worker ini; tidak ada layanan AI pihak ketiga.
    AI hanya MENYARANKAN. Teks baru masuk ke kolom setelah pengguna menekan "Pakai", dan tetap harus disimpan sendiri.
-   Kolom yang dibantu:
-   - textarea[data-ai="catatan-rapor"] (Rapor Pesantren › Catatan wali kamar). Konteks dari window.NurisAIKonteks.
-   - SIMKA › Catat Pelanggaran › Catatan Tambahan (dikenali dari placeholder-nya), jenis "rapikan-pelanggaran". */
+   Kolom dikenali dari placeholder-nya; jenis "rapikan-pelanggaran". Asisten tanya-jawab ada di Beranda (/nuris-asisten.js). */
 (() => {
   if (window.NurisAI) return;
   const d = document, PATH = location.pathname;
-  const WARNA = PATH.startsWith('/simka') ? ['#b3343a', '#fbe9ea'] : PATH.startsWith('/rapor-pesantren') ? ['#6f42a6', '#f1ebf8'] : ['#17873f', '#e3f2e8'];
+  const WARNA = PATH.startsWith('/simka') ? ['#b3343a', '#fbe9ea'] : ['#17873f', '#e3f2e8'];
   const css = `
 .nai-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--nai-a) 28%,transparent);
   background:var(--nai-s);color:var(--nai-a);font:600 12.5px/1 var(--nai-font);cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px #082e1a14;-webkit-tap-highlight-color:transparent}
@@ -50,7 +48,7 @@
     if (/^jelaskan detail kejadian/i.test(el.placeholder || '')) return 'rapikan-pelanggaran';
     return '';
   };
-  const label = (jenis, el) => jenis === 'catatan-rapor' && !el.value.trim() ? 'Bantu tulis' : 'Rapikan dengan AI';
+  const label = () => 'Rapikan dengan AI';
   const sebaris = (el) => el.dataset.aiTempat === 'sebaris';
   const ringkas = (el) => !!el.closest('td'); // di tabel: tombol kecil agar baris tidak melebar
   // Tombol selalu tampil di bawah/di pojok setiap kolom yang dibantu (26 Des b: sebelumnya hanya muncul saat kolom disentuh).
