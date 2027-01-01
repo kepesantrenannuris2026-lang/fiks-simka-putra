@@ -26,6 +26,7 @@ await santri("f", 285);
 await santri("g", 300, "30", "30");
 await santri("h", null, "", "", 0);
 await santri("i", null);
+await santri("j", 840, "29,30");
 const token: string = (await handleRpc({ fn: "login", args: ["uji", "uji"] }, "", () => {})).data.token;
 const rpc = async (fn: string, ...args: any[]) => { const r = await handleRpc({ fn, args }, "Bearer " + token, () => {}); if (!r.ok) throw new Error(fn + ": " + r.error); return r.data; };
 const setor = (p: any, id: string, ziyadah_surat: string, hal = 0) => rpc("saveSetoranBatch", p, [{ santri_id: id, hadir: 3, ziyadah_hal: hal, ziyadah_surat }]);
@@ -45,6 +46,8 @@ cek("masuk Juz 2 → Juz 1 selesai", baru(await setor(mundur(1), "b", "Al-Baqara
 cek("Juz 1 dan 2 yang terlewat ikut terisi", baru(await setor(mundur(1), "c", "Al-Baqarah 253 – 260", 2)), ["SANTRI C:1,2"]);
 cek("jumlah tanda tidak melebihi total hafalan", (await tanda("c"))[0], "1,2,29,30");
 cek("posisi tidak cocok dengan total → tidak ditebak", baru(await setor(mundur(1), "d", "Al-Baqarah 30 – 40", 1)), []);
+cek("kurang 1 halaman dari ujung juz → belum ditandai", baru(await setor(mundur(1), "j", "Al-Baqarah 117 – 137", 3)), []);
+cek("sampai ujung juz → ditandai", baru(await setor(mundur(0), "j", "Al-Baqarah 138 – 141", 1)), ["SANTRI J:1"]);
 cek("belum satu juz → kosong", baru(await setor(mundur(1), "e", "An-Naba' 1 – 40", 2)), []);
 cek("hanya jumlah halaman: 1 juz pertama = Juz 30", baru(await setor(mundur(1), "f", "", 1)), ["SANTRI F:30"]);
 
