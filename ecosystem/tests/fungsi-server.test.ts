@@ -103,3 +103,25 @@ test('Pengingat harian: satu notifikasi berisi semua tugas', async (t) => {
     assert.equal((await db.query<any>(`select count(*)::int n from kinerja.audit where aksi='pengingat-harian'`)).rows[0].n, 1);
   });
 });
+
+test('Asisten Beranda: hanya santri yang boleh dibuka akun itu, dengan nama di balik tiap tugas', async (t) => {
+  const f = await muat('tugas'), K = { 'x-cadangan-key': 'rahasia' };
+  await db.exec(`insert into public.santri values ('s4','Empat','10','SMA Ikhwan','H9','h9','C',true),('s5','Lima','7','SMP Ikhwan','H1','h1','A',false); insert into public.akun values ('c','Ust. C','musyrif','Y','C'); insert into public.sesi values ('tok-c','{"username":"c"}',now()+interval '1 day'),('tok-pim','{"username":"pim"}',now()+interval '1 day')`);
+  const id = (r: any) => r.santri.map((x: any) => x.id).sort();
+  let r = await panggil(f, 'asisten', {}); assert.equal(r.status, 200, JSON.stringify(r)); assert.equal(r.peran, 'musyrif');
+  assert.deepEqual(id(r), ['s1', 's2', 's3']); // halaqah & kamarnya (s1, s2) + kamar lain seunit (s3); bukan SMA, bukan yang keluar
+  const s1 = r.santri.find((x: any) => x.id === 's1'), s3 = r.santri.find((x: any) => x.id === 's3');
+  assert.deepEqual([s1.h, s1.k, s1.kamar, s1.wali, s1.musyrif], [true, true, 'Kamar 1', 'Ust. A', 'A']); assert.deepEqual([s3.h, s3.k], [false, false]);
+  r = await panggil(f, 'asisten', {}, 'tok-c'); assert.deepEqual(id(r), ['s4']); assert.equal(r.santri[0].kamar, null);
+  r = await panggil(f, 'asisten', {}, 'tok-pim'); assert.equal(r.peran, 'pimpinan'); assert.deepEqual(id(r), ['s1', 's2', 's3', 's4']); assert.deepEqual(r.rincian, {});
+  assert.equal((await panggil(f, 'asisten', {}, 'palsu')).status, 401); assert.equal((await panggil(f, 'asisten', {}, '')).status, 401);
+  await t.test('jumlah nama sama dengan angka di kartu tugas', async () => {
+    for (const w of [{ tanggal: '2027-01-25', jam: '20:00' }, { tanggal: '2027-05-10', jam: '20:00' }]) for (const u of ['a', 'b']) {
+      const x = await panggil(f, 'uji', { username: u, asisten: true, ...w }, '', K), y = await panggil(f, 'uji', { username: u, ...w }, '', K);
+      const jml = (k: string) => y.tugas.find((z: any) => z.id === k)?.jumlah || 0, d = x.rincian;
+      assert.equal((d.setoran || []).reduce((n: number, p: any) => n + p.id.length, 0), jml('setoran')); assert.equal((d.juz || []).length, jml('juz'));
+      assert.equal((d.yaumiyyah || []).length, jml('yaumiyyah')); assert.equal((d.akhlak || []).length, jml('akhlak'));
+      if (w.tanggal > '2027-02') { assert.ok(d.yaumiyyah.length && d.akhlak.length); assert.match(d.setoran[0].pekan, /^\d+ \w{3}–\d+ \w{3}$/); }
+    }
+  });
+});

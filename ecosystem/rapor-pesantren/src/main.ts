@@ -564,6 +564,8 @@ async function openKamar(id: string) {
     render(); ($('#main') as HTMLElement)?.focus();
   } catch (e: any) { toast(e.message, 'err'); st.view = 'home'; render(); }
 }
+// Dari asisten Beranda (1 Jan 2027): #kamar=ID saat aplikasi sudah terbuka → simpan perubahan lalu buka kamar itu.
+addEventListener('hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)); if (st.user && h.startsWith('kamar=') && (st.view !== 'kamar' || h.slice(6) !== String(st.kamarId))) void openKamar(h.slice(6)); });
 async function reloadBoot() { const r = await api('boot', { ta: st.ta, sem: st.sem }); Object.assign(st, { kamars: r.kamars, settings: r.settings, akun: r.akun || [], tanpaKamar: r.tanpaKamar || [], tidakCocok: r.tidakCocok || [] }); void muatLengkap(); }
 // Kelengkapan isian rapor (pimpinan & koordinator): persen butir terisi per kamar, unit, dan keseluruhan (30 Nov 2026).
 let lengkapSeq = 0;

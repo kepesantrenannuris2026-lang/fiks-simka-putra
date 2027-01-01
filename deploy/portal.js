@@ -13,7 +13,7 @@
   if(!res.ok)throw Object.assign(new Error(r.error?.message||'Tidak dapat terhubung. Periksa koneksi lalu coba lagi.'),{status:res.status});
   return r;
  }
- function clearData(){for(const key of Object.keys(localStorage))if(key==='mut_token'||key==='mut_user'||key.startsWith('simka_'))localStorage.removeItem(key);sessionStorage.removeItem('simka_session');session=null;$('frames').replaceChildren();document.getElementById('fab-setor')?.remove();window.NurisTugas?.hapus();localStorage.removeItem('nuris_tugas_ai');}
+ function clearData(){for(const key of Object.keys(localStorage))if(key==='mut_token'||key==='mut_user'||key.startsWith('simka_'))localStorage.removeItem(key);sessionStorage.removeItem('simka_session');session=null;$('frames').replaceChildren();document.getElementById('fab-setor')?.remove();window.NurisTugas?.hapus();window.NurisAsisten?.hapus();localStorage.removeItem('nuris_tugas_ai');sessionStorage.removeItem('nuris_asisten');}
  function showLogin(message='') {
   document.body.classList.remove('module-open');$('loading').hidden=true;$('workspace').hidden=true;$('login').hidden=false;
   document.querySelector('.skip-link').href='#main-content';$('login-error').hidden=!message;
@@ -45,7 +45,7 @@
  window.NurisIkon=(id)=>({warna:WARNA_APP[id]||'#0d4a28',svg:svgIkon(IKON_APP[id]||IKON_APP.mutabaah)});
  const GEMBOK='<svg class="kunci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
  // Tampilan Beranda (29 Des 2026) ada di /beranda.css. Dimuat di sini karena index.html dipakai bersama halaman masuk.
- (function(){if(document.getElementById('beranda-css'))return;const l=document.createElement('link');l.id='beranda-css';l.rel='stylesheet';l.href='/beranda.css?v=20261229';document.head.append(l);})();
+ (function(){if(document.getElementById('beranda-css'))return;const l=document.createElement('link');l.id='beranda-css';l.rel='stylesheet';l.href='/beranda.css?v=20270101';document.head.append(l);})();
  /** Pita pembuka: tanggal, salam, pintasan Setor (layar lebar) di atas foto Masjid As-Salam (dari situs resmi nurista.sch.id); logo resmi di kaki halaman. */
  function pasangPita(nama){
   const h=document.querySelector('.home-heading');if(!h)return;
@@ -56,8 +56,10 @@
   if(!boleh)b?.remove();else if(!b){b=document.createElement('a');b.className='pita-setor';b.href='#setor';b.innerHTML=svgIkon(IKON_PENSIL)+'<span>Isi setoran</span>';kiri.append(b);}
  }
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
- // Tugas isian musyrif/ah (26 Des 2026): kartu di Beranda dari /nuris-tugas.js (daftar dari server, ringkasan AI).
- function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20261229';sc.defer=true;document.head.append(sc);}
+ // Tugas isian musyrif/ah (26 Des 2026): kartu di Beranda dari /nuris-tugas.js (daftar dari server).
+ function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20270101';sc.defer=true;document.head.append(sc);}
+ // Asisten (1 Jan 2027): kotak tanya di pita Beranda dari /nuris-asisten.js; jawaban AI bawaan Cloudflare (/ai/tanya) dari panduan aplikasi.
+ function pasangAsisten(){if(window.NurisAsisten){window.NurisAsisten.pasang();return;}if(document.getElementById('nuris-asisten-js'))return;const sc=document.createElement('script');sc.id='nuris-asisten-js';sc.src='/nuris-asisten.js?v=20270101';sc.defer=true;document.head.append(sc);}
  // Pintasan Setor (15 Des 2026): tombol bulat di pojok kanan bawah Beranda → Mutabaah langsung ke halaman Isi setoran.
  function pasangFabSetor(){
   let a=document.getElementById('fab-setor');const boleh=(()=>{try{const m=appOfId('mutabaah');return !!(m&&allowedOf(m));}catch{return false;}})();
@@ -93,7 +95,7 @@
    if(allowed)petak.href='#'+app.id;else{petak.type='button';petak.addEventListener('click',()=>toast(app.name+' belum ditugaskan untuk akun Anda. Hubungi pimpinan.'));}
    $('app-grid').append(petak);
   }
-  pasangFabSetor();pasangTugas();
+  pasangFabSetor();pasangAsisten();pasangTugas();
   route();
  }
  function route() {

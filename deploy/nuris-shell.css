@@ -483,3 +483,12 @@ html:not([data-nuris-warna="beranda"]) :is(.ns-pill.a, .kj-ok, .kj-skor.baik, .k
 html[data-nuris-warna="simka"] :is([class~="bg-emerald-500/15"][class~="text-emerald-800"], span[class~="bg-emerald-100"][class~="text-emerald-700"], p[class~="uppercase"][class~="text-emerald-600"], [class~="font-black"][class~="text-emerald-600"], h3[class~="text-emerald-600"] ~ p[class~="text-emerald-600"], [class~="bg-emerald-50"]:has(> svg[class*="check"]), svg[class*="lucide-circle-check"], svg[class*="lucide-check-circle"]) { --color-emerald-50: #e3f2e8; --color-emerald-100: #d9ede0; --color-emerald-200: #b6d8c2; --color-emerald-300: #8ac49d; --color-emerald-400: #54ac73; --color-emerald-500: #17873f; --color-emerald-600: #17873f; --color-emerald-700: #0d4a28; --color-emerald-800: #0d4a28; color: #0d4a28; }
 /* Lembar rapor & cetakan tetap hijau resmi pesantren. */
 :is(#preview, .rp-page, .rt-page, .print-area, [data-rapor]) { --pine: #082e1a; --leaf-deep: #0d4a28; --leaf: #17873f; --leaf-soft: #e3f2e8; --ink: #122219; --muted: #5e6f65; --line: #dce5df; --soft: #e6f1e9; --soft-2: #f6faf7; --color-pine: #082e1a; --color-leaf-deep: #0d4a28; --color-ink: #122219; --color-muted: #5e6f65; --color-line: #dce5df; --color-mist: #f2f6f3; }
+
+/* Mutabaah di tablet (768–1023px): menu samping hanya lajur ikon 84px. Blok tambahan diringkas agar muat (1 Jan 2027). */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  aside.kufi-pattern > nav > [data-nmf-laci], aside.kufi-pattern > nav > .nsh-menu .nsh-menu-k, aside.kufi-pattern > nav [data-nmf-tab="samping"] > span { display: none; }
+  aside.kufi-pattern > nav > .nsh-menu { margin: 8px -6px 0; padding: 8px 2px; border-radius: 12px; }
+  aside.kufi-pattern > nav > .nsh-menu .nsh-menu-t { margin: 0 0 4px; font-size: 10.5px; line-height: 1.25; text-align: center; }
+  aside.kufi-pattern > nav > .nsh-menu .nsh-seg { display: grid; grid-template-columns: 1fr; }
+  aside.kufi-pattern > nav > .nsh-menu .nsh-seg button { min-width: 0; padding: 8px 0; font-size: 11px; }
+}

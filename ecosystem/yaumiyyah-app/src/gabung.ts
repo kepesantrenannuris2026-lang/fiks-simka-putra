@@ -33,7 +33,13 @@ document.addEventListener('click', (e) => {
   if (nv.dataset.nav !== curHash || nv.dataset.ujianSantri || nv.dataset.ibadahSantri) void go(nv.dataset.nav!);
 }, true);
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== curHash) void go(h); });
+// Dari asisten Beranda (1 Jan 2027): buka isian satu santri. Titipan dibaca sekali dari sessionStorage (dipakai bersama bingkai portal).
+function titipanSantri() {
+  try { const v = sessionStorage.getItem('nuris_yaum_santri'); if (!v) return false; sessionStorage.removeItem('nuris_yaum_santri'); sessionStorage.setItem('yw-sid', v); jembatan.keIbadah = v; return true; } catch { return false; }
+}
+addEventListener('message', (e) => { if (e.origin === location.origin && e.source === window.parent && e.data?.type === 'nuris:santri' && titipanSantri()) void go('isian'); });
 // Dari tautan lama Beranda Portal (#ujian-praktik): buka menu Ujian Praktik.
 let awal = location.hash.slice(1);
 try { const v = sessionStorage.getItem('nuris_yaum_awal'); if (v) { sessionStorage.removeItem('nuris_yaum_awal'); if (!awal) awal = v; } } catch {}
+if (titipanSantri()) awal = 'isian';
 void go(awal).then(() => setTimeout(siapkanUjian, 1200));

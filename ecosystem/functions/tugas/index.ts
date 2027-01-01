@@ -1,7 +1,7 @@
 // Tugas isian musyrif/ah (26 Des 2026): daftar pekerjaan yang belum dikerjakan agar data santri lengkap.
 // Rute `pengingat` (28 Des 2026): satu notifikasi HP per hari berisi semua tugas, dipanggil cron 07.30 WIB dengan kunci sistem.
-// Dihitung langsung dari basis data (tanpa AI); isian santri hanya dibaca. Ringkasan kalimat AI dibuat di peramban lewat /ai/bantu
-// dengan angka saja (tanpa nama santri). Aturan: pekan setoran Senin–Ahad (pekan milik bulan Seninnya), mulai 4 Jan 2027;
+// Dihitung langsung dari basis data (tanpa AI); isian santri hanya dibaca. Rute `asisten` (1 Jan 2027): data santri untuk asisten Beranda.
+// Aturan: pekan setoran Senin–Ahad (pekan milik bulan Seninnya), mulai 4 Jan 2027;
 // pekan yang sudah ada absennya dianggap terisi; Yaumiyyah minimal 3 bulan (bulan libur tidak ditagih); akhlak sekali per
 // semester (diingatkan 2 bulan terakhir semester); semester ganjil 2026/2027 dianggap tuntas.
 import { q, akunSesi } from './db.ts';
@@ -176,6 +176,47 @@ async function tampilan(username: string, role: string, w: Waktu) {
   return out;
 }
 
+/** Data untuk asisten Beranda (1 Jan 2027): santri yang memang boleh dibuka akun ini (halaqah, kamar, atau unitnya; sama dengan
+ *  Rapor Pesantren) dan nama santri di balik tiap tugas. Hanya dibaca; tidak pernah dikirim ke AI (penyamaran nama ada di peramban). */
+async function dataAsisten(a: { username: string; role: string; musyrif_master?: string }, w: Waktu) {
+  const set = await pengaturan(), s = semesterOf(w.tanggal), admin = ['pimpinan', 'admin'].includes(a.role);
+  const mus = String(a.musyrif_master || '').trim().toLowerCase(), koor = set.koordinator[a.username] || [];
+  const santri = (await q(`WITH ks AS (SELECT g.santri_id, k.id kamar_id, k.nama kamar, k.wali_label, coalesce(g.wali_username,k.wali_username) wali, ${KAMAR_UNIT} unit_kamar
+        FROM rapor_pesantren.anggota g JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id AND k.aktif),
+      ampu AS (SELECT DISTINCT unit_kamar u FROM ks WHERE wali=$1)
+    SELECT s.id, s.nama, s.unit, s.tingkat, s.halaqah, s.musyrif, ks.kamar_id, ks.kamar, coalesce(w.nama, ks.wali_label) wali,
+      (lower(trim(s.musyrif))=$2 AND $2<>'') AS h, coalesce(ks.wali=$1,false) AS k
+    FROM public.santri s LEFT JOIN ks ON ks.santri_id=s.id LEFT JOIN public.akun w ON w.username=ks.wali
+    WHERE s.aktif AND ($3 OR (lower(trim(s.musyrif))=$2 AND $2<>'') OR ks.wali=$1 OR s.unit=ANY($4::text[]) OR s.unit IN (SELECT u FROM ampu))
+    ORDER BY s.nama`, [a.username, mus, admin, koor])).rows;
+  const rincian: Record<string, any> = {};
+  if (!admin) {
+    const pekan = s.tuntas ? [] : pekanSelesai(w.tanggal, set.libur), yb = s.tuntas ? { selesai: [], target: 0 } : bulanYaumiyyah(w.tanggal, set.libur);
+    const kosong = Promise.resolve({ rows: [] as any[] });
+    const [st, jz, ya, ak] = await Promise.all([
+      mus && pekan.length ? q(`WITH w AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(ym text, p int, dari text, sampai text))
+        SELECT w.dari, w.sampai, json_agg(s.id ORDER BY s.nama) id FROM public.santri s CROSS JOIN w WHERE s.aktif AND lower(trim(s.musyrif))=$2
+          AND NOT EXISTS (SELECT 1 FROM public.setoran t WHERE t.santri_id=s.id AND t.ym=w.ym AND t.pekan=w.p)
+          AND NOT EXISTS (SELECT 1 FROM public.notif_abaikan b WHERE b.username=$3 AND b.kunci=w.ym||'|'||w.p||'|'||s.halaqah_key)
+        GROUP BY 1,2 ORDER BY 1 DESC`, [JSON.stringify(pekan), mus, a.username]) : kosong,
+      mus ? q(`SELECT s.id FROM public.santri s JOIN public.hafalan h ON h.santri_id=s.id WHERE s.aktif AND lower(trim(s.musyrif))=$1
+        AND floor(coalesce(h.baris_terverifikasi, h.baris_awal, 0)/300.0) > coalesce(array_length(string_to_array(nullif(trim(h.juz_selesai),''),','),1),0) ORDER BY s.nama`, [mus]) : kosong,
+      yb.target ? q(`SELECT s.id, ($3::int - count(DISTINCT b.bulan))::int kurang FROM public.santri s JOIN rapor_pesantren.anggota g ON g.santri_id=s.id JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id AND k.aktif
+          LEFT JOIN yaumiyyah.bulanan b ON b.santri_id=s.id AND b.bulan=ANY($2::text[]) AND EXISTS (SELECT 1 FROM jsonb_each(coalesce(b.aktivitas,'{}'::jsonb)) e WHERE e.value <> 'null'::jsonb)
+        WHERE s.aktif AND coalesce(g.wali_username,k.wali_username)=$1 GROUP BY s.id, s.nama HAVING count(DISTINCT b.bulan) < $3::int ORDER BY s.nama`, [a.username, s.bulan, yb.target]) : kosong,
+      !s.tuntas && s.akhir ? q(`SELECT s.id FROM public.santri s JOIN rapor_pesantren.anggota g ON g.santri_id=s.id JOIN rapor_pesantren.kamar k ON k.id=g.kamar_id AND k.aktif
+          LEFT JOIN rapor_pesantren.nilai n ON n.santri_id=s.id AND n.tahun_ajaran=$2 AND n.semester=$3
+        WHERE s.aktif AND coalesce(g.wali_username,k.wali_username)=$1
+          AND (SELECT count(*) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(n.data->'akhlak')='object' THEN n.data->'akhlak' ELSE '{}'::jsonb END)) < 5 ORDER BY s.nama`, [a.username, s.ta, s.sem]) : kosong,
+    ]);
+    if (st.rows.length) rincian.setoran = st.rows.map((r: any) => ({ pekan: `${tglPendek(r.dari)}–${tglPendek(r.sampai)}`, id: r.id }));
+    if (jz.rows.length) rincian.juz = jz.rows.map((r: any) => r.id);
+    if (ya.rows.length) rincian.yaumiyyah = ya.rows.map((r: any) => ({ id: r.id, kurang: r.kurang }));
+    if (ak.rows.length) rincian.akhlak = ak.rows.map((r: any) => r.id);
+  }
+  return { ok: true, peran: admin ? 'pimpinan' : koor.length ? 'koordinator' : 'musyrif', santri, rincian };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   if (req.method !== 'POST') return reply(req, { ok: true, app: 'Tugas isian Kepesantrenan Nuris' });
@@ -191,12 +232,14 @@ Deno.serve(async (req: Request) => {
       const waktu = { tanggal: TGL_RE.test(body.tanggal || '') ? body.tanggal : waktuKini().tanggal, jam: JAM_RE.test(body.jam || '') ? body.jam : waktuKini().jam };
       // {"uji":true} = hitung & tampilkan contoh pesan tanpa mengirim; tanggal/jam uji hanya berlaku di mode itu.
       if (path === 'pengingat') return reply(req, await pengingatHarian(body.uji === true ? waktu : waktuKini(), body.uji === true));
-      const a = (await q(`SELECT username, lower(role) role FROM public.akun WHERE username=$1`, [String(body.username || '')])).rows[0];
+      const a = (await q(`SELECT username, lower(role) role, musyrif_master FROM public.akun WHERE username=$1`, [String(body.username || '')])).rows[0];
       if (!a) throw fail('Akun tidak ditemukan.', 404);
+      if (body.asisten === true) return reply(req, await dataAsisten(a, waktu));
       return reply(req, await tampilan(a.username, a.role, waktu));
     }
-    if (path !== 'saya') throw fail('Rute tidak dikenal.', 404);
+    if (path !== 'saya' && path !== 'asisten') throw fail('Rute tidak dikenal.', 404);
     const a = (await akunSesi(req))[0];
+    if (path === 'asisten') return reply(req, await dataAsisten({ ...a, role: String(a.role).toLowerCase() }, waktuKini()));
     return reply(req, await tampilan(a.username, String(a.role).toLowerCase(), waktuKini()));
   } catch (e: any) {
     console.error('tugas', e.status || e.code || 'error', e.status ? '' : e.message);

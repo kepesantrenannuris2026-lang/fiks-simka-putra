@@ -17,31 +17,22 @@ async function halaman(tugas, ai) {
   const k = w.document.getElementById('nuris-tugas');
   cek(k && k.previousElementSibling.className === 'home-heading', 'kartu tampil tepat di bawah salam Beranda');
   cek(k.querySelectorAll(':scope > ul > li').length === contoh.tugas.length, 'semua tugas tampil sesuai daftar server (' + contoh.tugas.length + ')');
-  cek(!w.__minta.some((m) => /ai\/bantu/.test(m.u)), 'AI tidak dipanggil sebelum diminta (hemat jatah)');
-  k.querySelector('.nt-tanya').click(); await tunggu(30);
-  cek(/mari dahulukan absensi/.test(k.querySelector('.nt-ai').textContent) && !k.querySelector('.nt-tanya'), 'Ringkas dengan AI: ringkasan tampil, tombolnya hilang');
-  const ai = w.__minta.find((m) => /ai\/bantu/.test(m.u));
-  cek(ai && ai.body.jenis === 'ringkas-tugas' && ai.body.konteks.putri === true && !/Usth|Contoh/.test(JSON.stringify(ai.body)), 'ke AI hanya judul & angka (tanpa nama)');
+  cek(!k.querySelector('.nt-tanya'), 'tanpa asisten: tombol nama santri tidak tampil');
+  let dibuka = ''; w.NurisAsisten = { buka: (x) => { dibuka = x; } }; w.NurisTugas.gambar(); k.querySelector('.nt-tanya').click(); cek(dibuka === 'belum', 'Lihat nama santri membuka asisten');
   cek(w.__minta[0].u.endsWith('/functions/v1/tugas/saya'), 'daftar diambil dari fungsi tugas');
-  w.NurisTugas.muat(true); await tunggu(30); k.querySelector('.nt-tanya').click(); await tunggu(30);
-  cek(w.__minta.filter((m) => /ai\/bantu/.test(m.u)).length === 1, 'AI tidak dipanggil ulang bila tugas sama pada hari yang sama');
   // tautan
   const tombol = [...k.querySelectorAll('li a')];
   const bSetor = tombol.find((a) => /Rekap setoran/.test(a.getAttribute('aria-label'))); bSetor.click(); cek(w.location.hash === '#setor', 'Isi sekarang (setoran) membuka #setor');
   const bJuz = tombol.find((a) => /juz/.test(a.getAttribute('aria-label'))); bJuz.click(); cek(w.location.hash === '#mutabaah', 'tanda juz membuka Mutabaah (menu Santri)');
   if (contoh.tim) cek(/SMP Akhwat/.test(k.querySelector('details summary').textContent) && k.querySelectorAll('.nt-tim li').length === contoh.tim.musyrif.filter((x) => x.total).length, 'koordinator melihat ringkasan musyrif/ah unitnya');
-  // AI gagal → ringkasan biasa tetap
-  w = await halaman(contoh, () => ({ ok: false, error: { message: 'Jatah AI gratis hari ini sudah habis.' } }));
-  w.document.querySelector('.nt-tanya').click(); await tunggu(30);
-  cek(/^Didahulukan: /.test(w.document.querySelector('#nuris-tugas .nt-ai').textContent), 'AI habis/gagal → ringkasan tanpa AI tetap tampil');
   // tidak ada tugas
   w = await halaman({ ...contoh, tugas: [], tim: undefined }, () => { throw new Error('tidak boleh'); });
   cek(/sudah lengkap/.test(w.document.getElementById('nuris-tugas').textContent) && !w.__minta.some((m) => /ai\/bantu/.test(m.u)), 'tanpa tugas: pesan lengkap, AI tidak dipanggil');
   // yaumiyyah
   w = await halaman({ ...contoh, tugas: [{ id: 'akhlak', judul: 'Penilaian akhlak semester', jumlah: 3, satuan: 'santri', rincian: 'x', tautan: 'yaumiyyah:akhlak' }] }, () => ({ ok: true, saran: 'ok' }));
   w.document.querySelector('#nuris-tugas li a').click();
-  cek(!w.document.querySelector('.nt-tanya'), 'satu tugas: tanpa tombol AI');
   cek(w.location.hash === '#yaumiyyah' && w.sessionStorage.getItem('nuris_yaum_awal') === 'akhlak', 'akhlak membuka Mutabaah Yaumiyyah langsung ke menu Akhlak');
+  cek(!w.__minta.some((m) => /\/ai\//.test(m.u)), 'kartu tugas tidak pernah memanggil AI');
   w.NurisTugas.hapus(); cek(!w.document.getElementById('nuris-tugas'), 'keluar akun → kartu dihapus');
   console.log(gagal ? `\n${gagal} gagal` : '\nSemua uji klien lulus'); process.exit(gagal ? 1 : 0);
 })();

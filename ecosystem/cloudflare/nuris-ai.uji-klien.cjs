@@ -18,7 +18,7 @@ async function halaman(html, path, respons) {
   d.addEventListener('input', (e) => masuk.push(e.target.value)); d.addEventListener('click', () => klikDok++);
   let chip = d.querySelector('.nai-chip');
   cek(chip && chip.parentElement.classList.contains('nai-inline') && chip.parentElement.previousElementSibling === ta, 'tombol langsung tampil sebaris di bawah kolom tanpa perlu disentuh');
-  cek(chip.textContent.trim() === 'AI' && chip.classList.contains('nai-kecil') && /Bantu tulis/.test(chip.title), 'di tabel tombolnya kecil "AI" (keterangan Bantu tulis)');
+  cek(chip.textContent.trim() === 'AI' && chip.classList.contains('nai-kecil') && /Rapikan dengan AI/.test(chip.title), 'di tabel tombolnya kecil "AI"');
   ta.focus();
   chip.click(); await tunggu(20);
   const m = w.__minta[0];

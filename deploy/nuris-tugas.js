@@ -1,15 +1,20 @@
 // Tugas isian musyrif/ah di Beranda portal (26 Des 2026; diringkas 28 Des 2026).
 // Daftar dihitung server (fungsi `tugas`, tanpa AI) sehingga selalu tepat. Satu baris = satu tugas, seluruh baris bisa diketuk.
-// Ringkasan AI (Workers AI, /ai/bantu) hanya diminta saat tombolnya diketuk dan bila tugas ≥ 2: hemat jatah gratis, dan satu tugas
-// tidak perlu dirangkum. AI hanya menerima judul & angka tugas, tanpa nama santri. Bila AI gagal/jatah habis, tampil ringkasan biasa.
+// Nama santri di balik tiap tugas bisa dilihat di asisten Beranda (/nuris-asisten.js). window.NurisTugas.buka dipakai juga oleh asisten.
 (function () {
   if (window.NurisTugas) return;
   var API = 'https://yvcqcgbzdsrjkskvcmqq.supabase.co/functions/v1/tugas/saya';
   var NAMA_TUGAS = { setoran: 'Setoran', absensi: 'Absensi', yaumiyyah: 'Yaumiyyah', akhlak: 'Akhlak', juz: 'Tanda juz' };
-  var data = null, dimuat = 0, sedang = false, aiSeq = 0;
+  var data = null, dimuat = 0, sedang = false;
   var token = function () { try { return localStorage.getItem('mut_token') || ''; } catch (e) { return ''; } };
-  var putri = function () { try { return /^(usth|ustadzah|ustz)\b/i.test(JSON.parse(localStorage.getItem('mut_user') || '{}').nama || ''); } catch (e) { return false; } };
   function el(tag, cls, teks) { var e = document.createElement(tag); if (cls) e.className = cls; if (teks != null) e.textContent = teks; return e; }
+  /** Jalankan fn setelah bingkai aplikasi yang baru dibuka selesai dimuat. */
+  function saatSiap(app, fn, n) {
+    var f = document.querySelector('iframe[data-id="' + app + '"]');
+    if (!f) { if ((n || 0) < 60) setTimeout(function () { saatSiap(app, fn, (n || 0) + 1); }, 50); return; }
+    var d = null; try { d = f.contentDocument; } catch (e) {}
+    if (d && d.readyState === 'complete' && d.URL !== 'about:blank') fn(f); else f.addEventListener('load', function () { fn(f); }, { once: true });
+  }
   // Tautan langsung ke tempat isian.
   function buka(tujuan) {
     var p = tujuan.split(':'), app = p[0], bagian = p[1];
@@ -23,36 +28,20 @@
       var fm = document.querySelector('iframe[data-id="mutabaah"]');
       location.hash = 'mutabaah';
       if (fm) kirim(fm);
-      else setTimeout(function () { var f = document.querySelector('iframe[data-id="mutabaah"]'); if (f) f.addEventListener('load', function () { [600, 1800].forEach(function (ms) { setTimeout(function () { kirim(f); }, ms); }); }, { once: true }); }, 0);
+      else saatSiap('mutabaah', function (f) { [600, 1800].forEach(function (ms) { setTimeout(function () { kirim(f); }, ms); }); });
       return;
     }
+    if (bagian) { // #bagian di dalam aplikasi, mis. absensi:riwayat atau rapor-pesantren:kamar=ID
+      var ada = document.querySelector('iframe[data-id="' + app + '"]'), alamat = tujuan.slice(app.length + 1), pasang = function (f) { try { f.contentWindow.location.hash = alamat; } catch (e) {} };
+      if (ada) pasang(ada); else saatSiap(app, pasang);
+    }
     location.hash = app;
-  }
-  function ringkasanBiasa(t) {
-    var a = t[0];
-    return 'Didahulukan: ' + a.judul.toLowerCase() + '. ' + a.rincian + (t.length > 1 ? ' Ada ' + (t.length - 1) + ' tugas lain di bawah.' : '');
   }
   // Keterangan sebaris: jumlah + hal yang menentukan (batas jam, jumlah pekan). Rincian lengkap tetap ada di label pembaca layar.
   function singkat(x) {
     if (x.id === 'absensi') { var j = /pukul (\d{2}[.:]\d{2})/.exec(x.rincian || ''); return j ? 'Ditutup pukul ' + j[1].replace(':', '.') : 'Belum diisi'; }
     return x.jumlah + ' ' + x.satuan + (x.pekan > 1 ? ' · ' + x.pekan + ' pekan' : '');
   }
-  function kunciAI(t) { return new Date().toISOString().slice(0, 10) + '|' + t.map(function (x) { return x.id + ':' + x.jumlah; }).join(','); }
-  function mintaAI(t, p, selesai) {
-    var k = kunciAI(t), simpan = null;
-    try { simpan = JSON.parse(localStorage.getItem('nuris_tugas_ai') || 'null'); } catch (e) {}
-    if (simpan && simpan.k === k && simpan.saran) { tulisAI(p, simpan.saran); selesai(); return; }
-    var seq = ++aiSeq;
-    fetch('/ai/bantu', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token() },
-      body: JSON.stringify({ jenis: 'ringkas-tugas', konteks: { putri: putri(), tugas: t.map(function (x) { return { judul: x.judul, jumlah: x.jumlah, satuan: x.satuan, rincian: x.rincian }; }) } }) })
-      .then(function (r) { return r.json(); }).then(function (j) {
-        if (seq !== aiSeq) return;
-        if (!j || !j.ok || !j.saran) throw new Error('kosong');
-        try { localStorage.setItem('nuris_tugas_ai', JSON.stringify({ k: k, saran: j.saran })); } catch (e) {}
-        tulisAI(p, j.saran); selesai();
-      }).catch(function () { if (seq === aiSeq) { tulisAI(p, ringkasanBiasa(t)); selesai(); } });
-  }
-  function tulisAI(p, saran) { p.textContent = saran; p.hidden = false; }
   function wadah() {
     var home = document.getElementById('home'), kartu = document.getElementById('nuris-tugas'); if (!home) return null;
     if (!kartu) { kartu = el('section'); kartu.id = 'nuris-tugas'; kartu.setAttribute('aria-labelledby', 'nt-judul'); var h = home.querySelector('.home-heading'); if (h) h.after(kartu); else home.prepend(kartu); }
@@ -77,10 +66,9 @@
       beres.append(teks); kartu.append(beres);
     } else {
       var kepala = kepalaKartu(t.length); kartu.append(kepala);
-      if (t.length > 1) {
-        var tanya = el('button', 'nt-tanya', 'Ringkas dengan AI'), p = el('p', 'nt-ai'); tanya.type = 'button'; p.hidden = true; p.setAttribute('aria-live', 'polite');
-        tanya.addEventListener('click', function () { tanya.disabled = true; tanya.textContent = 'Merangkum…'; mintaAI(t, p, function () { tanya.remove(); }); });
-        kepala.append(tanya); kartu.append(p);
+      if (window.NurisAsisten && t.some(function (x) { return x.id !== 'absensi'; })) {
+        var siapa = el('button', 'nt-tanya', 'Lihat nama santri'); siapa.type = 'button';
+        siapa.addEventListener('click', function () { window.NurisAsisten.buka('belum'); }); kepala.append(siapa);
       }
       var ul = el('ul');
       t.forEach(function (x) {
@@ -123,6 +111,6 @@
   function hapus() { data = null; var k = document.getElementById('nuris-tugas'); if (k) k.remove(); }
   addEventListener('hashchange', function () { var h = location.hash.slice(1); if (!h || h === 'beranda') muat(false); });
   addEventListener('storage', function (e) { if (e.key === 'mut_token' && !e.newValue) hapus(); });
-  window.NurisTugas = { muat: muat, hapus: hapus };
+  window.NurisTugas = { muat: muat, hapus: hapus, buka: buka, gambar: gambar, data: function () { return data; } };
   muat(true);
 })();

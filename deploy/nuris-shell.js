@@ -450,7 +450,7 @@
     favicon();
     for (const img of document.querySelectorAll('img')) logo(img);
     if (APP !== 'beranda') for (const el of document.querySelectorAll(KE_PORTAL)) tandaiLogo(el);
-    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); tajwidPindah(); pekanSenin(); nshMenu(); nmfNav(); verifHafalan(); setorHarian(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
+    tempel(); simka(); ujian(); hadis(); ujianSaring(); lonceng(); setorPilih(); tajwidPindah(); pekanSenin(); nshMenu(); nmfNav(); verifHafalan(); setorHarian(); cariTitipan(); kelolaNama(); namaHalaqah(); unitSemua(); nilaiHadis();
   }
   /* ---------- Beranda portal: lonceng pemberitahuan pembaruan aplikasi (30 Nov 2026) ----------
      Dibuat pimpinan di Infrastructure Manager; jumlah belum dibaca dihitung dari waktu baca terakhir di server. */
@@ -2011,7 +2011,18 @@ div.fixed.inset-0.z-40 > div.rounded-t-3xl{box-sizing:border-box;max-height:calc
     try { if (sessionStorage.getItem('nuris_mut_buka') !== 'juz') return; sessionStorage.removeItem('nuris_mut_buka'); } catch { return; }
     vhBuka(true);
   }
-  addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'nuris:tool') setTimeout(vhDariTugas, 60); });
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.type === 'nuris:tool') { setTimeout(vhDariTugas, 60); setTimeout(cariTitipan, 120); } });
+  /* Dari asisten Beranda (1 Jan 2027): kotak "Cari santri" di menu Santri/Setor langsung terisi nama yang dituju. Titipan berlaku 30 detik, dibaca sekali. */
+  function cariTitipan() {
+    if (APP !== 'mutabaah') return;
+    let t; try { t = JSON.parse(sessionStorage.getItem('nuris_mut_cari') || 'null'); } catch { t = null; }
+    if (!t) return;
+    if (Date.now() - t.w > 30000) { sessionStorage.removeItem('nuris_mut_cari'); return; }
+    const k = t.b === 'setor' ? (nshMode() === 'harian' ? document.querySelector('.nsh-root [data-nsh-in="cari"]') : document.querySelector('select[aria-label="Tahun"]') && document.querySelector('input[placeholder="Cari santri"]')) : document.querySelector('input[placeholder="Cari nama santri"]');
+    if (!k) return;
+    sessionStorage.removeItem('nuris_mut_cari');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(k, t.n); k.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   const vhJuzBuka = (s) => { vh.juz = s ? { id: s.id, sel: new Set(s.juz_selesai || []), uji: new Set(s.juz_diuji || []) } : null; };
   // Koordinator/pimpinan melihat banyak halaqah: dahulukan halaqahnya sendiri (tugas di Beranda juga hanya menghitung itu).
   function vhKurangSemua() {
