@@ -1,4 +1,4 @@
-// Asisten Beranda (1 Jan 2027): musyrif/ah bertanya cara mengisi, mencari fitur, mencari santri, atau membetulkan data.
+// Asisten (1 Jan 2027; sejak 2 Jan 2027 tombolnya di samping lonceng pada Beranda dan bilah atas setiap aplikasi): musyrif/ah bertanya cara mengisi, mencari fitur, mencari santri, atau membetulkan data.
 // - Pertanyaan "cara" dijawab AI bawaan Cloudflare (POST /ai/tanya) HANYA dari panduan aplikasi (ecosystem/cloudflare/panduan.mjs).
 // - "Apa yang belum diisi", pencarian santri, dan rekap musyrif/ah dijawab langsung dari server (fungsi `tugas`), TANPA AI, jadi selalu tepat.
 // - Nama santri yang dikenali diganti "santri ini" sebelum dikirim ke AI. Asisten tidak pernah menulis data: ia menunjukkan dan membuka tempatnya.
@@ -10,7 +10,7 @@
   const P = (isi) => '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' + isi + '</svg>';
   // Phosphor Icons 2.1.1 (paket resmi @phosphor-icons/core, lisensi MIT)
   const IKON = {
-    tanya: P('<path d="M224,128A96,96,0,0,1,79.93,211.11h0L42.54,223.58a8,8,0,0,1-10.12-10.12l12.47-37.39h0A96,96,0,1,1,224,128Z" opacity=".25"/><path d="M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-4-1.08,7.85,7.85,0,0,0-2.53.42L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Zm40-104a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,112Zm0,32a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,144Z"/>'),
+    ai: P('<path d="M194.82,151.43l-55.09,20.3-20.3,55.09a7.92,7.92,0,0,1-14.86,0l-20.3-55.09-55.09-20.3a7.92,7.92,0,0,1,0-14.86l55.09-20.3,20.3-55.09a7.92,7.92,0,0,1,14.86,0l20.3,55.09,55.09,20.3A7.92,7.92,0,0,1,194.82,151.43Z" opacity=".3"/><path d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z"/>'),
     kirim: P('<path d="M208.49,120.49a12,12,0,0,1-17,0L140,69V216a12,12,0,0,1-24,0V69L64.49,120.49a12,12,0,0,1-17-17l72-72a12,12,0,0,1,17,0l72,72A12,12,0,0,1,208.49,120.49Z"/>'),
     tutup: P('<path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/>'),
     panah: P('<path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"/>'),
@@ -229,7 +229,7 @@
     f.addEventListener('submit', (e) => { e.preventDefault(); if (sibuk || !i.value.trim()) return; const t = i.value; i.value = ''; i.placeholder = 'Tulis pertanyaan'; tinggi(); void tanya(t); });
     f.append(i, k); p.append(h, isi, f);
     const tirai = el('div'); tirai.id = 'as-tirai'; tirai.hidden = true; tirai.addEventListener('click', () => tutup());
-    const pil = tombol('', '', () => buka()); pil.id = 'as-pil'; pil.hidden = true; pil.innerHTML = IKON.tanya + '<span>Panduan</span>'; pil.setAttribute('aria-label', 'Buka lagi panduan dari asisten');
+    const pil = tombol('', '', () => buka()); pil.id = 'as-pil'; pil.hidden = true; pil.innerHTML = IKON.ai + '<span>Panduan</span>'; pil.setAttribute('aria-label', 'Buka lagi panduan dari asisten');
     d.body.append(tirai, p, pil); return p;
   }
   /** Letak panel: HP = lembar bawah; komputer = panel kanan. Saat aplikasi terbuka di layar lebar, panel berdampingan dengan aplikasinya. */
@@ -237,14 +237,15 @@
     const p = $('#nuris-asisten'); if (!p) return; const app = diAplikasi();
     p.hidden = !terbuka; p.classList.toggle('ringkas', app); $('#as-tirai').hidden = !terbuka || app || kanan();
     p.setAttribute('aria-modal', String(!app && !kanan())); d.body.classList.toggle('as-samping', terbuka && app && samping()); d.body.classList.toggle('as-kunci', terbuka && !app && !kanan());
-    const pil = $('#as-pil'), dulu = pil.hidden; pil.hidden = terbuka || !app || !dariSini || !log.length;
-    // Pil menyusut menjadi tab kecil di tepi layar supaya tidak menutupi isian.
+    const pil = $('#as-pil'), dulu = pil.hidden; pil.hidden = terbuka || !app || !dariSini || !log.length || adaTombol();
+    nyalakan();
+    // Cadangan bila bilah atas aplikasi tidak dikenali. Pil menyusut menjadi tab kecil di tepi layar supaya tidak menutupi isian.
     if (dulu && !pil.hidden) { pil.classList.remove('kecil'); clearTimeout(tata.t); tata.t = setTimeout(() => pil.classList.add('kecil'), 4000); }
   }
-  function buka(apa) {
-    const p = panel(); if (!terbuka) pemicu = d.activeElement; terbuka = true; tata(); void muatData();
+  function buka(apa, asal) {
+    const p = panel(); if (!terbuka) pemicu = asal || d.activeElement; terbuka = true; tata(); void muatData();
     if (apa === 'belum') { catat({ d: 's', t: 'Apa yang belum saya isi?' }); jalankan('belum'); } else gambar(true);
-    if (!apa && !diAplikasi()) $('#as-tulis').focus({ preventScroll: true }); else p.querySelector('.as-tutup').focus({ preventScroll: true });
+    if (!apa && matchMedia('(hover: hover) and (pointer: fine)').matches) $('#as-tulis').focus({ preventScroll: true }); else p.querySelector('.as-tutup').focus({ preventScroll: true });
     papanKetik();
   }
   function tutup(pindah) { terbuka = false; tata(); if (!pindah && pemicu?.isConnected) pemicu.focus({ preventScroll: true }); }
@@ -254,15 +255,54 @@
   addEventListener('resize', () => { if (terbuka) tata(); }); addEventListener('hashchange', () => setTimeout(() => { if (!diAplikasi()) dariSini = false; tata(); }, 0));
   d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && terbuka && $('#nuris-asisten')?.contains(d.activeElement)) { e.stopPropagation(); tutup(); } });
 
-  /** Kotak tanya di pita Beranda. */
+  /* ---------- Tombol asisten di samping lonceng ---------- */
+  const GAYA_TOMBOL = '.nuris-ai-btn{position:relative;flex:none;display:inline-grid;place-items:center;box-sizing:border-box;width:40px;height:40px;margin:0;padding:0;border:1px solid #d5e5da;border-radius:12px;background:#e9f5ed;color:#0d5c30;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s ease}'
+    + '.nuris-ai-btn svg{display:block;width:22px;height:22px}.nuris-ai-btn:hover{background:#d9eee0}.nuris-ai-btn[aria-expanded="true"]{border-color:#0d4a28;background:#0d4a28;color:#fff}'
+    + '.nuris-ai-btn::after{content:"";position:absolute;inset:-4px}.nuris-ai-btn:focus-visible{outline:3px solid #17873f;outline-offset:2px}:is(.tm-bar,.nps-bar)>.nuris-ai-btn{margin-left:auto}@media(max-width:639px){header.sticky>div:has(>.nuris-ai-btn){gap:6px}header.sticky>div>.nuris-ai-btn{width:36px;height:36px}header.sticky>div:has(>.nuris-ai-btn)>h1{font-size:16px}}@media print{.nuris-ai-btn{display:none!important}}';
+  /** Letak tombol pada bilah atas: [wadah, elemen sesudahnya]. Selalu tepat sebelum lonceng; aplikasi tanpa lonceng memakai ujung kanan bilah. */
+  function tempat(doc) {
+    const q = (s) => doc.querySelector(s);
+    if (doc === d) { const p = q('#workspace:not([hidden]) .topbar .profile'); return p && [p, p.querySelector('.nuris-bell-wrap') || p.firstElementChild]; }
+    let x = q('.nuris-topbar .nuris-toolbar-actions'); // SIMKA
+    if (x) return [x, [...x.children].find((e) => e.querySelector('button[aria-label^="Notifikasi"]')) || null];
+    x = q('header.sticky h1'); // Mutabaah: lonceng tepat sesudah judul
+    if (x) return [x.parentElement, x.nextElementSibling];
+    x = q('.ns-head .nuris-toolbar-actions') || q('.tm-bar') || q('.nps-bar'); // Yaumiyyah, Rapor, Absensi, Monitoring · Tasmi' · Infrastruktur
+    return x && [x, null];
+  }
+  const semuaDok = () => [d, ...[...d.querySelectorAll('#frames iframe')].map((f) => { try { return f.contentDocument; } catch (e) { return null; } })].filter(Boolean);
+  function pasangDi(doc) {
+    const t = tempat(doc); let b = doc.nurisAiBtn;
+    if (!t) return;
+    if (!b) {
+      const g = doc.createElement('style'); g.textContent = GAYA_TOMBOL; doc.head.append(g);
+      b = doc.nurisAiBtn = doc.createElement('button'); b.type = 'button'; b.className = 'nuris-ai-btn'; b.innerHTML = IKON.ai; b.title = 'Tanya asisten AI';
+      b.setAttribute('aria-label', 'Tanya asisten AI'); b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', String(terbuka));
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (terbuka) tutup(); else buka(undefined, b); });
+    }
+    const w = t[0], sesudah = t[1] === b ? b.nextElementSibling : t[1];
+    if (b.parentElement !== w || (sesudah ? b.nextElementSibling !== sesudah : b !== w.lastElementChild)) w.insertBefore(b, sesudah);
+  }
+  // Bilah atas digambar ulang oleh aplikasinya sendiri (React atau innerHTML), jadi tombol dipasang lagi setiap kali hilang.
+  function jaga(doc) {
+    if (!doc?.body || doc.nurisAiJaga) return; doc.nurisAiJaga = true;
+    const cek = () => { if (token()) pasangDi(doc); };
+    new (doc.defaultView || window).MutationObserver(cek).observe(doc.body, { childList: true, subtree: true }); cek();
+  }
+  function jagaBingkai(f) {
+    const mulai = () => { try { if (f.contentDocument?.URL !== 'about:blank') jaga(f.contentDocument); } catch (e) {} tata(); };
+    f.addEventListener('load', mulai); mulai();
+  }
+  const adaTombol = () => { const f = $('#frames iframe:not([hidden])'); try { return !!f?.contentDocument?.nurisAiBtn?.isConnected; } catch (e) { return false; } };
+  const nyalakan = () => { for (const x of semuaDok()) x.nurisAiBtn?.setAttribute('aria-expanded', String(terbuka)); };
   function pasang() {
-    const kiri = $('#home .home-heading > div'); if (!kiri || !token()) return;
-    let b = $('.as-bilah', kiri);
-    if (!b) { b = tombol('as-bilah', '', () => buka()); b.innerHTML = IKON.tanya + '<span>Tanya asisten atau cari santri</span>'; b.setAttribute('aria-haspopup', 'dialog'); }
-    const s = $('.pita-setor', kiri); if (s) s.before(b); else kiri.append(b);
+    if (!token()) return;
+    jaga(d); pasangDi(d);
+    const w = $('#frames');
+    if (w && !w.nurisAiJaga) { w.nurisAiJaga = true; [...w.children].forEach(jagaBingkai); new MutationObserver((L) => { for (const m of L) m.addedNodes.forEach((n) => { if (n.tagName === 'IFRAME') jagaBingkai(n); }); }).observe(w, { childList: true }); }
     window.NurisTugas?.gambar?.();
   }
-  function hapus() { seq++; log = []; data = null; sibuk = false; mode = ''; terbuka = false; dariSini = false; try { sessionStorage.removeItem(KUNCI); } catch (e) {} for (const s of ['#nuris-asisten', '#as-tirai', '#as-pil', '.as-bilah']) $(s)?.remove(); d.body.classList.remove('as-samping', 'as-kunci'); }
+  function hapus() { seq++; log = []; data = null; sibuk = false; mode = ''; terbuka = false; dariSini = false; try { sessionStorage.removeItem(KUNCI); } catch (e) {} for (const s of ['#nuris-asisten', '#as-tirai', '#as-pil']) $(s)?.remove(); d.nurisAiBtn?.remove(); d.body.classList.remove('as-samping', 'as-kunci'); }
   window.NurisAsisten = { pasang, buka, tutup, hapus, tanya };
   pasang();
 })();

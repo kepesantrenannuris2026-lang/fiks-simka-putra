@@ -45,7 +45,7 @@
  window.NurisIkon=(id)=>({warna:WARNA_APP[id]||'#0d4a28',svg:svgIkon(IKON_APP[id]||IKON_APP.mutabaah)});
  const GEMBOK='<svg class="kunci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
  // Tampilan Beranda (29 Des 2026) ada di /beranda.css. Dimuat di sini karena index.html dipakai bersama halaman masuk.
- (function(){if(document.getElementById('beranda-css'))return;const l=document.createElement('link');l.id='beranda-css';l.rel='stylesheet';l.href='/beranda.css?v=20270101';document.head.append(l);})();
+ (function(){if(document.getElementById('beranda-css'))return;const l=document.createElement('link');l.id='beranda-css';l.rel='stylesheet';l.href='/beranda.css?v=20270102';document.head.append(l);})();
  /** Pita pembuka: tanggal, salam, pintasan Setor (layar lebar) di atas foto Masjid As-Salam (dari situs resmi nurista.sch.id); logo resmi di kaki halaman. */
  function pasangPita(nama){
   const h=document.querySelector('.home-heading');if(!h)return;
@@ -58,8 +58,8 @@
  function navLink(id,name,svg){const a=document.createElement('a');a.className='nav-link';a.href='#'+id;a.innerHTML=icon(svg)+'<span></span>';a.querySelector('span').textContent=name;a.dataset.app=id;return a;}
  // Tugas isian musyrif/ah (26 Des 2026): kartu di Beranda dari /nuris-tugas.js (daftar dari server).
  function pasangTugas(){if(window.NurisTugas){window.NurisTugas.muat(true);return;}if(document.getElementById('nuris-tugas-js'))return;const sc=document.createElement('script');sc.id='nuris-tugas-js';sc.src='/nuris-tugas.js?v=20270101';sc.defer=true;document.head.append(sc);}
- // Asisten (1 Jan 2027): kotak tanya di pita Beranda dari /nuris-asisten.js; jawaban AI bawaan Cloudflare (/ai/tanya) dari panduan aplikasi.
- function pasangAsisten(){if(window.NurisAsisten){window.NurisAsisten.pasang();return;}if(document.getElementById('nuris-asisten-js'))return;const sc=document.createElement('script');sc.id='nuris-asisten-js';sc.src='/nuris-asisten.js?v=20270101';sc.defer=true;document.head.append(sc);}
+ // Asisten (1 Jan 2027): tombol AI di samping lonceng (Beranda dan bilah atas tiap aplikasi) dari /nuris-asisten.js; jawaban AI bawaan Cloudflare (/ai/tanya) dari panduan aplikasi.
+ function pasangAsisten(){if(window.NurisAsisten){window.NurisAsisten.pasang();return;}if(document.getElementById('nuris-asisten-js'))return;const sc=document.createElement('script');sc.id='nuris-asisten-js';sc.src='/nuris-asisten.js?v=20270102';sc.defer=true;document.head.append(sc);}
  // Pintasan Setor (15 Des 2026): tombol bulat di pojok kanan bawah Beranda → Mutabaah langsung ke halaman Isi setoran.
  function pasangFabSetor(){
   let a=document.getElementById('fab-setor');const boleh=(()=>{try{const m=appOfId('mutabaah');return !!(m&&allowedOf(m));}catch{return false;}})();
